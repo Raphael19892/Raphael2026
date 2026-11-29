@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Raphael OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+/* =====================================================================
+   RAPHAEL OS — a desktop operating system that runs in the browser.
+   Everything lives in this one file: window manager, virtual file
+   system (saved in localStorage), and the built-in apps.
+   ===================================================================== */
+
+/* ---------- Theme tokens ---------- */
+:root {
+  --accent: #4f8cff;
+  --accent-fg: #ffffff;
+  --win-bg: #1e2230;
+  --win-fg: #e7e9f0;
+  --win-border: rgba(255,255,255,.09);
+  --title-bg: #262b3b;
+  --panel: rgba(18,20,28,.78);
+  --panel-solid: #1a1d27;
+  --muted: #9aa3b5;
+  --hover: rgba(255,255,255,.07);
+  --active: rgba(255,255,255,.12);
+  --input-bg: #141720;
+  --shadow: 0 18px 50px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.35);
+  --danger: #ef4444;
+  --radius: 10px;
+  --taskbar-h: 52px;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --win-bg: #ffffff;
+  --win-fg: #1b1e27;
+  --win-border: rgba(0,0,0,.1);
+  --title-bg: #f1f3f8;
+  --panel: rgba(246,247,251,.82);
+  --panel-solid: #f6f7fb;
+  --muted: #5d6577;
+  --hover: rgba(0,0,0,.05);
+  --active: rgba(0,0,0,.09);
+  --input-bg: #f3f4f8;
+  --shadow: 0 18px 50px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.12);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #000; color: var(--win-fg);
+  font-family: "Rubik", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+.hidden { display: none !important; }
+
+/* ---------- Boot / lock / off screens ---------- */
+.fullscreen { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#boot { background: #05060a; color: #fff; gap: 28px; }
+.logo { width: 92px; height: 92px; border-radius: 26px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), #b03ad6); font-size: 48px; font-weight: 700; color: #fff;
+  box-shadow: 0 10px 40px color-mix(in srgb, var(--accent) 50%, transparent); }
+#boot h1 { margin: 0; font-weight: 500; letter-spacing: .5px; font-size: 26px; }
+.bootbar { width: 220px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.bootbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+#bootmsg { color: #8b93a7; font-size: 13px; height: 18px; }
+
+#lock { color: #fff; background: var(--wallpaper); background-size: cover; cursor: pointer; transition: transform .45s ease, opacity .45s ease; user-select: none; }
+#lock::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(18px) brightness(.75); -webkit-backdrop-filter: blur(18px) brightness(.75); }
+#lock > * { position: relative; }
+#lock.unlocking { transform: translateY(-100%); opacity: 0; }
+#lockTime { font-size: clamp(64px, 14vw, 120px); font-weight: 300; line-height: 1; }
+#lockDate { font-size: 20px; margin-top: 8px; opacity: .9; }
+.lockuser { margin-top: 56px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.avatar { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), #b03ad6); color: #fff; }
+.lockhint { opacity: .75; font-size: 14px; animation: pulse 2s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+#off { background: #000; color: #666; gap: 18px; }
+#off button { width: 72px; height: 72px; border-radius: 50%; border: 2px solid #333; background: #111; color: #aaa; font-size: 30px; }
+#off button:hover { border-color: var(--accent); color: #fff; }
+
+/* ---------- Desktop ---------- */
+#desktop { position: fixed; inset: 0 0 var(--taskbar-h) 0; background: var(--wallpaper); background-size: cover; overflow: hidden; }
+#icons { position: absolute; inset: 0; padding: 12px; display: grid; grid-auto-flow: column;
+  grid-template-rows: repeat(auto-fill, 98px); grid-auto-columns: 92px; gap: 6px; align-content: start; }
+.dicon { width: 92px; height: 98px; padding: 6px 4px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  color: #fff; text-align: center; border: 1px solid transparent; user-select: none; cursor: default; }
+.dicon .ic { font-size: 40px; line-height: 48px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+.dicon .lb { font-size: 12.5px; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,.9); word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dicon:hover { background: rgba(255,255,255,.12); }
+.dicon.sel { background: color-mix(in srgb, var(--accent) 35%, transparent); border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+#windows { position: absolute; inset: 0; pointer-events: none; }
+#windows > * { pointer-events: auto; }
+body.dragging iframe { pointer-events: none; }
+body.dragging { user-select: none; }
+
+/* ---------- Windows ---------- */
+.win { position: absolute; display: flex; flex-direction: column; min-width: 260px; min-height: 170px;
+  background: var(--win-bg); color: var(--win-fg); border: 1px solid var(--win-border); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden; }
+.win.opening { animation: winIn .16s ease-out; }
+.win.closing { animation: winOut .14s ease-in forwards; }
+@keyframes winIn { from { opacity: 0; transform: scale(.95); } }
+@keyframes winOut { to { opacity: 0; transform: scale(.95); } }
+.win.min { display: none; }
+.win.max { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; border: 0; }
+.titlebar { height: 40px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px;
+  background: var(--title-bg); user-select: none; touch-action: none; }
+.win:not(.focused) .titlebar { opacity: .7; }
+.ticon { font-size: 16px; }
+.ttitle { flex: 1; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tbtns { display: flex; gap: 2px; }
+.tbtns button { width: 34px; height: 30px; border: 0; background: transparent; border-radius: 6px; font-size: 14px; color: var(--muted); }
+.tbtns button:hover { background: var(--hover); color: var(--win-fg); }
+.tbtns button.close:hover { background: var(--danger); color: #fff; }
+.wbody { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.resize { position: absolute; left: 0; bottom: 0; width: 18px; height: 18px; cursor: nesw-resize; touch-action: none; z-index: 2; }
+.win.max .resize { display: none; }
+
+/* ---------- Taskbar ---------- */
+#taskbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--taskbar-h); z-index: 5000;
+  display: flex; align-items: center; gap: 6px; padding: 0 8px; padding-bottom: env(safe-area-inset-bottom);
+  background: var(--panel); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border-top: 1px solid var(--win-border); color: var(--win-fg); }
+.tbbtn { height: 40px; min-width: 40px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; }
+.tbbtn:hover { background: var(--hover); }
+#startBtn { font-size: 20px; }
+#startBtn .logo-mini { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, var(--accent), #b03ad6); }
+#tasks { flex: 1; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+#tasks::-webkit-scrollbar { display: none; }
+.task { position: relative; max-width: 190px; flex: none; justify-content: flex-start; }
+.task .tt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.task::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 6px; height: 3px; border-radius: 3px; transform: translateX(-50%); background: var(--muted); }
+.task.active { background: var(--active); }
+.task.active::after { width: 18px; background: var(--accent); }
+#tray { display: flex; align-items: center; gap: 2px; }
+#clock { flex-direction: column; gap: 0; line-height: 1.2; font-size: 12px; padding: 0 12px; }
+#clock b { font-weight: 500; font-size: 13px; }
+
+/* ---------- Popups: start menu, calendar, context menu ---------- */
+.popup { position: fixed; z-index: 6000; background: var(--panel); color: var(--win-fg);
+  backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  border: 1px solid var(--win-border); border-radius: 14px; box-shadow: var(--shadow); }
+#startMenu { bottom: calc(var(--taskbar-h) + 10px); right: 10px; width: min(560px, calc(100vw - 20px)); max-height: calc(100vh - var(--taskbar-h) - 20px);
+  display: flex; flex-direction: column; animation: popUp .18s ease-out; }
+@keyframes popUp { from { opacity: 0; transform: translateY(14px); } }
+.sm-search { margin: 18px 18px 6px; }
+.sm-section { padding: 6px 18px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; padding: 4px 14px 14px; overflow-y: auto; }
+.sm-app { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 0; background: transparent; border-radius: 10px; font-size: 12.5px; text-align: center; }
+.sm-app:hover { background: var(--hover); }
+.sm-app .ic { font-size: 30px; }
+.sm-results { overflow-y: auto; padding: 0 10px 10px; }
+.sm-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; background: transparent; border-radius: 8px; text-align: start; }
+.sm-row:hover, .sm-row.kb { background: var(--hover); }
+.sm-row small { color: var(--muted); display: block; direction: ltr; text-align: right; font-size: 11px; }
+.sm-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--win-border); background: var(--hover); border-radius: 0 0 14px 14px; }
+.sm-foot .avatar { width: 34px; height: 34px; font-size: 15px; }
+.sm-foot .name { flex: 1; font-weight: 500; }
+
+#calendar { bottom: calc(var(--taskbar-h) + 10px); left: 10px; width: 300px; padding: 16px; animation: popUp .18s ease-out; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-now { font-size: 30px; font-weight: 300; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 13px; }
+.cal-grid span { padding: 7px 0; border-radius: 50%; }
+.cal-grid .dow { color: var(--muted); font-size: 11.5px; }
+.cal-grid .out { opacity: .3; }
+.cal-grid .today { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+
+#ctxMenu { min-width: 190px; padding: 5px; animation: popUp .1s ease-out; }
+.ctx-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; background: transparent; border-radius: 7px; text-align: start; font-size: 13px; }
+.ctx-item:hover:not(:disabled) { background: var(--hover); }
+.ctx-item:disabled { opacity: .4; cursor: default; }
+.ctx-item .ic { width: 18px; text-align: center; }
+.ctx-sep { height: 1px; background: var(--win-border); margin: 4px 6px; }
+
+/* ---------- Toasts & dialogs ---------- */
+#toasts { position: fixed; left: 14px; bottom: calc(var(--taskbar-h) + 14px); z-index: 7000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { pointer-events: auto; width: 310px; max-width: calc(100vw - 28px); display: flex; gap: 12px; padding: 14px; border-radius: 12px;
+  background: var(--panel); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--win-border); box-shadow: var(--shadow);
+  animation: toastIn .25s ease-out; color: var(--win-fg); }
+.toast.out { animation: toastOut .3s ease-in forwards; }
+.toast .ic { font-size: 22px; }
+.toast b { display: block; margin-bottom: 2px; }
+.toast div div { color: var(--muted); font-size: 13px; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(-30px); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(-30px); } }
+
+#modal { position: fixed; inset: 0; z-index: 8000; background: rgba(0,0,0,.4); display: grid; place-items: center; padding: 16px; animation: fade .15s; }
+@keyframes fade { from { opacity: 0; } }
+.dialog { width: min(420px, 100%); background: var(--win-bg); color: var(--win-fg); border: 1px solid var(--win-border); border-radius: 14px; box-shadow: var(--shadow); padding: 22px; }
+.dialog h3 { margin: 0 0 8px; font-size: 17px; font-weight: 500; }
+.dialog p { margin: 0 0 14px; color: var(--muted); line-height: 1.5; white-space: pre-wrap; }
+.dialog .btns { display: flex; gap: 8px; justify-content: flex-start; margin-top: 18px; }
+.picker { max-height: 280px; overflow-y: auto; border: 1px solid var(--win-border); border-radius: 8px; margin-top: 8px; }
+.picker .sm-row { border-radius: 0; }
+.picker-path { direction: ltr; text-align: left; font-size: 12px; color: var(--muted); }
+
+/* ---------- Shared controls ---------- */
+.btn { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--win-border); background: var(--hover); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { background: var(--active); }
+.btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-fg); }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.danger { background: var(--danger); border-color: transparent; color: #fff; }
+.btn.icon { width: 34px; padding: 0; justify-content: center; }
+.btn.on { background: color-mix(in srgb, var(--accent) 30%, transparent); border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.inp { height: 36px; width: 100%; padding: 0 12px; border-radius: 8px; border: 1px solid var(--win-border); background: var(--input-bg); outline: none; }
+.inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.toolbar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--win-border); flex-wrap: wrap; }
+.toolbar .sep { width: 1px; height: 22px; background: var(--win-border); margin: 0 4px; }
+.statusbar { flex: none; display: flex; gap: 16px; padding: 5px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--win-border); }
+.scroll { overflow: auto; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--active); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+
+/* ---------- App: File explorer ---------- */
+.fx { flex: 1; display: flex; min-height: 0; }
+.fx-side { width: 170px; flex: none; padding: 8px; border-inline-start: 0; border-inline-end: 1px solid var(--win-border); overflow-y: auto; }
+.fx-side button { width: 100%; display: flex; gap: 10px; align-items: center; padding: 7px 10px; border: 0; background: transparent; border-radius: 7px; text-align: start; }
+.fx-side button:hover { background: var(--hover); }
+.fx-side button.cur { background: var(--active); }
+.fx-main { flex: 1; overflow: auto; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; align-content: start; }
+.fx-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 8px; border: 1px solid transparent; user-select: none; text-align: center; }
+.fx-item:hover { background: var(--hover); }
+.fx-item.sel { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.fx-item .ic { font-size: 38px; line-height: 46px; }
+.fx-item .lb { font-size: 12.5px; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fx-item.cut { opacity: .45; }
+.fx-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 40px 0; }
+.fx-path { direction: ltr; flex: 1; min-width: 120px; }
+
+/* ---------- App: Notepad ---------- */
+.np-text { flex: 1; border: 0; outline: none; resize: none; padding: 14px 16px; background: var(--win-bg); color: var(--win-fg); line-height: 1.6; font-size: 15px; }
+.np-text.nowrap { white-space: pre; overflow-x: auto; }
+
+/* ---------- App: Terminal ---------- */
+.term { background: #0c0e14 !important; color: #d6deeb; }
+.term-wrap { flex: 1; overflow-y: auto; padding: 10px 12px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 13.5px; line-height: 1.55; cursor: text; }
+.term-out div { white-space: pre-wrap; word-break: break-word; }
+.term-line { display: flex; gap: 8px; }
+.term-ps { color: #7fdbca; white-space: nowrap; }
+.term-in { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; padding: 0; font: inherit; caret-color: #7fdbca; }
+.t-err { color: #ff7a8a; } .t-dir { color: #82aaff; font-weight: 600; } .t-ok { color: #addb67; } .t-dim { color: #637777; } .t-acc { color: #c792ea; }
+
+/* ---------- App: Calculator ---------- */
+.calc { flex: 1; display: flex; flex-direction: column; padding: 12px; gap: 10px; direction: ltr; }
+.calc-disp { background: var(--input-bg); border-radius: 10px; padding: 12px 14px; text-align: right; min-height: 86px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.calc-expr { color: var(--muted); font-size: 15px; min-height: 20px; word-break: break-all; }
+.calc-res { font-size: 34px; font-weight: 500; word-break: break-all; }
+.calc-keys { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.calc-keys button { border: 0; border-radius: 10px; background: var(--hover); font-size: 19px; min-height: 44px; }
+.calc-keys button:hover { background: var(--active); }
+.calc-keys .op { color: var(--accent); font-weight: 700; }
+.calc-keys .eq { background: var(--accent); color: var(--accent-fg); }
+
+/* ---------- App: Paint ---------- */
+.paint-wrap { flex: 1; overflow: auto; background: repeating-conic-gradient(var(--hover) 0 25%, transparent 0 50%) 0 0 / 20px 20px; position: relative; touch-action: none; }
+.paint-wrap canvas { position: absolute; top: 0; left: 0; touch-action: none; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--win-border); padding: 0; }
+.swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type=color] { width: 34px; height: 30px; border: 0; padding: 0; background: none; }
+input[type=range] { accent-color: var(--accent); width: 90px; }
+
+/* ---------- App: Settings / Task manager / Viewer ---------- */
+.set { flex: 1; display: flex; min-height: 0; }
+.set-side { width: 180px; flex: none; padding: 10px; border-inline-end: 1px solid var(--win-border); }
+.set-side button { width: 100%; display: flex; gap: 10px; align-items: center; padding: 9px 12px; border: 0; background: transparent; border-radius: 8px; text-align: start; }
+.set-side button:hover { background: var(--hover); }
+.set-side button.cur { background: var(--active); font-weight: 500; }
+.set-main { flex: 1; overflow-y: auto; padding: 20px 24px; }
+.set-main h2 { margin: 0 0 16px; font-size: 21px; font-weight: 500; }
+.card { background: var(--hover); border: 1px solid var(--win-border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.card h4 { margin: 0 0 12px; font-weight: 500; font-size: 14px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 13px; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.wp { aspect-ratio: 16/10; border-radius: 10px; border: 2px solid transparent; background-size: cover; position: relative; }
+.wp.on { border-color: var(--accent); }
+.wp span { position: absolute; bottom: 4px; right: 8px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px #000; }
+.acc { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; }
+.acc.on { border-color: var(--win-fg); }
+.seg { display: inline-flex; background: var(--input-bg); border-radius: 9px; padding: 3px; border: 1px solid var(--win-border); }
+.seg button { border: 0; background: transparent; padding: 6px 16px; border-radius: 7px; }
+.seg button.on { background: var(--accent); color: var(--accent-fg); }
+
+.tm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; padding: 12px; flex: none; }
+.tm-stat { background: var(--hover); border: 1px solid var(--win-border); border-radius: 10px; padding: 10px 12px; }
+.tm-stat small { color: var(--muted); display: block; font-size: 11.5px; }
+.tm-stat b { font-size: 20px; font-weight: 500; }
+.tm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tm-table th { text-align: start; font-weight: 500; color: var(--muted); padding: 8px 12px; position: sticky; top: 0; background: var(--win-bg); border-bottom: 1px solid var(--win-border); }
+.tm-table td { padding: 7px 12px; border-bottom: 1px solid var(--win-border); }
+.tm-table tr:hover td { background: var(--hover); }
+
+.viewer { flex: 1; display: grid; place-items: center; overflow: auto; background: #0b0c10; }
+.viewer img { max-width: 100%; max-height: 100%; }
+.viewer img.actual { max-width: none; max-height: none; }
+iframe.app-frame { flex: 1; border: 0; width: 100%; background: #1a1a2e; }
+
+/* ---------- Phones / small screens ---------- */
+@media (max-width: 700px) {
+  :root { --taskbar-h: 58px; }
+  #icons { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); grid-auto-rows: 98px; padding: 16px; }
+  .dicon { width: auto; }
+  .tbtns button { width: 40px; height: 34px; }
+  .task .tt { display: none; }
+  #startMenu { right: 8px; left: 8px; width: auto; }
+  #calendar { left: 8px; right: 8px; width: auto; }
+  .fx-side, .set-side { display: none; }
+  .set-mobile-nav { display: flex !important; }
+  .set-main { padding: 14px 16px; }
+}
+.set-mobile-nav { display: none; gap: 6px; overflow-x: auto; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+
+<!-- Boot screen -->
+<div id="boot" class="fullscreen">
+  <div class="logo">R</div>
+  <h1>Raphael OS</h1>
+  <div class="bootbar"><i id="bootProgress"></i></div>
+  <div id="bootmsg"></div>
+</div>
+
+<!-- Powered-off screen -->
+<div id="off" class="fullscreen hidden">
+  <button id="powerOn" title="הפעלה" aria-label="הפעלה">⏻</button>
+  <div>המחשב כבוי. לחצו כדי להפעיל.</div>
+</div>
+
+<!-- Lock screen -->
+<div id="lock" class="fullscreen hidden" tabindex="0">
+  <div id="lockTime">00:00</div>
+  <div id="lockDate"></div>
+  <div class="lockuser">
+    <div class="avatar" id="lockAvatar">מ</div>
+    <div id="lockName" style="font-size:18px;font-weight:500"></div>
+    <div class="lockhint">לחצו או הקישו על מקש כלשהו כדי להיכנס</div>
+  </div>
+</div>
+
+<!-- Desktop -->
+<div id="desktop">
+  <div id="icons"></div>
+  <div id="windows"></div>
+</div>
+
+<!-- Taskbar -->
+<div id="taskbar">
+  <button class="tbbtn" id="startBtn" title="התחל" aria-label="תפריט התחל"><span class="logo-mini">R</span></button>
+  <button class="tbbtn" id="searchBtn" title="חיפוש" aria-label="חיפוש">🔍</button>
+  <div id="tasks"></div>
+  <div id="tray">
+    <button class="tbbtn" id="themeBtn" title="החלפת מצב כהה/בהיר" aria-label="החלפת ערכת נושא">🌙</button>
+    <button class="tbbtn" id="clock" title="לוח שנה"><b id="clockTime">00:00</b><span id="clockDate"></span></button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $ = (sel, root = document) => root.querySelector(sel);
+
+/** Tiny element builder: h('div', {class:'x', onclick: fn}, 'text', childEl) */
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+/** localStorage wrapper that never throws (private mode, quota, etc). */
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); }
+    catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch { return false; }
+  },
+  del(key) { try { localStorage.removeItem(key); } catch {} },
+};
+
+const pad = n => String(n).padStart(2, '0');
+const fmtTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+const fmtBytes = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+function fmtDuration(ms) {
+  const s = Math.floor(ms / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60);
+  return hh ? `${hh}:${pad(mm)}:${pad(s % 60)}` : `${mm}:${pad(s % 60)}`;
+}
+const HEB_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const HEB_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const longDate = d => `יום ${HEB_DAYS[d.getDay()]}, ${d.getDate()} ב${HEB_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+/** Safe math evaluator (no eval): + - * / % ^, parentheses, functions, constants. */
+function calcEval(input) {
+  const s = String(input).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/\s+/g, '');
+  let i = 0;
+  const FUN = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs, log: Math.log10, ln: Math.log, round: Math.round, floor: Math.floor, ceil: Math.ceil };
+  const CONST = { pi: Math.PI, e: Math.E };
+  const fail = () => { throw new Error('ביטוי לא תקין'); };
+  function expr() {
+    let v = term();
+    while (s[i] === '+' || s[i] === '-') { const op = s[i++]; const r = term(); v = op === '+' ? v + r : v - r; }
+    return v;
+  }
+  function term() {
+    let v = power();
+    while (s[i] === '*' || s[i] === '/' || s[i] === '%') {
+      const op = s[i++]; const r = power();
+      v = op === '*' ? v * r : op === '/' ? v / r : v % r;
+    }
+    return v;
+  }
+  function power() { const b = unary(); if (s[i] === '^') { i++; return Math.pow(b, power()); } return b; }
+  function unary() {
+    if (s[i] === '-') { i++; return -unary(); }
+    if (s[i] === '+') { i++; return unary(); }
+    return primary();
+  }
+  function primary() {
+    if (s[i] === '(') { i++; const v = expr(); if (s[i] !== ')') fail(); i++; return v; }
+    const num = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
+    if (num) { i += num[0].length; return parseFloat(num[0]); }
+    const id = /^[a-z]+/i.exec(s.slice(i));
+    if (id) {
+      const name = id[0].toLowerCase(); i += id[0].length;
+      if (name in CONST) return CONST[name];
+      if (name in FUN) { if (s[i] !== '(') fail(); i++; const v = expr(); if (s[i] !== ')') fail(); i++; return FUN[name](v); }
+    }
+    fail();
+  }
+  if (!s) fail();
+  const v = expr();
+  if (i !== s.length) fail();
+  return v;
+}
+const fmtNum = v => !isFinite(v) ? (isNaN(v) ? 'שגיאה' : '∞') : String(Math.round(v * 1e12) / 1e12);
+
+/* =====================================================================
+   SETTINGS
+   ===================================================================== */
+const WALLPAPERS = {
+  aurora:   { name: 'זוהר', css: 'radial-gradient(1100px 650px at 85% 5%, #3a6cf4 0, transparent 60%), radial-gradient(900px 600px at 5% 95%, #b03ad6 0, transparent 60%), linear-gradient(135deg, #0b1026, #1b1446)' },
+  sunset:   { name: 'שקיעה', css: 'linear-gradient(160deg, #ff9a5a 0%, #ff5e7e 45%, #5b2a86 100%)' },
+  ocean:    { name: 'אוקיינוס', css: 'linear-gradient(180deg, #0f4c75 0%, #1b8db3 55%, #9fd3f0 100%)' },
+  forest:   { name: 'יער', css: 'radial-gradient(900px 560px at 75% 15%, #4caf7a 0, transparent 60%), linear-gradient(160deg, #0e2a1f, #1f4d36)' },
+  desert:   { name: 'מדבר', css: 'linear-gradient(180deg, #f6c48b 0%, #e48a5a 50%, #8c4a3a 100%)' },
+  graphite: { name: 'גרפיט', css: 'radial-gradient(800px 500px at 50% 0%, #3b4050 0, transparent 70%), linear-gradient(180deg, #1c1f26, #0e1014)' },
+};
+const ACCENTS = ['#4f8cff', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#ef4444', '#eab308', '#06b6d4'];
+const DEFAULT_SETTINGS = { theme: 'dark', accent: '#4f8cff', wallpaper: 'aurora', username: 'משתמש' };
+let settings = { ...DEFAULT_SETTINGS, ...store.get('raphos.settings', {}) };
+
+function saveSettings() { store.set('raphos.settings', settings); applySettings(); }
+function applySettings() {
+  const root = document.documentElement;
+  root.dataset.theme = settings.theme;
+  root.style.setProperty('--accent', settings.accent);
+  root.style.setProperty('--wallpaper', (WALLPAPERS[settings.wallpaper] || WALLPAPERS.aurora).css);
+  $('#themeBtn').textContent = settings.theme === 'dark' ? '🌙' : '☀️';
+  const initial = (settings.username || '?').trim().charAt(0) || '?';
+  $('#lockAvatar').textContent = initial;
+  $('#lockName').textContent = settings.username;
+  document.querySelectorAll('.sm-foot .avatar').forEach(a => a.textContent = initial);
+  document.querySelectorAll('.sm-foot .name').forEach(a => a.textContent = settings.username);
+  SettingsBus.forEach(fn => fn());
+}
+const SettingsBus = new Set();
+
+/* =====================================================================
+   VIRTUAL FILE SYSTEM  (Unix-style paths, saved to localStorage)
+   ===================================================================== */
+const HOME = '/home/user';
+const FS = {
+  root: null,
+  listeners: new Set(),
+
+  init() { this.root = store.get('raphos.fs', null) || this.defaults(); },
+
+  defaults() {
+    const now = Date.now();
+    const d = (children = {}) => ({ type: 'dir', children, mtime: now });
+    const f = content => ({ type: 'file', content, mtime: now });
+    return d({
+      home: d({
+        user: d({
+          Desktop: d({
+            'קרא אותי.txt': f('ברוכים הבאים ל-Raphael OS! 👋\n\nטיפים:\n• לחיצה כפולה על סמל פותחת אותו (בטלפון — הקשה אחת).\n• לחיצה ימנית (או לחיצה ארוכה) פותחת תפריט.\n• גררו חלונות בשורת הכותרת, ושנו גודל מהפינה השמאלית התחתונה.\n• בטרמינל הקלידו help לרשימת הפקודות.\n• כל הקבצים נשמרים בדפדפן שלכם.\n'),
+          }),
+          Documents: d({
+            'welcome.txt': f('Raphael OS 1.0\n\nזו מערכת הפעלה שרצה כולה בדפדפן.\nיש בה מנהל חלונות, מערכת קבצים, טרמינל, עורך טקסט, מחשבון, צייר, מנהל משימות, הגדרות ומשחק.\n'),
+            'רשימת קניות.txt': f('- חלב\n- לחם\n- ביצים\n- עגבניות\n- קפה ☕\n'),
+            'notes.md': f('# הערות\n\n- [ ] לנסות את הטרמינל\n- [ ] לצייר משהו בצייר\n- [ ] לשבור שיא ב-Block Jumper\n'),
+          }),
+          Pictures: d(),
+          Music: d(),
+          Downloads: d(),
+        }),
+      }),
+      etc: d({ hostname: f('raphael-os\n'), 'os-release': f('NAME="Raphael OS"\nVERSION="1.0"\nID=raphaelos\n') }),
+      tmp: d(),
+    });
+  },
+
+  save() {
+    if (!store.set('raphos.fs', this.root)) UI.toast('האחסון מלא', 'לא ניתן היה לשמור את השינויים לדפדפן.', '⚠️');
+    this.listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  },
+  watch(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
+
+  resolve(p, cwd = HOME) {
+    p = String(p ?? '').trim() || '.';
+    if (p === '~' || p.startsWith('~/')) p = HOME + p.slice(1);
+    if (!p.startsWith('/')) p = (cwd === '/' ? '' : cwd) + '/' + p;
+    const out = [];
+    for (const part of p.split('/')) {
+      if (!part || part === '.') continue;
+      if (part === '..') out.pop(); else out.push(part);
+    }
+    return '/' + out.join('/');
+  },
+  get(path) {
+    let node = this.root;
+    for (const part of path.split('/').filter(Boolean)) {
+      if (!node || node.type !== 'dir' || !Object.hasOwn(node.children, part)) return null;
+      node = node.children[part];
+    }
+    return node;
+  },
+  split(path) { const i = path.lastIndexOf('/'); return [path.slice(0, i) || '/', path.slice(i + 1)]; },
+  basename(path) { return this.split(path)[1] || '/'; },
+  dirname(path) { return this.split(path)[0]; },
+  join(dir, name) { return dir === '/' ? '/' + name : dir + '/' + name; },
+  ext(path) { const b = this.basename(path), i = b.lastIndexOf('.'); return i > 0 ? b.slice(i + 1).toLowerCase() : ''; },
+  isDir(path) { const n = this.get(path); return !!n && n.type === 'dir'; },
+  validName(name) { return !!name && !name.includes('/') && name !== '.' && name !== '..' && name.length <= 120; },
+
+  list(path) {
+    const n = this.get(path);
+    if (!n) throw new Error('לא נמצא: ' + path);
+    if (n.type !== 'dir') throw new Error('לא תיקייה: ' + path);
+    return Object.entries(n.children)
+      .map(([name, node]) => ({ name, node, path: this.join(path, name) }))
+      .sort((a, b) => (a.node.type === b.node.type ? 0 : a.node.type === 'dir' ? -1 : 1) || a.name.localeCompare(b.name, 'he'));
+  },
+  _put(path, node) {
+    const [dir, name] = this.split(path);
+    const parent = this.get(dir);
+    if (!parent || parent.type !== 'dir') throw new Error('התיקייה לא קיימת: ' + dir);
+    if (!this.validName(name)) throw new Error('שם לא חוקי: ' + name);
+    if (Object.hasOwn(parent.children, name)) throw new Error('כבר קיים: ' + name);
+    parent.children[name] = node;
+    parent.mtime = Date.now();
+  },
+  mkdir(path) { this._put(path, { type: 'dir', children: {}, mtime: Date.now() }); this.save(); },
+  write(path, content, append = false) {
+    const n = this.get(path);
+    if (n) {
+      if (n.type !== 'file') throw new Error('זו תיקייה: ' + path);
+      n.content = append ? n.content + content : content;
+      n.mtime = Date.now();
+    } else this._put(path, { type: 'file', content, mtime: Date.now() });
+    this.save();
+  },
+  read(path) {
+    const n = this.get(path);
+    if (!n) throw new Error('לא נמצא: ' + path);
+    if (n.type !== 'file') throw new Error('זו תיקייה: ' + path);
+    return n.content;
+  },
+  remove(path) {
+    if (path === '/' || HOME.startsWith(path)) throw new Error('לא ניתן למחוק את ' + path);
+    const [dir, name] = this.split(path);
+    const parent = this.get(dir);
+    if (!parent || !Object.hasOwn(parent.children, name)) throw new Error('לא נמצא: ' + path);
+    delete parent.children[name];
+    this.save();
+  },
+  /** If dst is an existing folder, src goes inside it. Returns final path. */
+  _target(src, dst) { return this.isDir(dst) ? this.join(dst, this.basename(src)) : dst; },
+  move(src, dst) {
+    const n = this.get(src);
+    if (!n) throw new Error('לא נמצא: ' + src);
+    if (src === '/' || HOME.startsWith(src)) throw new Error('לא ניתן להעביר את ' + src);
+    const target = this._target(src, dst);
+    if (target === src) return target;
+    if ((target + '/').startsWith(src + '/')) throw new Error('לא ניתן להעביר תיקייה לתוך עצמה');
+    this._put(target, n);
+    const [dir, name] = this.split(src);
+    delete this.get(dir).children[name];
+    this.save();
+    return target;
+  },
+  copy(src, dst) {
+    const n = this.get(src);
+    if (!n) throw new Error('לא נמצא: ' + src);
+    const target = this._target(src, dst);
+    if ((target + '/').startsWith(src + '/')) throw new Error('לא ניתן להעתיק תיקייה לתוך עצמה');
+    this._put(target, JSON.parse(JSON.stringify(n)));
+    this.save();
+    return target;
+  },
+  uniquePath(dir, name) {
+    let p = this.join(dir, name);
+    if (!this.get(p)) return p;
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+    for (let k = 2; ; k++) { p = this.join(dir, `${base} (${k})${ext}`); if (!this.get(p)) return p; }
+  },
+  sizeOf(node) { return node.type === 'file' ? new Blob([node.content]).size : Object.values(node.children).reduce((s, c) => s + this.sizeOf(c), 0); },
+  *walk(path = '/') {
+    const n = this.get(path);
+    if (!n || n.type !== 'dir') return;
+    for (const e of this.list(path)) { yield e; if (e.node.type === 'dir') yield* this.walk(e.path); }
+  },
+  usage() { try { return new Blob([localStorage.getItem('raphos.fs') || '']).size; } catch { return 0; } },
+};
+
+const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'];
+function isImage(path, node) { return IMAGE_EXT.includes(FS.ext(path)) || (node?.type === 'file' && node.content.startsWith('data:image/')); }
+function fileIcon(path, node) {
+  if (node.type === 'dir') {
+    const special = { Desktop: '🖥️', Documents: '📂', Pictures: '🖼️', Music: '🎵', Downloads: '📥' };
+    return (FS.dirname(path) === HOME && special[FS.basename(path)]) || '📁';
+  }
+  if (isImage(path, node)) return '🖼️';
+  const ext = FS.ext(path);
+  return { md: '📘', js: '📜', html: '🌐', json: '🧾', csv: '📊' }[ext] || '📄';
+}
+
+/* =====================================================================
+   UI PRIMITIVES — toasts, dialogs, context menus, file picker
+   ===================================================================== */
+const UI = {
+  toast(title, msg = '', icon = '🔔') {
+    const t = h('div', { class: 'toast', role: 'status' }, h('div', { class: 'ic' }, icon), h('div', {}, h('b', {}, title), h('div', {}, msg)));
+    $('#toasts').append(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 4200);
+  },
+
+  /** Generic modal. Resolves with the input value / true on OK, null on cancel. */
+  dialog({ title, message = '', input = null, okText = 'אישור', cancelText = 'ביטול', danger = false, body = null }) {
+    return new Promise(resolve => {
+      const inp = input != null ? h('input', { class: 'inp', value: input, dir: 'auto' }) : null;
+      const done = v => { overlay.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+      const ok = () => done(inp ? inp.value : true);
+      const onKey = e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+        else if (e.key === 'Enter' && (inp || !body)) { e.preventDefault(); e.stopPropagation(); ok(); }
+      };
+      const overlay = h('div', { id: 'modal', onpointerdown: e => { if (e.target === overlay) done(null); } },
+        h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true' },
+          h('h3', {}, title), message ? h('p', {}, message) : null, inp, body,
+          h('div', { class: 'btns' },
+            okText ? h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: ok }, okText) : null,
+            cancelText ? h('button', { class: 'btn', onclick: () => done(null) }, cancelText) : null)));
+      overlay._done = done;
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey, true);
+      if (inp) {
+        inp.focus();
+        const dot = inp.value.lastIndexOf('.');
+        inp.setSelectionRange(0, dot > 0 && !inp.value.endsWith('/') ? dot : inp.value.length);
+      }
+    });
+  },
+  prompt(title, def = '', message = '') { return this.dialog({ title, message, input: def }); },
+  confirm(title, message = '', danger = false, okText = 'אישור') { return this.dialog({ title, message, danger, okText }).then(Boolean); },
+  alert(title, message = '') { return this.dialog({ title, message, cancelText: null }); },
+
+  /** Simple "open file" picker. Resolves with a path or null. */
+  pickFile(title = 'פתיחת קובץ', start = HOME + '/Documents', filter = () => true) {
+    return new Promise(resolve => {
+      let dir = FS.isDir(start) ? start : HOME;
+      const pathEl = h('div', { class: 'picker-path mono' });
+      const list = h('div', { class: 'picker' });
+      let finish;
+      const render = () => {
+        pathEl.textContent = dir;
+        list.replaceChildren();
+        if (dir !== '/') list.append(h('button', { class: 'sm-row', onclick: () => { dir = FS.dirname(dir); render(); } }, '⬆️', ' .. (למעלה)'));
+        const entries = FS.list(dir).filter(e => e.node.type === 'dir' || filter(e));
+        for (const e of entries) {
+          list.append(h('button', { class: 'sm-row', onclick: () => {
+            if (e.node.type === 'dir') { dir = e.path; render(); } else finish(e.path);
+          } }, fileIcon(e.path, e.node), ' ', e.name));
+        }
+        if (!entries.length) list.append(h('div', { class: 'fx-empty' }, 'התיקייה ריקה'));
+      };
+      render();
+      const p = this.dialog({ title, body: h('div', {}, pathEl, list), okText: null });
+      finish = path => { $('#modal')?._done(null); resolve(path); };
+      p.then(v => { if (v === null) resolve(null); });
+    });
+  },
+
+  menu(x, y, items) {
+    this.closeMenus();
+    const m = h('div', { id: 'ctxMenu', class: 'popup', role: 'menu' });
+    for (const it of items) {
+      if (it === '-') { m.append(h('div', { class: 'ctx-sep' })); continue; }
+      m.append(h('button', { class: 'ctx-item', role: 'menuitem', disabled: it.disabled, onclick: () => { this.closeMenus(); it.action(); } },
+        h('span', { class: 'ic' }, it.icon || ''), it.label));
+    }
+    document.body.append(m);
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.max(6, Math.min(x - r.width, innerWidth - r.width - 6)) + 'px';
+    m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  },
+  closeMenus() { $('#ctxMenu')?.remove(); },
+};
+
+/** Right-click + touch long-press, wired to one handler. */
+function onContext(el, handler) {
+  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); handler(e.clientX, e.clientY, e); });
+  let timer = null, sx = 0, sy = 0;
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => { timer = null; el._longPressed = Date.now(); handler(sx, sy, e); }, 550);
+  });
+  const cancel = e => { if (timer && (!e.clientX || Math.hypot(e.clientX - sx, e.clientY - sy) > 10 || e.type !== 'pointermove')) { clearTimeout(timer); timer = null; } };
+  el.addEventListener('pointermove', cancel);
+  el.addEventListener('pointerup', cancel);
+  el.addEventListener('pointercancel', cancel);
+}
+
+/** Open on double-click with a mouse, single tap on touch screens. */
+function onOpen(el, handler) {
+  let lastType = 'mouse';
+  el.addEventListener('pointerdown', e => { lastType = e.pointerType; });
+  el.addEventListener('click', e => {
+    if (lastType === 'touch' && !(el._longPressed && Date.now() - el._longPressed < 800)) handler(e);
+  });
+  el.addEventListener('dblclick', e => { if (lastType !== 'touch') handler(e); });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') handler(e); });
+}
+
+/* =====================================================================
+   WINDOW MANAGER
+   ===================================================================== */
+const WM = {
+  wins: new Map(),
+  z: 100,
+  pid: 1000,
+  cascade: 0,
+  active: null,
+  get mobile() { return innerWidth < 700; },
+  get area() { return $('#windows'); },
+
+  create({ app, title, icon, width = 680, height = 460 }) {
+    const pid = ++this.pid;
+    const A = this.area, aw = A.clientWidth, ah = A.clientHeight;
+    width = Math.min(width, aw - 20); height = Math.min(height, ah - 20);
+    const off = (this.cascade++ % 7) * 28;
+    const left = Math.max(10, Math.min(aw - width - 10, (aw - width) / 2 - 90 + off));
+    const top = Math.max(10, Math.min(ah - height - 10, (ah - height) / 2 - 70 + off));
+
+    const titleEl = h('span', { class: 'ttitle' }, title);
+    const btnMin = h('button', { title: 'מזעור', 'aria-label': 'מזעור' }, '—');
+    const btnMax = h('button', { title: 'הגדלה', 'aria-label': 'הגדלה' }, '☐');
+    const btnClose = h('button', { class: 'close', title: 'סגירה', 'aria-label': 'סגירה' }, '✕');
+    const bar = h('div', { class: 'titlebar' }, h('span', { class: 'ticon' }, icon), titleEl, h('div', { class: 'tbtns' }, btnMin, btnMax, btnClose));
+    const body = h('div', { class: 'wbody' });
+    const grip = h('div', { class: 'resize', title: 'שינוי גודל' });
+    const el = h('div', { class: 'win opening', style: `left:${left}px;top:${top}px;width:${width}px;height:${height}px`, role: 'dialog', 'aria-label': title }, bar, body, grip);
+
+    const win = {
+      pid, app, el, body, icon, title, started: Date.now(),
+      minimized: false, maximized: false,
+      onClose: null, beforeClose: null, onFocus: null, onResize: null,
+      setTitle(t) { win.title = t; titleEl.textContent = t; WM.renderTaskbar(); },
+      close: (force) => WM.close(win, force),
+      focus: () => WM.focus(win),
+    };
+
+    el.addEventListener('pointerdown', () => this.focus(win), true);
+    btnMin.onclick = () => this.minimize(win);
+    btnMax.onclick = () => this.setMax(win, !win.maximized);
+    btnClose.onclick = () => this.close(win);
+    bar.addEventListener('dblclick', e => { if (!e.target.closest('.tbtns') && !this.mobile) this.setMax(win, !win.maximized); });
+
+    // Drag by the title bar
+    bar.addEventListener('pointerdown', e => {
+      if (e.target.closest('.tbtns') || e.button !== 0 || this.mobile) return;
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY;
+      let sl = el.offsetLeft, st = el.offsetTop, moved = false;
+      bar.setPointerCapture(e.pointerId);
+      document.body.classList.add('dragging');
+      const move = ev => {
+        if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+        if (!moved && win.maximized) {
+          // Pull a maximized window off the top: restore it under the cursor.
+          const w = parseFloat(win.restore?.width) || 680;
+          this.setMax(win, false);
+          sl = Math.max(0, ev.clientX - w / 2); st = 0;
+          el.style.left = sl + 'px'; el.style.top = '0px';
+        }
+        moved = true;
+        const nl = Math.max(-el.offsetWidth + 100, Math.min(A.clientWidth - 100, sl + ev.clientX - sx));
+        const nt = Math.max(0, Math.min(A.clientHeight - 40, st + ev.clientY - sy));
+        el.style.left = nl + 'px'; el.style.top = nt + 'px';
+      };
+      const up = ev => {
+        bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+        document.body.classList.remove('dragging');
+        if (moved && ev.clientY <= 2) this.setMax(win, true); // snap to top = maximize
+      };
+      bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+    });
+
+    // Resize from the bottom-left corner (natural for right-to-left layout)
+    grip.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
+      document.body.classList.add('dragging');
+      const sx = e.clientX, sy = e.clientY, sw = el.offsetWidth, sh = el.offsetHeight, sl = el.offsetLeft;
+      const move = ev => {
+        const w = Math.max(280, Math.min(sl + sw, sw - (ev.clientX - sx)));
+        el.style.width = w + 'px'; el.style.left = (sl + sw - w) + 'px';
+        el.style.height = Math.max(180, sh + ev.clientY - sy) + 'px';
+      };
+      const up = () => {
+        grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+        document.body.classList.remove('dragging');
+      };
+      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+    });
+
+    A.append(el);
+    el.addEventListener('animationend', () => el.classList.remove('opening'), { once: true });
+    this.wins.set(pid, win);
+    if (this.mobile) this.setMax(win, true);
+    this.focus(win);
+    return win;
+  },
+
+  focus(win) {
+    if (!this.wins.has(win.pid)) return;
+    if (win.minimized) { win.minimized = false; win.el.classList.remove('min'); }
+    if (this.active !== win) {
+      win.el.style.zIndex = ++this.z;
+      this.wins.forEach(w => w.el.classList.toggle('focused', w === win));
+      this.active = win;
+      this.renderTaskbar();
+      win.onFocus?.();
+    }
+  },
+  focusTop() {
+    const top = [...this.wins.values()].filter(w => !w.minimized).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
+    this.active = null;
+    if (top) this.focus(top); else { this.wins.forEach(w => w.el.classList.remove('focused')); this.renderTaskbar(); }
+  },
+  minimize(win) {
+    win.minimized = true; win.el.classList.add('min'); win.el.classList.remove('focused');
+    if (this.active === win) this.focusTop(); else this.renderTaskbar();
+  },
+  setMax(win, on) {
+    if (this.mobile) on = true;
+    if (on && !win.maximized) win.restore = { width: win.el.style.width };
+    win.maximized = on;
+    win.el.classList.toggle('max', on);
+    win.onResize?.();
+  },
+  async close(win, force = false) {
+    if (!this.wins.has(win.pid)) return;
+    if (!force && win.beforeClose) {
+      this.focus(win);
+      if (!(await win.beforeClose())) return;
+    }
+    try { win.onClose?.(); } catch (e) { console.error(e); }
+    this.wins.delete(win.pid);
+    win.el.classList.add('closing');
+    setTimeout(() => win.el.remove(), 140);
+    if (this.active === win) this.focusTop(); else this.renderTaskbar();
+  },
+  closeAll() { [...this.wins.values()].forEach(w => this.close(w, true)); },
+  findApp(app) { return [...this.wins.values()].find(w => w.app === app); },
+
+  renderTaskbar() {
+    const box = $('#tasks');
+    box.replaceChildren();
+    for (const w of this.wins.values()) {
+      const b = h('button', { class: 'tbbtn task' + (w === this.active ? ' active' : ''), title: w.title },
+        h('span', {}, w.icon), h('span', { class: 'tt' }, w.title));
+      b.onclick = () => (w === this.active && !w.minimized) ? this.minimize(w) : this.focus(w);
+      onContext(b, (x, y) => UI.menu(x, y - 120, [
+        { icon: '🗗', label: w.minimized ? 'שחזור' : 'מזעור', action: () => w.minimized ? this.focus(w) : this.minimize(w) },
+        { icon: '☐', label: w.maximized ? 'הקטנה' : 'הגדלה', action: () => this.setMax(w, !w.maximized), disabled: this.mobile },
+        '-',
+        { icon: '✕', label: 'סגירת חלון', action: () => this.close(w) },
+      ]));
+      box.append(b);
+    }
+  },
+};
+
+addEventListener('resize', () => {
+  const A = WM.area;
+  WM.wins.forEach(w => {
+    if (WM.mobile) WM.setMax(w, true);
+    else {
+      // keep windows reachable when the screen shrinks
+      w.el.style.left = Math.max(0, Math.min(w.el.offsetLeft, A.clientWidth - 120)) + 'px';
+      w.el.style.top = Math.max(0, Math.min(w.el.offsetTop, A.clientHeight - 40)) + 'px';
+      w.onResize?.();
+    }
+  });
+});
+
+/* =====================================================================
+   APP REGISTRY & LAUNCHING
+   ===================================================================== */
+const APPS = {
+  explorer:   { name: 'סייר הקבצים', icon: '📁', w: 780, h: 500, launch: ExplorerApp, desc: 'עיון וניהול קבצים' },
+  terminal:   { name: 'טרמינל', icon: '🖥️', w: 720, h: 440, launch: TerminalApp, desc: 'שורת פקודה' },
+  notepad:    { name: 'פנקס', icon: '📝', w: 640, h: 460, launch: NotepadApp, desc: 'עורך טקסט' },
+  calculator: { name: 'מחשבון', icon: '🧮', w: 330, h: 500, launch: CalculatorApp, desc: 'חישובים' },
+  paint:      { name: 'צייר', icon: '🎨', w: 820, h: 560, launch: PaintApp, desc: 'ציור ורישום' },
+  game:       { name: 'Block Jumper', icon: '🎮', w: 860, h: 600, launch: GameApp, desc: 'משחק פלטפורמה' },
+  taskmgr:    { name: 'מנהל המשימות', icon: '📊', w: 640, h: 440, launch: TaskManagerApp, single: true, desc: 'תהליכים ומשאבים' },
+  settings:   { name: 'הגדרות', icon: '⚙️', w: 760, h: 520, launch: SettingsApp, single: true, desc: 'התאמה אישית' },
+  viewer:     { name: 'מציג תמונות', icon: '🖼️', w: 700, h: 500, launch: ViewerApp, hidden: true },
+};
+const DESKTOP_APPS = ['explorer', 'terminal', 'notepad', 'calculator', 'paint', 'game', 'taskmgr', 'settings'];
+
+function launch(id, args = {}) {
+  const app = APPS[id];
+  if (!app) { UI.toast('אפליקציה לא נמצאה', id, '⚠️'); return null; }
+  if (app.single) { const ex = WM.findApp(id); if (ex) { WM.focus(ex); ex.onArgs?.(args); return ex; } }
+  const win = WM.create({ app: id, title: app.name, icon: app.icon, width: app.w, height: app.h });
+  try { app.launch(win, args); }
+  catch (e) { console.error(e); WM.close(win, true); UI.toast('שגיאה בהפעלת ' + app.name, e.message, '⚠️'); return null; }
+  return win;
+}
+
+function openPath(path) {
+  const node = FS.get(path);
+  if (!node) { UI.toast('לא נמצא', path, '⚠️'); return; }
+  if (node.type === 'dir') return launch('explorer', { path });
+  if (isImage(path, node)) return launch('viewer', { path });
+  return launch('notepad', { path });
+}
+
+/* =====================================================================
+   APP: FILE EXPLORER
+   ===================================================================== */
+let fxClipboard = null; // { op: 'copy'|'cut', path }
+
+function ExplorerApp(win, { path = HOME } = {}) {
+  let cwd = FS.isDir(path) ? path : HOME;
+  const back = [], fwd = [];
+  let selected = null;
+
+  const pathInp = h('input', { class: 'inp fx-path mono', spellcheck: 'false' });
+  const btnBack = h('button', { class: 'btn icon', title: 'אחורה' }, '→');
+  const btnFwd = h('button', { class: 'btn icon', title: 'קדימה' }, '←');
+  const btnUp = h('button', { class: 'btn icon', title: 'תיקייה עליונה' }, '⬆');
+  const toolbar = h('div', { class: 'toolbar' },
+    btnBack, btnFwd, btnUp, pathInp,
+    h('button', { class: 'btn', onclick: () => newFolder() }, '➕ תיקייה'),
+    h('button', { class: 'btn', onclick: () => newFile() }, '📄 קובץ'));
+  const places = [['🏠', 'בית', HOME], ['🖥️', 'שולחן עבודה', HOME + '/Desktop'], ['📂', 'מסמכים', HOME + '/Documents'],
+    ['🖼️', 'תמונות', HOME + '/Pictures'], ['🎵', 'מוזיקה', HOME + '/Music'], ['📥', 'הורדות', HOME + '/Downloads'], ['💽', 'כונן מערכת (/)', '/']];
+  const side = h('div', { class: 'fx-side' });
+  const main = h('div', { class: 'fx-main', tabindex: '0' });
+  const status = h('div', { class: 'statusbar' });
+  win.body.append(toolbar, h('div', { class: 'fx' }, side, main), status);
+
+  function go(p, record = true) {
+    p = FS.resolve(p, cwd);
+    if (!FS.isDir(p)) { UI.toast('לא ניתן לפתוח', p, '⚠️'); pathInp.value = cwd; return; }
+    if (record && p !== cwd) { back.push(cwd); fwd.length = 0; }
+    cwd = p; selected = null; render();
+  }
+  btnBack.onclick = () => { if (back.length) { fwd.push(cwd); go(back.pop(), false); } };
+  btnFwd.onclick = () => { if (fwd.length) { back.push(cwd); go(fwd.pop(), false); } };
+  btnUp.onclick = () => go(FS.dirname(cwd));
+  pathInp.addEventListener('keydown', e => { if (e.key === 'Enter') go(pathInp.value); });
+
+  function render() {
+    if (!FS.isDir(cwd)) cwd = HOME;
+    win.setTitle((cwd === '/' ? '/' : FS.basename(cwd)) + ' — סייר הקבצים');
+    pathInp.value = cwd;
+    btnBack.disabled = !back.length; btnFwd.disabled = !fwd.length; btnUp.disabled = cwd === '/';
+    side.replaceChildren(...places.map(([ic, label, p]) =>
+      h('button', { class: p === cwd ? 'cur' : '', onclick: () => go(p) }, h('span', {}, ic), label)));
+    main.replaceChildren();
+    const entries = FS.list(cwd);
+    for (const e of entries) {
+      const item = h('div', { class: 'fx-item' + (e.path === selected ? ' sel' : '') + (fxClipboard?.op === 'cut' && fxClipboard.path === e.path ? ' cut' : ''), tabindex: '0', title: e.name },
+        h('div', { class: 'ic' }, fileIcon(e.path, e.node)), h('div', { class: 'lb' }, e.name));
+      item.addEventListener('click', ev => { ev.stopPropagation(); select(e.path); });
+      onOpen(item, () => e.node.type === 'dir' ? go(e.path) : openPath(e.path));
+      onContext(item, (x, y) => { select(e.path); UI.menu(x, y, itemMenu(e)); });
+      main.append(item);
+    }
+    if (!entries.length) main.append(h('div', { class: 'fx-empty' }, 'התיקייה ריקה'));
+    const size = entries.reduce((s, e) => s + (e.node.type === 'file' ? FS.sizeOf(e.node) : 0), 0);
+    status.replaceChildren(...[h('span', {}, `${entries.length} פריטים`), h('span', {}, fmtBytes(size)),
+      selected ? h('span', { class: 'mono', dir: 'ltr' }, selected) : null].filter(Boolean));
+  }
+  function select(p) {
+    selected = p;
+    main.querySelectorAll('.fx-item').forEach(el => el.classList.toggle('sel', el.title === FS.basename(p || '')));
+  }
+
+  const act = fn => { try { fn(); } catch (e) { UI.toast('שגיאה', e.message, '⚠️'); } };
+  async function newFolder() {
+    const name = await UI.prompt('תיקייה חדשה', FS.basename(FS.uniquePath(cwd, 'תיקייה חדשה')));
+    if (name) act(() => FS.mkdir(FS.join(cwd, name.trim())));
+  }
+  async function newFile() {
+    const name = await UI.prompt('קובץ טקסט חדש', FS.basename(FS.uniquePath(cwd, 'מסמך חדש.txt')));
+    if (name) act(() => FS.write(FS.join(cwd, name.trim()), ''));
+  }
+  async function rename(e) {
+    const name = await UI.prompt('שינוי שם', e.name);
+    if (name && name.trim() !== e.name) act(() => {
+      const target = FS.join(FS.dirname(e.path), name.trim());
+      if (FS.get(target)) throw new Error('כבר קיים: ' + name);
+      FS.move(e.path, target);
+    });
+  }
+  async function del(e) {
+    if (await UI.confirm('למחוק את "' + e.name + '"?', e.node.type === 'dir' ? 'התיקייה וכל התוכן שלה יימחקו לצמיתות.' : 'הקובץ יימחק לצמיתות.', true, 'מחיקה'))
+      act(() => FS.remove(e.path));
+  }
+  function paste() {
+    if (!fxClipboard) return;
+    act(() => {
+      const target = FS.uniquePath(cwd, FS.basename(fxClipboard.path));
+      if (fxClipboard.op === 'cut') { FS.move(fxClipboard.path, target); fxClipboard = null; }
+      else FS.copy(fxClipboard.path, target);
+    });
+  }
+  const itemMenu = e => [
+    { icon: '📂', label: 'פתיחה', action: () => e.node.type === 'dir' ? go(e.path) : openPath(e.path) },
+    e.node.type === 'file' && !isImage(e.path, e.node) ? { icon: '📝', label: 'עריכה בפנקס', action: () => launch('notepad', { path: e.path }) } : null,
+    isImage(e.path, e.node) ? { icon: '🎨', label: 'עריכה בצייר', action: () => launch('paint', { path: e.path }) } : null,
+    '-',
+    { icon: '✂️', label: 'גזירה', action: () => { fxClipboard = { op: 'cut', path: e.path }; render(); } },
+    { icon: '📋', label: 'העתקה', action: () => { fxClipboard = { op: 'copy', path: e.path }; } },
+    { icon: '✏️', label: 'שינוי שם', action: () => rename(e) },
+    { icon: '🗑️', label: 'מחיקה', action: () => del(e) },
+    '-',
+    { icon: 'ℹ️', label: 'מאפיינים', action: () => UI.alert(e.name,
+      `סוג: ${e.node.type === 'dir' ? 'תיקייה' : 'קובץ'}\nנתיב: ${e.path}\nגודל: ${fmtBytes(FS.sizeOf(e.node))}\nשונה: ${fmtDate(new Date(e.node.mtime))} ${fmtTime(new Date(e.node.mtime))}`) },
+  ].filter(Boolean);
+
+  main.addEventListener('click', () => select(null));
+  onContext(main, (x, y, ev) => {
+    if (ev.target.closest?.('.fx-item')) return;
+    UI.menu(x, y, [
+      { icon: '📁', label: 'תיקייה חדשה', action: newFolder },
+      { icon: '📄', label: 'קובץ טקסט חדש', action: newFile },
+      '-',
+      { icon: '📋', label: 'הדבקה', action: paste, disabled: !fxClipboard },
+      { icon: '🖥️', label: 'פתיחת טרמינל כאן', action: () => launch('terminal', { cwd }) },
+      { icon: '🔄', label: 'רענון', action: render },
+    ]);
+  });
+  main.addEventListener('keydown', e => {
+    const entry = selected && FS.get(selected) ? { name: FS.basename(selected), path: selected, node: FS.get(selected) } : null;
+    if (e.key === 'Delete' && entry) del(entry);
+    else if (e.key === 'F2' && entry) rename(entry);
+    else if (e.key === 'Backspace') btnUp.click();
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'c' && entry) fxClipboard = { op: 'copy', path: entry.path };
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'x' && entry) { fxClipboard = { op: 'cut', path: entry.path }; render(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'v') paste();
+  });
+
+  win.onClose = FS.watch(render);
+  render();
+}
+
+/* =====================================================================
+   APP: NOTEPAD
+   ===================================================================== */
+function NotepadApp(win, { path = null } = {}) {
+  let cur = null, dirty = false, wrap = true;
+  const ta = h('textarea', { class: 'np-text', spellcheck: 'false', dir: 'auto', 'aria-label': 'תוכן המסמך' });
+  const status = h('div', { class: 'statusbar' });
+  const wrapBtn = h('button', { class: 'btn on', title: 'גלישת שורות', onclick: () => { wrap = !wrap; ta.classList.toggle('nowrap', !wrap); wrapBtn.classList.toggle('on', wrap); } }, '↩ גלישה');
+  let fontSize = 15;
+  const zoom = d => { fontSize = Math.max(10, Math.min(32, fontSize + d)); ta.style.fontSize = fontSize + 'px'; };
+  win.body.append(h('div', { class: 'toolbar' },
+    h('button', { class: 'btn', onclick: () => newDoc() }, '🆕 חדש'),
+    h('button', { class: 'btn', onclick: () => openDoc() }, '📂 פתיחה'),
+    h('button', { class: 'btn', onclick: () => save() }, '💾 שמירה'),
+    h('button', { class: 'btn', onclick: () => saveAs() }, 'שמירה בשם…'),
+    h('span', { class: 'sep' }),
+    wrapBtn,
+    h('button', { class: 'btn icon', title: 'הגדלת גופן', onclick: () => zoom(1) }, 'A+'),
+    h('button', { class: 'btn icon', title: 'הקטנת גופן', onclick: () => zoom(-1) }, 'A−')),
+    ta, status);
+
+  const updateTitle = () => win.setTitle(`${dirty ? '● ' : ''}${cur ? FS.basename(cur) : 'ללא שם'} — פנקס`);
+  const updateStatus = () => {
+    const lines = ta.value.split('\n').length, words = (ta.value.match(/\S+/g) || []).length;
+    status.replaceChildren(h('span', {}, `${lines} שורות`), h('span', {}, `${words} מילים`), h('span', {}, `${ta.value.length} תווים`),
+      cur ? h('span', { class: 'mono', dir: 'ltr' }, cur) : h('span', {}, 'לא נשמר'));
+  };
+  const setDirty = v => { dirty = v; updateTitle(); updateStatus(); };
+
+  function load(p) {
+    try { ta.value = FS.read(p); cur = p; setDirty(false); }
+    catch (e) { UI.toast('לא ניתן לפתוח', e.message, '⚠️'); }
+  }
+  const okToDiscard = async () => !dirty || await UI.confirm('יש שינויים שלא נשמרו', 'להמשיך בלי לשמור?', true, 'המשך בלי לשמור');
+  async function newDoc() { if (await okToDiscard()) { ta.value = ''; cur = null; setDirty(false); ta.focus(); } }
+  async function openDoc() {
+    if (!(await okToDiscard())) return;
+    const p = await UI.pickFile('פתיחת קובץ', cur ? FS.dirname(cur) : HOME + '/Documents', e => !isImage(e.path, e.node));
+    if (p) load(p);
+  }
+  async function save() {
+    if (!cur) return saveAs();
+    try { FS.write(cur, ta.value); setDirty(false); return true; }
+    catch (e) { UI.toast('השמירה נכשלה', e.message, '⚠️'); return false; }
+  }
+  async function saveAs() {
+    const def = cur || FS.uniquePath(HOME + '/Documents', 'מסמך חדש.txt');
+    const p = await UI.prompt('שמירה בשם', def, 'הזינו נתיב מלא לקובץ:');
+    if (!p) return false;
+    const target = FS.resolve(p);
+    if (FS.get(target) && target !== cur && !(await UI.confirm('הקובץ כבר קיים', 'להחליף אותו?', true, 'החלפה'))) return false;
+    cur = target;
+    return save();
+  }
+
+  ta.addEventListener('input', () => { if (!dirty) setDirty(true); else updateStatus(); });
+  ta.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+    if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+  });
+  win.beforeClose = async () => {
+    if (!dirty) return true;
+    const r = await UI.dialog({ title: 'לשמור את השינויים?', message: `ב-"${cur ? FS.basename(cur) : 'ללא שם'}" יש שינויים שלא נשמרו.`, okText: 'שמירה', cancelText: 'סגירה בלי לשמור' });
+    if (r) return await save();
+    return true;
+  };
+  win.onFocus = () => setTimeout(() => ta.focus(), 0);
+
+  if (path) load(path); else { updateTitle(); updateStatus(); }
+}
+
+/* =====================================================================
+   APP: TERMINAL
+   ===================================================================== */
+const termHistory = store.get('raphos.history', []);
+
+function TerminalApp(win, { cwd: startCwd = HOME } = {}) {
+  win.body.classList.add('term');
+  let cwd = FS.isDir(startCwd) ? startCwd : HOME;
+  let hIndex = termHistory.length;
+  const out = h('div', { class: 'term-out' });
+  const ps = h('span', { class: 'term-ps' });
+  const input = h('input', { class: 'term-in', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'פקודה' });
+  const wrap = h('div', { class: 'term-wrap', dir: 'ltr' }, out, h('div', { class: 'term-line' }, ps, input));
+  win.body.append(wrap);
+  wrap.addEventListener('click', () => { if (!getSelection().toString()) input.focus(); });
+
+  const short = p => p === HOME ? '~' : p.startsWith(HOME + '/') ? '~' + p.slice(HOME.length) : p;
+  const updatePs = () => { ps.textContent = `user@raphael-os:${short(cwd)}$`; win.setTitle(`טרמינל — ${short(cwd)}`); };
+  const print = (text, cls = '') => { out.append(h('div', { class: cls }, text)); };
+  const scroll = () => { wrap.scrollTop = wrap.scrollHeight; };
+
+  function tokenize(s) {
+    const toks = []; let cur = '', q = null, has = false;
+    const push = () => { if (cur || has) toks.push(cur); cur = ''; has = false; };
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) { if (c === q) q = null; else cur += c; continue; }
+      if (c === '"' || c === "'") { q = c; has = true; continue; }
+      if (c === ' ' || c === '\t') { push(); continue; }
+      if (c === '>') { push(); if (s[i + 1] === '>') { toks.push({ op: '>>' }); i++; } else toks.push({ op: '>' }); continue; }
+      cur += c;
+    }
+    push();
+    return toks;
+  }
+  const flags = args => ({ f: args.filter(a => /^-\w/.test(a)).join(''), rest: args.filter(a => !/^-\w/.test(a)) });
+  const R = p => FS.resolve(p, cwd);
+  const need = (args, n, usage) => { if (args.length < n) throw new Error('שימוש: ' + usage); };
+
+  const NEOFETCH_ART = [
+    '   ____  ',
+    '  |  _ \\ ',
+    '  | |_) |',
+    '  |  _ < ',
+    '  |_| \\_\\',
+    '         ',
+  ];
+
+  const CMDS = {
+    help: { d: 'הצגת רשימת הפקודות', run(a, io) {
+      io.print('פקודות זמינות:', 't-acc');
+      for (const [k, v] of Object.entries(CMDS)) io.print(`  ${k.padEnd(10)} ${v.d}`);
+      io.print('טיפ: Tab להשלמה, ↑/↓ להיסטוריה, > ו->> להפניית פלט לקובץ.', 't-dim');
+    } },
+    ls: { d: 'רשימת קבצים  (ls [-l] [path])', run(a, io) {
+      const { f, rest } = flags(a); const p = R(rest[0] || '.');
+      const n = FS.get(p); if (!n) throw new Error('ls: לא נמצא: ' + p);
+      const entries = n.type === 'dir' ? FS.list(p) : [{ name: FS.basename(p), node: n, path: p }];
+      if (f.includes('l')) {
+        for (const e of entries) {
+          const dt = new Date(e.node.mtime);
+          io.print(`${e.node.type === 'dir' ? 'd' : '-'}rw-r--r--  ${fmtBytes(FS.sizeOf(e.node)).padStart(9)}  ${fmtDate(dt)} ${fmtTime(dt)}  ${e.name}${e.node.type === 'dir' ? '/' : ''}`, e.node.type === 'dir' ? 't-dir' : '');
+        }
+      } else if (io.redirected) entries.forEach(e => io.print(e.name));
+      else {
+        const line = h('div', {});
+        entries.forEach(e => line.append(h('span', { class: e.node.type === 'dir' ? 't-dir' : '' }, e.name + (e.node.type === 'dir' ? '/' : '')), '   '));
+        out.append(line);
+      }
+    } },
+    cd: { d: 'מעבר תיקייה', run(a) {
+      const p = R(a[0] || '~'); if (!FS.isDir(p)) throw new Error('cd: אין תיקייה כזו: ' + (a[0] || '~')); cwd = p; updatePs();
+    } },
+    pwd: { d: 'הצגת התיקייה הנוכחית', run(a, io) { io.print(cwd); } },
+    mkdir: { d: 'יצירת תיקייה', run(a) {
+      const { f, rest } = flags(a); need(rest, 1, 'mkdir [-p] <name>');
+      for (const x of rest) {
+        const p = R(x);
+        if (f.includes('p')) { let acc = ''; for (const part of p.split('/').filter(Boolean)) { acc += '/' + part; if (!FS.get(acc)) FS.mkdir(acc); } }
+        else FS.mkdir(p);
+      }
+    } },
+    touch: { d: 'יצירת קובץ ריק', run(a) { need(a, 1, 'touch <file>'); a.forEach(x => { const p = R(x); if (!FS.get(p)) FS.write(p, ''); else { FS.get(p).mtime = Date.now(); FS.save(); } }); } },
+    cat: { d: 'הצגת תוכן קובץ', run(a, io) { need(a, 1, 'cat <file>'); a.forEach(x => { const c = FS.read(R(x)); io.print(c.startsWith('data:image/') ? '[קובץ תמונה — השתמשו ב-open]' : c.replace(/\n$/, '')); }); } },
+    echo: { d: 'הדפסת טקסט', run(a, io) { io.print(a.join(' ')); } },
+    rm: { d: 'מחיקה  (rm [-r] <path>)', run(a) {
+      const { f, rest } = flags(a); need(rest, 1, 'rm [-r] <path>');
+      for (const x of rest) {
+        const p = R(x), n = FS.get(p);
+        if (!n) throw new Error('rm: לא נמצא: ' + x);
+        if (n.type === 'dir' && !f.includes('r') && Object.keys(n.children).length) throw new Error('rm: ' + x + ' היא תיקייה לא ריקה (השתמשו ב- -r)');
+        FS.remove(p);
+      }
+    } },
+    mv: { d: 'העברה / שינוי שם', run(a) { need(a, 2, 'mv <src> <dst>'); FS.move(R(a[0]), R(a[1])); } },
+    cp: { d: 'העתקה', run(a) { need(a, 2, 'cp <src> <dst>'); FS.copy(R(a[0]), R(a[1])); } },
+    tree: { d: 'עץ תיקיות', run(a, io) {
+      const root = R(a[0] || '.'); io.print(short(root), 't-dir');
+      let dirs = 0, files = 0;
+      const walk = (p, prefix) => {
+        const list = FS.list(p);
+        list.forEach((e, i) => {
+          const last = i === list.length - 1;
+          io.print(prefix + (last ? '└── ' : '├── ') + e.name, e.node.type === 'dir' ? 't-dir' : '');
+          if (e.node.type === 'dir') { dirs++; walk(e.path, prefix + (last ? '    ' : '│   ')); } else files++;
+        });
+      };
+      walk(root, ''); io.print(`\n${dirs} תיקיות, ${files} קבצים`, 't-dim');
+    } },
+    find: { d: 'חיפוש קבצים לפי שם', run(a, io) { need(a, 1, 'find <text>'); const q = a.join(' ').toLowerCase(); let n = 0; for (const e of FS.walk(cwd)) if (e.name.toLowerCase().includes(q)) { io.print(e.path); n++; } if (!n) io.print('לא נמצאו תוצאות', 't-dim'); } },
+    grep: { d: 'חיפוש טקסט בקובץ', run(a, io) { need(a, 2, 'grep <text> <file>'); const lines = FS.read(R(a[1])).split('\n'); lines.forEach((l, i) => { if (l.includes(a[0])) io.print(`${i + 1}: ${l}`); }); } },
+    wc: { d: 'ספירת שורות/מילים/תווים', run(a, io) { need(a, 1, 'wc <file>'); const c = FS.read(R(a[0])); io.print(`${c.split('\n').length - (c.endsWith('\n') ? 1 : 0)} שורות  ${(c.match(/\S+/g) || []).length} מילים  ${c.length} תווים`); } },
+    open: { d: 'פתיחת אפליקציה או קובץ', run(a, io) {
+      need(a, 1, 'open <app|path>   (apps: ' + Object.keys(APPS).filter(k => !APPS[k].hidden).join(', ') + ')');
+      if (APPS[a[0]]) launch(a[0], a[0] === 'explorer' ? { path: cwd } : a[0] === 'terminal' ? { cwd } : {});
+      else { const p = R(a.join(' ')); if (!FS.get(p)) throw new Error('open: לא נמצא: ' + a.join(' ')); openPath(p); }
+      io.print('נפתח.', 't-ok');
+    } },
+    edit: { d: 'עריכת קובץ בפנקס', run(a) { need(a, 1, 'edit <file>'); const p = R(a[0]); if (!FS.get(p)) FS.write(p, ''); launch('notepad', { path: p }); } },
+    apps: { d: 'רשימת האפליקציות', run(a, io) { for (const [k, v] of Object.entries(APPS)) if (!v.hidden) io.print(`  ${v.icon}  ${k.padEnd(11)} ${v.name}`); } },
+    ps: { d: 'רשימת תהליכים', run(a, io) {
+      io.print('  PID  APP         TIME     TITLE', 't-dim');
+      io.print('    1  kernel      ' + fmtDuration(Date.now() - BOOT_TIME).padEnd(8) + ' Raphael OS');
+      WM.wins.forEach(w => io.print(`${String(w.pid).padStart(5)}  ${w.app.padEnd(11)} ${fmtDuration(Date.now() - w.started).padEnd(8)} ${w.title}`));
+    } },
+    kill: { d: 'סגירת תהליך לפי PID', run(a, io) {
+      need(a, 1, 'kill <pid>'); const pid = +a[0];
+      if (pid === 1) throw new Error('kill: לא ניתן לסגור את הליבה 😅');
+      const w = WM.wins.get(pid); if (!w) throw new Error('kill: אין תהליך ' + a[0]);
+      WM.close(w, true); io.print(`תהליך ${pid} נסגר.`, 't-ok');
+    } },
+    calc: { d: 'מחשבון  (calc 2*(3+4))', run(a, io) { need(a, 1, 'calc <expr>'); io.print(fmtNum(calcEval(a.join(' '))), 't-ok'); } },
+    date: { d: 'תאריך ושעה', run(a, io) { const d = new Date(); io.print(`${longDate(d)}  ${fmtTime(d)}:${pad(d.getSeconds())}`); } },
+    uptime: { d: 'זמן פעולה', run(a, io) { io.print('פועל כבר ' + fmtDuration(Date.now() - BOOT_TIME)); } },
+    whoami: { d: 'שם המשתמש', run(a, io) { io.print(settings.username); } },
+    hostname: { d: 'שם המחשב', run(a, io) { io.print('raphael-os'); } },
+    uname: { d: 'מידע על המערכת', run(a, io) { io.print(a.includes('-a') ? `RaphaelOS raphael-os 1.0.0 #1 web ${navigator.platform || 'browser'} JavaScript` : 'RaphaelOS'); } },
+    neofetch: { d: 'כרטיס מידע על המערכת', run(a, io) {
+      const info = [
+        ['', `user@raphael-os`], ['', '---------------'],
+        ['OS', 'Raphael OS 1.0'], ['Kernel', 'JavaScript (' + (navigator.userAgent.match(/(Chrome|Firefox|Safari|Edg)\/[\d.]+/)?.[0] || 'browser') + ')'],
+        ['Uptime', fmtDuration(Date.now() - BOOT_TIME)], ['Shell', 'rsh 1.0'],
+        ['Resolution', `${screen.width}x${screen.height}`], ['Theme', settings.theme], ['Processes', String(WM.wins.size + 1)],
+        ['Storage', fmtBytes(FS.usage()) + ' used'],
+      ];
+      for (let i = 0; i < Math.max(NEOFETCH_ART.length, info.length); i++) {
+        const [k, v] = info[i] || ['', ''];
+        const line = h('div', {}, h('span', { class: 't-acc' }, (NEOFETCH_ART[i] || '         ') + '   '));
+        if (k) line.append(h('span', { class: 't-dir' }, k + ': '), v); else line.append(h('span', { class: 't-ok' }, v));
+        out.append(line);
+      }
+    } },
+    history: { d: 'היסטוריית פקודות', run(a, io) { termHistory.forEach((c, i) => io.print(`${String(i + 1).padStart(4)}  ${c}`)); } },
+    theme: { d: 'ערכת נושא  (theme dark|light)', run(a, io) { if (!['dark', 'light'].includes(a[0])) throw new Error('שימוש: theme dark|light'); settings.theme = a[0]; saveSettings(); io.print('ערכת הנושא עודכנה.', 't-ok'); } },
+    wallpaper: { d: 'רקע  (wallpaper <name>)', run(a, io) {
+      if (!WALLPAPERS[a[0]]) { io.print('רקעים זמינים: ' + Object.keys(WALLPAPERS).join(', ')); return; }
+      settings.wallpaper = a[0]; saveSettings(); io.print('הרקע עודכן.', 't-ok');
+    } },
+    notify: { d: 'הצגת התראה', run(a) { UI.toast('טרמינל', a.join(' ') || 'שלום!', '💬'); } },
+    sudo: { d: 'הרשאות מנהל', run(a, io) { io.print('משתמש זה אינו ברשימת ה-sudoers. האירוע ידווח. 😉', 't-err'); } },
+    clear: { d: 'ניקוי המסך', run() { out.replaceChildren(); } },
+    lock: { d: 'נעילת המסך', run() { Power.lock(); } },
+    reboot: { d: 'הפעלה מחדש', run() { Power.restart(); } },
+    shutdown: { d: 'כיבוי', run() { Power.shutdown(); } },
+    exit: { d: 'סגירת הטרמינל', run() { WM.close(win); } },
+  };
+
+  function exec(line) {
+    const toks = tokenize(line);
+    if (!toks.length) return;
+    const opIdx = toks.findIndex(t => typeof t === 'object');
+    const args = (opIdx < 0 ? toks : toks.slice(0, opIdx)).map(String);
+    const name = args.shift();
+    const cmd = CMDS[name];
+    if (!cmd) { print(`${name}: פקודה לא נמצאה. הקלידו help.`, 't-err'); return; }
+    let buf = null;
+    const io = { print, redirected: false };
+    if (opIdx >= 0) {
+      const file = toks[opIdx + 1];
+      if (typeof file !== 'string') { print('שגיאת תחביר: חסר שם קובץ אחרי ' + toks[opIdx].op, 't-err'); return; }
+      buf = []; io.redirected = true; io.print = t => buf.push(t);
+      io.target = R(file); io.append = toks[opIdx].op === '>>';
+    }
+    try {
+      cmd.run(args, io);
+      if (buf) FS.write(io.target, buf.join('\n') + '\n', io.append);
+    } catch (e) { print(e.message, 't-err'); }
+  }
+
+  function complete() {
+    const v = input.value, toks = v.split(' '), last = toks[toks.length - 1];
+    let options;
+    if (toks.length === 1) options = Object.keys(CMDS).filter(c => c.startsWith(last));
+    else {
+      const slash = last.lastIndexOf('/');
+      const dirPart = slash >= 0 ? last.slice(0, slash + 1) : '', base = slash >= 0 ? last.slice(slash + 1) : last;
+      const dir = R(dirPart || '.');
+      if (!FS.isDir(dir)) return;
+      options = FS.list(dir).filter(e => e.name.startsWith(base)).map(e => dirPart + e.name + (e.node.type === 'dir' ? '/' : ''));
+      if (toks[0] === 'open') options.push(...Object.keys(APPS).filter(k => k.startsWith(last)));
+    }
+    if (options.length === 1) { toks[toks.length - 1] = options[0].includes(' ') ? `"${options[0]}"` : options[0]; input.value = toks.join(' ') + (options[0].endsWith('/') ? '' : ' '); }
+    else if (options.length > 1) {
+      print(ps.textContent + ' ' + v, 't-dim'); print(options.join('   '));
+      let pre = options[0]; for (const o of options) while (!o.startsWith(pre)) pre = pre.slice(0, -1);
+      if (pre.length > last.length) { toks[toks.length - 1] = pre; input.value = toks.join(' '); }
+      scroll();
+    }
+  }
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const line = input.value; input.value = '';
+      out.append(h('div', {}, h('span', { class: 'term-ps' }, ps.textContent), ' ', line));
+      if (line.trim()) { termHistory.push(line); if (termHistory.length > 200) termHistory.shift(); store.set('raphos.history', termHistory); }
+      hIndex = termHistory.length;
+      exec(line); scroll();
+    } else if (e.key === 'ArrowUp') { e.preventDefault(); if (hIndex > 0) input.value = termHistory[--hIndex]; }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); hIndex = Math.min(termHistory.length, hIndex + 1); input.value = termHistory[hIndex] || ''; }
+    else if (e.key === 'Tab') { e.preventDefault(); complete(); }
+    else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); out.replaceChildren(); }
+    else if (e.key === 'c' && e.ctrlKey && !getSelection().toString()) { e.preventDefault(); out.append(h('div', {}, h('span', { class: 'term-ps' }, ps.textContent), ' ', input.value + '^C')); input.value = ''; scroll(); }
+  });
+
+  updatePs();
+  print('Raphael OS 1.0 — rsh shell', 't-acc');
+  print('הקלידו help לרשימת הפקודות.\n', 't-dim');
+  win.onFocus = () => setTimeout(() => input.focus(), 0);
+}
+
+/* =====================================================================
+   APP: CALCULATOR
+   ===================================================================== */
+function CalculatorApp(win) {
+  let expr = '', justEvaluated = false;
+  const exprEl = h('div', { class: 'calc-expr' }), resEl = h('div', { class: 'calc-res' }, '0');
+  const keys = h('div', { class: 'calc-keys' });
+  win.body.append(h('div', { class: 'calc' }, h('div', { class: 'calc-disp' }, exprEl, resEl), keys));
+
+  const preview = () => { try { return expr ? fmtNum(calcEval(expr)) : '0'; } catch { return null; } };
+  const render = () => { exprEl.textContent = expr; const p = preview(); if (!justEvaluated) resEl.textContent = p ?? resEl.textContent; };
+  function press(k) {
+    if (k === 'C') { expr = ''; justEvaluated = false; resEl.textContent = '0'; }
+    else if (k === '⌫') { expr = expr.slice(0, -1); justEvaluated = false; }
+    else if (k === '=') {
+      try { const r = fmtNum(calcEval(expr)); exprEl.textContent = expr + ' ='; resEl.textContent = r; expr = r === 'שגיאה' || r === '∞' ? '' : r; justEvaluated = true; return; }
+      catch { resEl.textContent = 'שגיאה'; return; }
+    }
+    else if (k === '±') { expr = expr ? `-(${expr})` : '-'; justEvaluated = false; }
+    else if (k === '√') { expr = justEvaluated || !expr ? `sqrt(${expr || ''}` : expr + 'sqrt('; justEvaluated = false; }
+    else {
+      if (justEvaluated && /[\d.(π]/.test(k)) expr = '';
+      expr += k; justEvaluated = false;
+    }
+    render();
+  }
+  const layout = [['C', 'fn'], ['(', 'fn'], [')', 'fn'], ['÷', 'op'], ['7'], ['8'], ['9'], ['×', 'op'], ['4'], ['5'], ['6'], ['−', 'op'],
+    ['1'], ['2'], ['3'], ['+', 'op'], ['±', 'fn'], ['0'], ['.'], ['=', 'eq'], ['√', 'fn'], ['^', 'op'], ['π', 'fn'], ['⌫', 'fn']];
+  for (const [k, cls] of layout) keys.append(h('button', { class: cls || '', onclick: () => press(k) }, k));
+
+  win.el.tabIndex = -1;
+  win.el.addEventListener('keydown', e => {
+    const map = { '*': '×', '/': '÷', '-': '−', Enter: '=', '=': '=', Backspace: '⌫', Escape: 'C', Delete: 'C' };
+    const k = map[e.key] || (/^[\d.+()^%]$/.test(e.key) ? e.key : null);
+    if (k) { e.preventDefault(); press(k); }
+  });
+  win.onFocus = () => win.el.focus();
+}
+
+/* =====================================================================
+   APP: PAINT
+   ===================================================================== */
+function PaintApp(win, { path = null } = {}) {
+  let tool = 'brush', color = '#1b1e27', size = 6, cur = path, dirty = false;
+  const undo = [];
+  const canvas = h('canvas'), overlay = h('canvas');
+  canvas.width = canvas.height = overlay.width = overlay.height = 0; // grown to fit the window below
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }), octx = overlay.getContext('2d');
+  const wrap = h('div', { class: 'paint-wrap' }, canvas, overlay);
+
+  const toolBtns = {};
+  const tools = [['brush', '✏️', 'מברשת'], ['eraser', '🧽', 'מחק'], ['fill', '🪣', 'מילוי'], ['line', '╱', 'קו'], ['rect', '▭', 'מלבן'], ['ellipse', '◯', 'אליפסה']];
+  const tb = h('div', { class: 'toolbar' });
+  for (const [id, ic, label] of tools) {
+    toolBtns[id] = h('button', { class: 'btn icon', title: label, 'aria-label': label, onclick: () => setTool(id) }, ic);
+    tb.append(toolBtns[id]);
+  }
+  tb.append(h('span', { class: 'sep' }));
+  const palette = ['#1b1e27', '#ffffff', '#ef4444', '#f97316', '#eab308', '#10b981', '#06b6d4', '#4f8cff', '#8b5cf6', '#ec4899', '#8b5a2b', '#9ca3af'];
+  const swatches = palette.map(c => h('button', { class: 'swatch', style: `background:${c}`, title: c, onclick: () => setColor(c) }));
+  const picker = h('input', { type: 'color', value: color, title: 'צבע מותאם', oninput: e => setColor(e.target.value) });
+  const sizeIn = h('input', { type: 'range', min: '1', max: '60', value: size, title: 'עובי', oninput: e => size = +e.target.value });
+  tb.append(...swatches, picker, h('span', { class: 'sep' }), '📏', sizeIn, h('span', { class: 'sep' }),
+    h('button', { class: 'btn icon', title: 'ביטול (Ctrl+Z)', onclick: () => doUndo() }, '↶'),
+    h('button', { class: 'btn', onclick: async () => { if (await UI.confirm('לנקות את הציור?', '', true, 'ניקוי')) { pushUndo(); fillWhite(); dirty = true; } } }, '🗑️ ניקוי'),
+    h('button', { class: 'btn', onclick: () => openImg() }, '📂'),
+    h('button', { class: 'btn primary', onclick: () => save() }, '💾 שמירה'));
+  win.body.append(tb, wrap);
+
+  function setTool(t) { tool = t; Object.entries(toolBtns).forEach(([k, b]) => b.classList.toggle('on', k === t)); }
+  function setColor(c) { color = c; picker.value = c.length === 7 ? c : picker.value; swatches.forEach((s, i) => s.classList.toggle('on', palette[i] === c)); if (tool === 'eraser') setTool('brush'); }
+  setTool('brush'); setColor(color);
+
+  function fillWhite() { ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
+  function ensureSize(w, h_) {
+    w = Math.ceil(w); h_ = Math.ceil(h_);
+    if (w <= canvas.width && h_ <= canvas.height) return;
+    const old = canvas.width && canvas.height ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
+    canvas.width = overlay.width = Math.max(w, canvas.width);
+    canvas.height = overlay.height = Math.max(h_, canvas.height);
+    fillWhite();
+    if (old) ctx.putImageData(old, 0, 0);
+  }
+  const ro = new ResizeObserver(() => ensureSize(wrap.clientWidth, wrap.clientHeight));
+  ro.observe(wrap);
+
+  function pushUndo() { undo.push(ctx.getImageData(0, 0, canvas.width, canvas.height)); if (undo.length > 25) undo.shift(); }
+  function doUndo() { const img = undo.pop(); if (img) { ctx.putImageData(img, 0, 0); dirty = true; } }
+
+  function floodFill(x, y, hex) {
+    const W = canvas.width, H = canvas.height, img = ctx.getImageData(0, 0, W, H), d = img.data;
+    const i0 = (y * W + x) * 4, t = [d[i0], d[i0 + 1], d[i0 + 2], d[i0 + 3]];
+    const n = parseInt(hex.slice(1), 16), fc = [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255];
+    if (t.every((v, k) => Math.abs(v - fc[k]) < 2)) return;
+    const match = i => Math.abs(d[i] - t[0]) + Math.abs(d[i + 1] - t[1]) + Math.abs(d[i + 2] - t[2]) + Math.abs(d[i + 3] - t[3]) < 60;
+    const stack = [[x, y]];
+    while (stack.length) {
+      let [cx, cy] = stack.pop();
+      let i = (cy * W + cx) * 4;
+      while (cx >= 0 && match(i)) { cx--; i -= 4; }
+      cx++; i += 4;
+      let up = false, down = false;
+      while (cx < W && match(i)) {
+        d[i] = fc[0]; d[i + 1] = fc[1]; d[i + 2] = fc[2]; d[i + 3] = 255;
+        if (cy > 0) { const m = match(i - W * 4); if (m && !up) { stack.push([cx, cy - 1]); up = true; } else if (!m) up = false; }
+        if (cy < H - 1) { const m = match(i + W * 4); if (m && !down) { stack.push([cx, cy + 1]); down = true; } else if (!m) down = false; }
+        cx++; i += 4;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function shape(c, x0, y0, x1, y1) {
+    c.lineWidth = size; c.strokeStyle = color; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    if (tool === 'line') { c.moveTo(x0, y0); c.lineTo(x1, y1); }
+    else if (tool === 'rect') c.rect(x0, y0, x1 - x0, y1 - y0);
+    else c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+
+  let drawing = false, sx = 0, sy = 0, lx = 0, ly = 0;
+  const pos = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  overlay.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const [x, y] = pos(e);
+    pushUndo(); dirty = true;
+    if (tool === 'fill') { floodFill(Math.floor(x), Math.floor(y), color); return; }
+    drawing = true; sx = lx = x; sy = ly = y;
+    overlay.setPointerCapture(e.pointerId);
+    if (tool === 'brush' || tool === 'eraser') {
+      ctx.fillStyle = tool === 'eraser' ? '#fff' : color;
+      ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  overlay.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const [x, y] = pos(e);
+    if (tool === 'brush' || tool === 'eraser') {
+      ctx.strokeStyle = tool === 'eraser' ? '#fff' : color; ctx.lineWidth = tool === 'eraser' ? size * 2 : size;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke();
+      lx = x; ly = y;
+    } else { octx.clearRect(0, 0, overlay.width, overlay.height); shape(octx, sx, sy, x, y); }
+  });
+  const end = e => {
+    if (!drawing) return; drawing = false;
+    if (['line', 'rect', 'ellipse'].includes(tool)) { octx.clearRect(0, 0, overlay.width, overlay.height); const [x, y] = pos(e); shape(ctx, sx, sy, x, y); }
+  };
+  overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
+
+  function loadImg(p) {
+    try {
+      const src = FS.read(p);
+      const img = new Image();
+      img.onload = () => { ensureSize(img.width, img.height); fillWhite(); ctx.drawImage(img, 0, 0); cur = p; dirty = false; win.setTitle(FS.basename(p) + ' — צייר'); };
+      img.onerror = () => UI.toast('לא ניתן לטעון את התמונה', p, '⚠️');
+      img.src = src;
+    } catch (e) { UI.toast('שגיאה', e.message, '⚠️'); }
+  }
+  async function openImg() {
+    const p = await UI.pickFile('פתיחת תמונה', HOME + '/Pictures', e => isImage(e.path, e.node));
+    if (p) { pushUndo(); loadImg(p); }
+  }
+  async function save() {
+    const def = cur || FS.uniquePath(HOME + '/Pictures', 'ציור.png');
+    const p = await UI.prompt('שמירת ציור', def, 'נתיב הקובץ:');
+    if (!p) return false;
+    const target = FS.resolve(p.endsWith('.png') ? p : p + '.png');
+    try { FS.write(target, canvas.toDataURL('image/png')); cur = target; dirty = false; win.setTitle(FS.basename(target) + ' — צייר'); UI.toast('הציור נשמר', target, '🎨'); return true; }
+    catch (e) { UI.toast('השמירה נכשלה', e.message, '⚠️'); return false; }
+  }
+  win.el.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); } });
+  win.beforeClose = async () => !dirty || await UI.confirm('לסגור בלי לשמור?', 'השינויים בציור יאבדו.', true, 'סגירה');
+  win.onClose = () => ro.disconnect();
+
+  requestAnimationFrame(() => { ensureSize(wrap.clientWidth || 600, wrap.clientHeight || 400); if (path) loadImg(path); });
+}
+
+/* =====================================================================
+   APP: IMAGE VIEWER
+   ===================================================================== */
+function ViewerApp(win, { path }) {
+  const img = h('img', { alt: FS.basename(path), src: FS.read(path) });
+  img.addEventListener('click', () => img.classList.toggle('actual'));
+  win.setTitle(FS.basename(path) + ' — מציג תמונות');
+  win.body.append(h('div', { class: 'toolbar' },
+    h('button', { class: 'btn', onclick: () => img.classList.toggle('actual') }, '🔍 גודל מקורי / התאמה'),
+    h('button', { class: 'btn', onclick: () => launch('paint', { path }) }, '🎨 עריכה בצייר'),
+    h('a', { class: 'btn', href: img.src, download: FS.basename(path) }, '⬇️ הורדה')),
+    h('div', { class: 'viewer' }, img));
+}
+
+/* =====================================================================
+   APP: BLOCK JUMPER (the existing game, hosted in a window)
+   ===================================================================== */
+function GameApp(win) {
+  const frame = h('iframe', { class: 'app-frame', src: 'index.html', title: 'Block Jumper', allow: 'fullscreen' });
+  win.body.append(frame);
+  win.onFocus = () => setTimeout(() => { try { frame.contentWindow.focus(); } catch {} }, 0);
+  frame.addEventListener('load', () => win.onFocus());
+}
+
+/* =====================================================================
+   APP: TASK MANAGER
+   ===================================================================== */
+function TaskManagerApp(win) {
+  const stats = h('div', { class: 'tm-stats' });
+  const tbody = h('tbody');
+  win.body.append(stats, h('div', { class: 'scroll', style: 'flex:1' },
+    h('table', { class: 'tm-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'אפליקציה'), h('th', {}, 'PID'), h('th', {}, 'זמן ריצה'), h('th', {}, 'רכיבים'), h('th', {}, ''))), tbody)),
+    h('div', { class: 'statusbar' }, h('button', { class: 'btn', onclick: async () => {
+      const id = await UI.prompt('הפעלת משימה חדשה', 'terminal', 'שם האפליקציה: ' + Object.keys(APPS).filter(k => !APPS[k].hidden).join(', '));
+      if (id) launch(id.trim());
+    } }, '➕ משימה חדשה')));
+
+  let lastSig = '';
+  function refresh() {
+    const files = [...FS.walk('/')].filter(e => e.node.type === 'file').length;
+    const mem = performance.memory ? fmtBytes(performance.memory.usedJSHeapSize) : '—';
+    stats.replaceChildren(
+      ...[['תהליכים', WM.wins.size + 1], ['זמן פעולה', fmtDuration(Date.now() - BOOT_TIME)], ['אחסון בשימוש', fmtBytes(FS.usage())], ['קבצים', files], ['זיכרון JS', mem]]
+        .map(([k, v]) => h('div', { class: 'tm-stat' }, h('small', {}, k), h('b', {}, v))));
+    const sig = [...WM.wins.keys()].join(',');
+    if (sig !== lastSig) {
+      lastSig = sig;
+      tbody.replaceChildren(
+        h('tr', {}, h('td', {}, '🧠 ליבת המערכת'), h('td', { class: 'mono' }, '1'), h('td', { class: 'mono', 'data-start': BOOT_TIME }), h('td', {}, '—'), h('td', {})),
+        ...[...WM.wins.values()].map(w => h('tr', {},
+          h('td', {}, `${w.icon} ${w.title}`), h('td', { class: 'mono' }, w.pid),
+          h('td', { class: 'mono', 'data-start': w.started }), h('td', { class: 'mono', 'data-pid': w.pid }),
+          h('td', {}, w === win ? '' : h('button', { class: 'btn', onclick: () => WM.close(w, true) }, 'סיום משימה')))));
+    }
+    tbody.querySelectorAll('[data-start]').forEach(td => td.textContent = fmtDuration(Date.now() - td.dataset.start));
+    tbody.querySelectorAll('[data-pid]').forEach(td => { const w = WM.wins.get(+td.dataset.pid); td.textContent = w ? w.el.getElementsByTagName('*').length : ''; });
+  }
+  refresh();
+  const t = setInterval(refresh, 1000);
+  win.onClose = () => clearInterval(t);
+}
+
+/* =====================================================================
+   APP: SETTINGS
+   ===================================================================== */
+function SettingsApp(win, { page = 'look' } = {}) {
+  const pages = { look: ['🎨', 'התאמה אישית'], user: ['👤', 'חשבון'], system: ['💻', 'מערכת'] };
+  const side = h('div', { class: 'set-side' }), main = h('div', { class: 'set-main' });
+  win.body.append(h('div', { class: 'set' }, side, main));
+  const go = p => { page = p; render(); };
+  win.onArgs = a => a.page && go(a.page);
+
+  function render() {
+    side.replaceChildren(...Object.entries(pages).map(([k, [ic, n]]) => h('button', { class: k === page ? 'cur' : '', onclick: () => go(k) }, h('span', {}, ic), n)));
+    const mobileNav = h('div', { class: 'set-mobile-nav seg' }, ...Object.entries(pages).map(([k, [ic, n]]) => h('button', { class: k === page ? 'on' : '', onclick: () => go(k) }, ic + ' ' + n)));
+    main.replaceChildren(mobileNav, h('h2', {}, pages[page][1]), ...({ look, user, system })[page]());
+  }
+  const set = (k, v) => { settings[k] = v; saveSettings(); };
+
+  function look() {
+    return [
+      h('div', { class: 'card' }, h('h4', {}, 'מצב תצוגה'),
+        h('div', { class: 'seg' }, ...[['dark', '🌙 כהה'], ['light', '☀️ בהיר']].map(([v, n]) => h('button', { class: settings.theme === v ? 'on' : '', onclick: () => set('theme', v) }, n)))),
+      h('div', { class: 'card' }, h('h4', {}, 'צבע הדגשה'),
+        h('div', { class: 'row' }, ...ACCENTS.map(c => h('button', { class: 'acc' + (settings.accent === c ? ' on' : ''), style: `background:${c}`, title: c, 'aria-label': 'צבע ' + c, onclick: () => set('accent', c) })),
+          h('input', { type: 'color', value: settings.accent, title: 'צבע מותאם', onchange: e => set('accent', e.target.value) }))),
+      h('div', { class: 'card' }, h('h4', {}, 'רקע שולחן העבודה'),
+        h('div', { class: 'wp-grid' }, ...Object.entries(WALLPAPERS).map(([k, w]) =>
+          h('button', { class: 'wp' + (settings.wallpaper === k ? ' on' : ''), style: `background:${w.css}`, onclick: () => set('wallpaper', k) }, h('span', {}, w.name))))),
+    ];
+  }
+  function user() {
+    const inp = h('input', { class: 'inp', value: settings.username, maxlength: '30', style: 'max-width:260px' });
+    return [
+      h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'avatar' }, settings.username.charAt(0)),
+        h('div', {}, h('div', { style: 'font-size:18px;font-weight:500' }, settings.username), h('div', { style: 'color:var(--muted)' }, 'חשבון מקומי · מנהל')))),
+      h('div', { class: 'card' }, h('h4', {}, 'שם תצוגה'),
+        h('div', { class: 'row' }, inp, h('button', { class: 'btn primary', onclick: () => { const v = inp.value.trim(); if (v) { set('username', v); UI.toast('השם עודכן', 'שלום, ' + v + '!', '👋'); } } }, 'שמירה'))),
+    ];
+  }
+  function system() {
+    return [
+      h('div', { class: 'card' }, h('div', { class: 'row', style: 'margin-bottom:14px' }, h('div', { class: 'logo', style: 'width:56px;height:56px;font-size:28px;border-radius:16px' }, 'R'),
+        h('div', {}, h('div', { style: 'font-size:18px;font-weight:500' }, 'Raphael OS'), h('div', { style: 'color:var(--muted)' }, 'גרסה 1.0 · מערכת הפעלה בדפדפן'))),
+        h('div', { class: 'kv' },
+          h('span', {}, 'שם המחשב'), h('span', {}, 'raphael-os'),
+          h('span', {}, 'רזולוציה'), h('span', {}, `${screen.width}×${screen.height}`),
+          h('span', {}, 'מעבד'), h('span', {}, (navigator.hardwareConcurrency || '?') + ' ליבות'),
+          h('span', {}, 'אחסון בשימוש'), h('span', {}, fmtBytes(FS.usage()) + ' (מתוך כ-5 MB)'),
+          h('span', {}, 'זמן פעולה'), h('span', {}, fmtDuration(Date.now() - BOOT_TIME)),
+          h('span', {}, 'שפה'), h('span', {}, 'עברית'))),
+      h('div', { class: 'card' }, h('h4', {}, 'איפוס המערכת'),
+        h('p', { style: 'color:var(--muted);margin:0 0 12px' }, 'מוחק את כל הקבצים וההגדרות ומחזיר את המערכת למצב ההתחלתי.'),
+        h('button', { class: 'btn danger', onclick: async () => {
+          if (await UI.confirm('לאפס את המערכת?', 'כל הקבצים וההגדרות יימחקו לצמיתות.', true, 'איפוס')) {
+            ['raphos.fs', 'raphos.settings', 'raphos.history'].forEach(k => store.del(k));
+            location.reload();
+          }
+        } }, '⚠️ איפוס להגדרות היצרן')),
+    ];
+  }
+  const listener = () => render();
+  SettingsBus.add(listener);
+  win.onClose = () => SettingsBus.delete(listener);
+  render();
+}
+
+/* =====================================================================
+   DESKTOP, START MENU, CALENDAR
+   ===================================================================== */
+function renderDesktop() {
+  const box = $('#icons');
+  const items = [
+    ...DESKTOP_APPS.map(id => ({ icon: APPS[id].icon, label: APPS[id].name, open: () => launch(id) })),
+    ...(FS.isDir(HOME + '/Desktop') ? FS.list(HOME + '/Desktop') : []).map(e => ({ icon: fileIcon(e.path, e.node), label: e.name, open: () => openPath(e.path), entry: e })),
+  ];
+  box.replaceChildren();
+  for (const it of items) {
+    const el = h('div', { class: 'dicon', tabindex: '0', title: it.label }, h('div', { class: 'ic' }, it.icon), h('div', { class: 'lb' }, it.label));
+    el.addEventListener('click', e => { e.stopPropagation(); box.querySelectorAll('.sel').forEach(s => s.classList.remove('sel')); el.classList.add('sel'); });
+    onOpen(el, it.open);
+    onContext(el, (x, y) => UI.menu(x, y, [
+      { icon: '📂', label: 'פתיחה', action: it.open },
+      ...(it.entry ? [
+        { icon: '✏️', label: 'שינוי שם', action: async () => {
+          const n = await UI.prompt('שינוי שם', it.entry.name);
+          if (n && n.trim() !== it.entry.name) try { const t = FS.join(FS.dirname(it.entry.path), n.trim()); if (FS.get(t)) throw new Error('כבר קיים'); FS.move(it.entry.path, t); } catch (e) { UI.toast('שגיאה', e.message, '⚠️'); }
+        } },
+        { icon: '🗑️', label: 'מחיקה', action: async () => { if (await UI.confirm('למחוק את "' + it.entry.name + '"?', '', true, 'מחיקה')) FS.remove(it.entry.path); } },
+      ] : []),
+    ]));
+    box.append(el);
+  }
+}
+
+function desktopMenu(x, y) {
+  const desk = HOME + '/Desktop';
+  UI.menu(x, y, [
+    { icon: '📁', label: 'תיקייה חדשה', action: async () => { const n = await UI.prompt('תיקייה חדשה', FS.basename(FS.uniquePath(desk, 'תיקייה חדשה'))); if (n) try { FS.mkdir(FS.join(desk, n.trim())); } catch (e) { UI.toast('שגיאה', e.message, '⚠️'); } } },
+    { icon: '📄', label: 'קובץ טקסט חדש', action: async () => { const n = await UI.prompt('קובץ חדש', FS.basename(FS.uniquePath(desk, 'מסמך חדש.txt'))); if (n) try { const p = FS.join(desk, n.trim()); FS.write(p, ''); launch('notepad', { path: p }); } catch (e) { UI.toast('שגיאה', e.message, '⚠️'); } } },
+    '-',
+    { icon: '🖥️', label: 'פתיחת טרמינל', action: () => launch('terminal') },
+    { icon: '🖼️', label: 'החלפת רקע', action: () => launch('settings', { page: 'look' }) },
+    { icon: settings.theme === 'dark' ? '☀️' : '🌙', label: settings.theme === 'dark' ? 'מצב בהיר' : 'מצב כהה', action: toggleTheme },
+    '-',
+    { icon: '🔄', label: 'רענון', action: renderDesktop },
+  ]);
+}
+
+function toggleTheme() { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; saveSettings(); }
+
+const StartMenu = {
+  el: null,
+  toggle(focusSearch = false) { this.el ? this.close() : this.open(focusSearch); },
+  close() { this.el?.remove(); this.el = null; },
+  open() {
+    closePopups();
+    const search = h('input', { class: 'inp', placeholder: '🔍  חיפוש אפליקציות וקבצים…', 'aria-label': 'חיפוש' });
+    const content = h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' });
+    const initial = settings.username.charAt(0);
+    this.el = h('div', { id: 'startMenu', class: 'popup' },
+      h('div', { class: 'sm-search' }, search), content,
+      h('div', { class: 'sm-foot' }, h('div', { class: 'avatar' }, initial), h('div', { class: 'name' }, settings.username),
+        h('button', { class: 'btn icon', title: 'הגדרות', onclick: () => { this.close(); launch('settings'); } }, '⚙️'),
+        h('button', { class: 'btn icon', title: 'נעילה', onclick: () => { this.close(); Power.lock(); } }, '🔒'),
+        h('button', { class: 'btn icon', title: 'הפעלה מחדש', onclick: () => { this.close(); Power.restart(); } }, '🔄'),
+        h('button', { class: 'btn icon', title: 'כיבוי', onclick: () => { this.close(); Power.shutdown(); } }, '⏻')));
+    document.body.append(this.el);
+
+    let results = [], kb = 0;
+    const showAll = () => {
+      const recent = [...FS.walk(HOME)].filter(e => e.node.type === 'file').sort((a, b) => b.node.mtime - a.node.mtime).slice(0, 4);
+      content.replaceChildren(
+        h('div', { class: 'sm-section' }, 'אפליקציות'),
+        h('div', { class: 'sm-grid' }, ...Object.entries(APPS).filter(([, a]) => !a.hidden).map(([id, a]) =>
+          h('button', { class: 'sm-app', onclick: () => { this.close(); launch(id); } }, h('span', { class: 'ic' }, a.icon), a.name))),
+        recent.length ? h('div', { class: 'sm-section' }, 'קבצים אחרונים') : null,
+        recent.length ? h('div', { class: 'sm-results' }, ...recent.map(e => row(fileIcon(e.path, e.node), e.name, e.path, () => openPath(e.path)))) : null);
+    };
+    const row = (icon, title, sub, fn) => h('button', { class: 'sm-row', onclick: () => { this.close(); fn(); } },
+      h('span', { style: 'font-size:22px' }, icon), h('span', {}, title, h('small', {}, sub)));
+    const doSearch = () => {
+      const q = search.value.trim().toLowerCase();
+      if (!q) { results = []; showAll(); return; }
+      const apps = Object.entries(APPS).filter(([id, a]) => !a.hidden && (a.name.toLowerCase().includes(q) || id.includes(q) || (a.desc || '').includes(q)))
+        .map(([id, a]) => ({ icon: a.icon, title: a.name, sub: a.desc, fn: () => launch(id) }));
+      const files = [];
+      for (const e of FS.walk('/')) { if (e.name.toLowerCase().includes(q)) files.push({ icon: fileIcon(e.path, e.node), title: e.name, sub: e.path, fn: () => openPath(e.path) }); if (files.length >= 12) break; }
+      const term = { icon: '🖥️', title: `הרצה בטרמינל: ${search.value.trim()}`, sub: 'rsh', fn: () => { const w = launch('terminal'); setTimeout(() => { const i = w?.body.querySelector('.term-in'); if (i) { i.value = search.value.trim(); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } }, 30); } };
+      let calcRes = null; try { calcRes = fmtNum(calcEval(q)); } catch {}
+      results = [...(calcRes != null && /[\d)]/.test(q) ? [{ icon: '🧮', title: `= ${calcRes}`, sub: q, fn: () => launch('calculator') }] : []), ...apps, ...files, term];
+      kb = 0;
+      content.replaceChildren(h('div', { class: 'sm-section' }, 'תוצאות'),
+        h('div', { class: 'sm-results' }, ...results.map((r, i) => { const b = row(r.icon, r.title, r.sub, r.fn); if (i === 0) b.classList.add('kb'); return b; })));
+    };
+    search.addEventListener('input', doSearch);
+    search.addEventListener('keydown', e => {
+      const rows = content.querySelectorAll('.sm-row');
+      if (e.key === 'Enter' && results.length) { e.preventDefault(); rows[kb]?.click(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); if (!rows.length) return;
+        kb = (kb + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+        rows.forEach((r, i) => r.classList.toggle('kb', i === kb)); rows[kb].scrollIntoView({ block: 'nearest' });
+      }
+    });
+    showAll();
+    setTimeout(() => search.focus(), 30);
+  },
+};
+
+const Calendar = {
+  el: null, month: null,
+  toggle() { this.el ? this.close() : this.open(); },
+  close() { this.el?.remove(); this.el = null; },
+  open() {
+    closePopups();
+    const now = new Date();
+    this.month = new Date(now.getFullYear(), now.getMonth(), 1);
+    this.el = h('div', { id: 'calendar', class: 'popup' });
+    document.body.append(this.el);
+    this.render();
+  },
+  render() {
+    const now = new Date(), m = this.month;
+    const first = m.getDay(), days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), prevDays = new Date(m.getFullYear(), m.getMonth(), 0).getDate();
+    const grid = h('div', { class: 'cal-grid' }, ...['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map(d => h('span', { class: 'dow' }, d)));
+    for (let i = 0; i < 42; i++) {
+      const day = i - first + 1;
+      const inMonth = day >= 1 && day <= days;
+      const label = inMonth ? day : day < 1 ? prevDays + day : day - days;
+      const today = inMonth && day === now.getDate() && m.getMonth() === now.getMonth() && m.getFullYear() === now.getFullYear();
+      grid.append(h('span', { class: (inMonth ? '' : 'out') + (today ? ' today' : '') }, label));
+    }
+    const shift = d => { this.month = new Date(m.getFullYear(), m.getMonth() + d, 1); this.render(); };
+    this.el.replaceChildren(
+      h('div', { class: 'cal-now' }, `${fmtTime(now)}`),
+      h('div', { style: 'color:var(--muted);margin-bottom:14px' }, longDate(now)),
+      h('div', { class: 'cal-head' }, h('button', { class: 'btn icon', onclick: () => shift(-1), 'aria-label': 'חודש קודם' }, '→'),
+        h('b', {}, `${HEB_MONTHS[m.getMonth()]} ${m.getFullYear()}`), h('button', { class: 'btn icon', onclick: () => shift(1), 'aria-label': 'חודש הבא' }, '←')),
+      grid);
+  },
+};
+
+function closePopups() { StartMenu.close(); Calendar.close(); UI.closeMenus(); }
+
+/* =====================================================================
+   POWER: boot, lock, restart, shutdown
+   ===================================================================== */
+let BOOT_TIME = Date.now();
+const Power = {
+  async boot() {
+    BOOT_TIME = Date.now();
+    const boot = $('#boot'), bar = $('#bootProgress'), msg = $('#bootmsg');
+    $('#off').classList.add('hidden');
+    boot.classList.remove('hidden');
+    const steps = ['טוען את הליבה…', 'מאתחל את מערכת הקבצים…', 'מפעיל את מנהל החלונות…', 'טוען הגדרות משתמש…', 'מוכן!'];
+    for (let i = 0; i < steps.length; i++) {
+      msg.textContent = steps[i]; bar.style.width = ((i + 1) / steps.length * 100) + '%';
+      await new Promise(r => setTimeout(r, 300));
+    }
+    boot.classList.add('hidden'); bar.style.width = '0';
+    this.lock();
+  },
+  lock() {
+    closePopups();
+    const lock = $('#lock');
+    lock.classList.remove('hidden', 'unlocking');
+    lock.focus();
+  },
+  unlock() {
+    const lock = $('#lock');
+    if (lock.classList.contains('hidden') || lock.classList.contains('unlocking')) return;
+    lock.classList.add('unlocking');
+    setTimeout(() => lock.classList.add('hidden'), 450);
+    if (!store.get('raphos.welcomed', false)) {
+      store.set('raphos.welcomed', true);
+      setTimeout(() => { UI.toast('ברוכים הבאים ל-Raphael OS! 👋', 'פתחו את "קרא אותי.txt" בשולחן העבודה לטיפים.', '✨'); }, 600);
+    } else setTimeout(() => UI.toast('שלום, ' + settings.username, longDate(new Date()), '👋'), 600);
+  },
+  async restart() {
+    if (!(await this.confirmClose('להפעיל מחדש?'))) return;
+    WM.closeAll();
+    setTimeout(() => this.boot(), 200);
+  },
+  async shutdown() {
+    if (!(await this.confirmClose('לכבות את המחשב?'))) return;
+    WM.closeAll();
+    closePopups();
+    $('#lock').classList.add('hidden');
+    $('#off').classList.remove('hidden');
+  },
+  async confirmClose(q) {
+    const n = WM.wins.size;
+    return UI.confirm(q, n ? `${n} חלונות פתוחים ייסגרו. שינויים שלא נשמרו יאבדו.` : '', false, 'כן');
+  },
+};
+
+/* =====================================================================
+   WIRING & STARTUP
+   ===================================================================== */
+function tick() {
+  const d = new Date();
+  $('#clockTime').textContent = fmtTime(d);
+  $('#clockDate').textContent = fmtDate(d);
+  $('#lockTime').textContent = fmtTime(d);
+  $('#lockDate').textContent = longDate(d);
+}
+
+let metaAlone = false;
+function init() {
+  FS.init();
+  applySettings();
+  renderDesktop();
+  FS.watch(renderDesktop);
+  tick(); setInterval(tick, 1000);
+
+  $('#startBtn').onclick = e => { e.stopPropagation(); StartMenu.toggle(); };
+  $('#searchBtn').onclick = e => { e.stopPropagation(); StartMenu.toggle(); };
+  $('#clock').onclick = e => { e.stopPropagation(); Calendar.toggle(); };
+  $('#themeBtn').onclick = toggleTheme;
+  $('#powerOn').onclick = () => Power.boot();
+
+  const lock = $('#lock');
+  lock.addEventListener('click', () => Power.unlock());
+  lock.addEventListener('keydown', () => Power.unlock());
+
+  const desktop = $('#desktop');
+  desktop.addEventListener('click', e => { if (e.target.id === 'icons') desktop.querySelectorAll('.dicon.sel').forEach(s => s.classList.remove('sel')); });
+  onContext($('#icons'), (x, y, e) => { if (!e.target.closest?.('.dicon')) desktopMenu(x, y); });
+
+  // Close popups when clicking elsewhere
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest('#ctxMenu')) UI.closeMenus();
+    if (StartMenu.el && !e.target.closest('#startMenu, #startBtn, #searchBtn, #modal')) StartMenu.close();
+    if (Calendar.el && !e.target.closest('#calendar, #clock')) Calendar.close();
+  });
+
+  // Global shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closePopups();
+    if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 't') { e.preventDefault(); launch('terminal'); }
+    if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'e') { e.preventDefault(); launch('explorer'); }
+    if (e.ctrlKey && e.shiftKey && e.key === 'Escape') { e.preventDefault(); launch('taskmgr'); }
+    metaAlone = e.key === 'Meta' && !e.repeat ? true : (e.key === 'Meta' ? metaAlone : false);
+  });
+  // A lone press of the Windows/Cmd key opens the start menu (not when used in a shortcut)
+  document.addEventListener('keyup', e => { if (e.key === 'Meta' && metaAlone && $('#lock').classList.contains('hidden')) StartMenu.toggle(); metaAlone = false; });
+
+  Power.boot();
+}
+init();
+</script>
+</body>
+</html>
