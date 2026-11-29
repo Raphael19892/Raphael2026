@@ -93,7 +93,7 @@
   <div class="row">
     <div>
       <label for="cap">קיבולת סוללה (mAh)</label>
-      <input id="cap" type="number" inputmode="numeric" value="4500" min="500" max="20000" />
+      <input id="cap" type="number" inputmode="numeric" value="4900" min="500" max="20000" />
     </div>
     <div>
       <label for="volt">מתח נומינלי (V)</label>
@@ -164,7 +164,7 @@
     el.addEventListener('change', () => { store.set('chg_' + id, el.value); render(); });
   });
 
-  const capacityWh = () => (+$('cap').value || 4500) * (+$('volt').value || 3.85) / 1000;
+  const capacityWh = () => (+$('cap').value || 4900) * (+$('volt').value || 3.85) / 1000;
   const toShown = batteryW => $('show').value === 'wall' ? batteryW / EFFICIENCY : batteryW;
 
   // ---------- estimators (return watts into the battery) ----------

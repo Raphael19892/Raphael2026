@@ -1,0 +1,28 @@
+name: Build Charge Meter APK
+
+on:
+  push:
+    paths:
+      - 'android-charger/**'
+      - '.github/workflows/android-charger.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-charger
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build APK
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChargeMeter-apk
+          path: android-charger/app/build/outputs/apk/release/*.apk
