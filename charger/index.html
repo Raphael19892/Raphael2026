@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<title>מד הספק טעינה</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --line: #334155;
+    --text: #f1f5f9; --muted: #94a3b8;
+    --accent: #22c55e; --warn: #f59e0b; --bad: #ef4444; --blue: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: 560px; margin-inline: auto; line-height: 1.5;
+  }
+  h1 { font-size: 1.4rem; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .hero { text-align: center; padding: 24px 16px; }
+  .watts { font-size: 4rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .watts small { font-size: 1.4rem; font-weight: 600; color: var(--muted); }
+  .badge { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 999px;
+           font-size: .9rem; font-weight: 600; background: var(--line); }
+  .status { color: var(--muted); margin-top: 10px; font-size: .9rem; min-height: 1.4em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+  .stat .k { color: var(--muted); font-size: .8rem; }
+  .stat .v { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font-size: 1rem;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  button {
+    width: 100%; padding: 14px; border: 0; border-radius: 12px; font-size: 1.05rem;
+    font-weight: 700; cursor: pointer; background: var(--accent); color: #052e16;
+  }
+  button.secondary { background: var(--line); color: var(--text); }
+  button:disabled { opacity: .5; cursor: default; }
+  canvas { width: 100%; height: 160px; display: block; }
+  .note { color: var(--muted); font-size: .82rem; }
+  .note b { color: var(--text); }
+  .hidden { display: none; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .scale { display: flex; gap: 4px; margin-top: 8px; font-size: .72rem; text-align: center; }
+  .scale div { flex: 1; padding: 4px 2px; border-radius: 6px; background: var(--bg); color: var(--muted); }
+  .scale div.on { color: #000; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<h1>⚡ מד הספק טעינה</h1>
+<p class="sub">מודד בכמה וואט הטלפון שלך נטען בפועל</p>
+
+<!-- ===== Main reading ===== -->
+<div class="card hero">
+  <div class="watts"><span id="watts">--</span> <small>W</small></div>
+  <div class="badge" id="badge">ממתין לנתונים</div>
+  <div class="status" id="status"></div>
+  <div class="scale" id="scale">
+    <div data-max="7.5">איטית<br><bdi dir="ltr">&lt;7.5W</bdi></div>
+    <div data-max="15">רגילה<br><bdi dir="ltr">7.5–15W</bdi></div>
+    <div data-max="25">מהירה<br><bdi dir="ltr">15–25W</bdi></div>
+    <div data-max="45">סופר<br><bdi dir="ltr">25–45W</bdi></div>
+    <div data-max="999">אולטרה<br><bdi dir="ltr">45W+</bdi></div>
+  </div>
+</div>
+
+<!-- ===== Stats ===== -->
+<div class="card grid">
+  <div class="stat"><div class="k">סוללה</div><div class="v" id="level">--</div></div>
+  <div class="stat"><div class="k">מצב</div><div class="v" id="charging">--</div></div>
+  <div class="stat"><div class="k">קצב טעינה</div><div class="v" id="rate">--</div></div>
+  <div class="stat"><div class="k">זמן עד 100%</div><div class="v" id="eta">--</div></div>
+  <div class="stat"><div class="k">הספק שיא</div><div class="v" id="peak">--</div></div>
+  <div class="stat"><div class="k">זמן מדידה</div><div class="v" id="elapsed">00:00</div></div>
+</div>
+
+<!-- ===== Chart ===== -->
+<div class="card">
+  <div class="note" style="margin-bottom:6px">הספק לאורך זמן (וואט)</div>
+  <canvas id="chart"></canvas>
+</div>
+
+<!-- ===== Settings ===== -->
+<div class="card">
+  <div class="row">
+    <div>
+      <label for="cap">קיבולת סוללה (mAh)</label>
+      <input id="cap" type="number" inputmode="numeric" value="4500" min="500" max="20000" />
+    </div>
+    <div>
+      <label for="volt">מתח נומינלי (V)</label>
+      <input id="volt" type="number" inputmode="decimal" value="3.85" step="0.01" min="3" max="8" />
+    </div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr">
+    <div>
+      <label for="show">להציג</label>
+      <select id="show">
+        <option value="wall">הספק מהמטען (כולל איבודי חום ~15%)</option>
+        <option value="battery">הספק שנכנס לסוללה בלבד</option>
+      </select>
+    </div>
+  </div>
+  <button id="startBtn">התחל מדידה</button>
+  <div style="height:8px"></div>
+  <button id="resetBtn" class="secondary">איפוס</button>
+</div>
+
+<!-- ===== Manual mode (iPhone / unsupported browsers) ===== -->
+<div class="card hidden" id="manualCard">
+  <b>מצב ידני</b>
+  <p class="note">הדפדפן שלך (למשל ב-iPhone) לא חושף את נתוני הסוללה. אפשר עדיין למדוד:
+    חבר מטען, רשום את אחוז הסוללה ולחץ "התחלה". אחרי 10–15 דקות רשום את האחוז החדש ולחץ "סיום".</p>
+  <div class="row">
+    <div><label for="mStart">אחוז בהתחלה</label><input id="mStart" type="number" inputmode="numeric" min="0" max="100" /></div>
+    <div><label for="mEnd">אחוז בסיום</label><input id="mEnd" type="number" inputmode="numeric" min="0" max="100" disabled /></div>
+  </div>
+  <button id="mBtn">התחלה</button>
+</div>
+
+<div class="card">
+  <details>
+    <summary>איך זה עובד ומה הדיוק?</summary>
+    <p class="note">
+      דפדפנים לא מאפשרים לקרוא ישירות את הזרם (אמפר) שנכנס לטלפון. לכן האפליקציה
+      <b>מודדת כמה מהר אחוז הסוללה עולה</b> ומכפילה באנרגיה של הסוללה:<br>
+      <b>אנרגיה (Wh) = mAh × V ÷ 1000</b> &nbsp;→&nbsp; <b>הספק = קצב (%/שעה) × Wh ÷ 100</b><br><br>
+      • כל עליה של 1% נרשמת, וההספק מחושב לפי שיפוע ממוצע ב-5 הדקות האחרונות. הקריאה הראשונה מגיעה אחרי שהסוללה עולה 1–2%.<br>
+      • ב-Chrome לאנדרואיד מתקבלת גם הערכה מיידית לפי "זמן עד טעינה מלאה" של המערכת.<br>
+      • זה הספק <b>נטו</b> – מה שהטלפון צורך בזמן הזה (מסך, אפליקציות) מקוזז. לתוצאה מדויקת יותר נעל את המסך / הורד בהירות.<br>
+      • טלפונים מאטים את הטעינה מעל ~80%, כך שהמדידה הכי מייצגת היא בין 10% ל-70%.<br>
+      • הכנס את קיבולת הסוללה האמיתית של הדגם שלך (מופיעה במפרט היצרן).
+    </p>
+  </details>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const WINDOW_MS = 5 * 60 * 1000;   // regression window for measured power
+  const EFFICIENCY = 0.85;           // charger→battery efficiency estimate
+
+  let battery = null, running = false, startTime = 0, tick = null, wakeLock = null;
+  let levelLog = [];   // {t, level} recorded on each level change while charging
+  let powerLog = [];   // {t, w} for the chart
+  let peak = 0;
+
+  // ---------- settings (remembered per device) ----------
+  const store = {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+  ['cap', 'volt', 'show'].forEach(id => {
+    const el = $(id);
+    el.value = store.get('chg_' + id, el.value);
+    el.addEventListener('change', () => { store.set('chg_' + id, el.value); render(); });
+  });
+
+  const capacityWh = () => (+$('cap').value || 4500) * (+$('volt').value || 3.85) / 1000;
+  const toShown = batteryW => $('show').value === 'wall' ? batteryW / EFFICIENCY : batteryW;
+
+  // ---------- estimators (return watts into the battery) ----------
+  // 1) slope of level over the last WINDOW_MS (least-squares), needs >= 2 level steps
+  function measuredWatts() {
+    const now = Date.now();
+    let pts = levelLog.filter(p => now - p.t <= WINDOW_MS);
+    if (pts.length < 2) pts = levelLog.slice(-3);
+    if (pts.length < 2) return null;
+    const n = pts.length, t0 = pts[0].t;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const p of pts) {
+      const x = (p.t - t0) / 3600000, y = p.level * 100;
+      sx += x; sy += y; sxx += x * x; sxy += x * y;
+    }
+    const den = n * sxx - sx * sx;
+    if (den <= 0) return null;
+    const pctPerHour = (n * sxy - sx * sy) / den;
+    return pctPerHour > 0 ? pctPerHour * capacityWh() / 100 : 0;
+  }
+  // 2) the OS's own "time until full" (Chrome Android); rough and nonlinear near 100%
+  function osWatts() {
+    if (!battery || !battery.charging) return null;
+    const ct = battery.chargingTime;
+    if (!isFinite(ct) || ct <= 0 || battery.level >= 1) return null;
+    return (1 - battery.level) * capacityWh() / (ct / 3600);
+  }
+
+  function currentWatts() {
+    const m = measuredWatts();
+    if (m !== null) return { w: m, src: 'measured' };
+    const o = osWatts();
+    if (o !== null) return { w: o, src: 'os' };
+    return null;
+  }
+
+  // ---------- UI ----------
+  function category(w) {
+    if (w < 7.5) return ['טעינה איטית', '#ef4444'];
+    if (w < 15) return ['טעינה רגילה', '#f59e0b'];
+    if (w < 25) return ['טעינה מהירה', '#22c55e'];
+    if (w < 45) return ['סופר מהירה', '#38bdf8'];
+    return ['אולטרה מהירה', '#a78bfa'];
+  }
+  const fmtDur = s => {
+    s = Math.max(0, Math.round(s));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')} ש'` : `${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  };
+
+  function render() {
+    if (battery) {
+      $('level').textContent = Math.round(battery.level * 100) + '%';
+      $('charging').textContent = battery.charging ? '🔌 בטעינה' : '🔋 לא בטעינה';
+    }
+    if (running) $('elapsed').textContent = fmtDur((Date.now() - startTime) / 1000);
+
+    const r = running && battery && battery.charging ? currentWatts() : null;
+    const scaleEls = [...$('scale').children];
+    if (r) {
+      const shown = toShown(r.w);
+      $('watts').textContent = shown.toFixed(1);
+      const [name, color] = category(shown);
+      $('badge').textContent = name;
+      $('badge').style.background = color;
+      $('badge').style.color = '#000';
+      const pctH = r.w / capacityWh() * 100;
+      $('rate').textContent = pctH.toFixed(0) + '% לשעה';
+      $('eta').textContent = battery.level >= 1 ? 'מלא' :
+        (isFinite(battery.chargingTime) && battery.chargingTime > 0 ? fmtDur(battery.chargingTime)
+          : pctH > 0 ? fmtDur((1 - battery.level) * 100 / pctH * 3600) : '--');
+      $('status').textContent = r.src === 'measured'
+        ? `מבוסס על ${levelLog.length - 1} עליות אחוז שנמדדו`
+        : 'הערכה ראשונית לפי המערכת – ממתין לעליית אחוז לדיוק';
+      let lit = false;
+      scaleEls.forEach(d => {
+        const on = !lit && shown < +d.dataset.max;
+        if (on) lit = true;
+        d.classList.toggle('on', on);
+        d.style.background = on ? color : '';
+      });
+    } else {
+      $('watts').textContent = '--';
+      $('badge').textContent = !running ? 'לחץ "התחל מדידה"' : (battery && !battery.charging ? 'חבר מטען' : 'מודד…');
+      $('badge').style.background = ''; $('badge').style.color = '';
+      scaleEls.forEach(d => { d.classList.remove('on'); d.style.background = ''; });
+      if (running && battery && battery.charging)
+        $('status').textContent = 'ממתין שאחוז הסוללה יעלה (בד"כ 1–3 דקות)…';
+      else if (running) $('status').textContent = 'הטלפון לא בטעינה – חבר את המטען';
+    }
+    $('peak').textContent = peak ? peak.toFixed(1) + 'W' : '--';
+    drawChart();
+  }
+
+  function sample() {
+    const r = battery && battery.charging ? currentWatts() : null;
+    if (r) {
+      const shown = toShown(r.w);
+      powerLog.push({ t: Date.now(), w: shown });
+      if (r.src === 'measured' && shown > peak) peak = shown;
+      if (powerLog.length > 2000) powerLog.shift();
+    }
+    render();
+  }
+
+  function drawChart() {
+    const c = $('chart'), dpr = window.devicePixelRatio || 1;
+    const W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const pad = 26;
+    const maxW = Math.max(10, ...powerLog.map(p => p.w)) * 1.15;
+    g.strokeStyle = '#334155'; g.fillStyle = '#94a3b8'; g.font = '11px system-ui'; g.lineWidth = 1;
+    g.direction = 'ltr'; g.textAlign = 'left';
+    for (let i = 0; i <= 4; i++) {
+      const y = H - 18 - (H - 30) * i / 4;
+      g.beginPath(); g.moveTo(pad, y); g.lineTo(W - 4, y); g.stroke();
+      g.fillText((maxW * i / 4).toFixed(0), 2, y + 4);
+    }
+    if (powerLog.length < 2) return;
+    const t0 = powerLog[0].t, t1 = Math.max(powerLog.at(-1).t, t0 + 1);
+    g.strokeStyle = '#22c55e'; g.lineWidth = 2; g.beginPath();
+    powerLog.forEach((p, i) => {
+      const x = pad + (W - pad - 4) * (p.t - t0) / (t1 - t0);
+      const y = H - 18 - (H - 30) * p.w / maxW;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.stroke();
+    g.fillStyle = '#94a3b8';
+    g.fillText(fmtDur((t1 - t0) / 1000), W - 44, H - 3);
+  }
+
+  // ---------- battery events ----------
+  function onLevel() {
+    if (running && battery.charging) {
+      const last = levelLog.at(-1);
+      if (!last || battery.level !== last.level) levelLog.push({ t: Date.now(), level: battery.level });
+    }
+    sample();
+  }
+  function onCharging() {
+    // unplugged/replugged: restart the slope so old data doesn't skew it
+    levelLog = [];
+    if (running && battery.charging) levelLog.push({ t: Date.now(), level: battery.level });
+    sample();
+  }
+
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (running && document.visibilityState === 'visible') keepAwake();
+  });
+
+  $('startBtn').onclick = () => {
+    if (!battery) return;
+    if (running) {
+      running = false; clearInterval(tick);
+      try { wakeLock && wakeLock.release(); } catch {}
+      $('startBtn').textContent = 'המשך מדידה';
+    } else {
+      running = true;
+      if (!startTime) startTime = Date.now();
+      levelLog = battery.charging ? [{ t: Date.now(), level: battery.level }] : [];
+      tick = setInterval(sample, 2000);
+      keepAwake();
+      $('startBtn').textContent = 'עצור';
+    }
+    render();
+  };
+  $('resetBtn').onclick = () => {
+    levelLog = []; powerLog = []; peak = 0; startTime = running ? Date.now() : 0;
+    if (running && battery && battery.charging) levelLog.push({ t: Date.now(), level: battery.level });
+    $('elapsed').textContent = '00:00'; $('status').textContent = '';
+    render();
+  };
+
+  // ---------- manual mode (no Battery API, e.g. iPhone) ----------
+  let mStartT = 0;
+  $('mBtn').onclick = () => {
+    if (!mStartT) {
+      const s = +$('mStart').value;
+      if (!(s >= 0 && s < 100) || $('mStart').value === '') { $('mStart').focus(); return; }
+      mStartT = Date.now();
+      $('mStart').disabled = true; $('mEnd').disabled = false;
+      $('mBtn').textContent = 'סיום';
+      running = true; startTime = mStartT;
+      tick = setInterval(() => $('elapsed').textContent = fmtDur((Date.now() - startTime) / 1000), 1000);
+      $('badge').textContent = 'הטלפון נטען… חזור בעוד 10–15 דק\'';
+      keepAwake();
+    } else {
+      const s = +$('mStart').value, e = +$('mEnd').value;
+      const hours = (Date.now() - mStartT) / 3600000;
+      if (!(e > s) || hours <= 0) { $('mEnd').focus(); return; }
+      clearInterval(tick); running = false;
+      const w = toShown((e - s) / hours * capacityWh() / 100);
+      $('watts').textContent = w.toFixed(1);
+      const [name, color] = category(w);
+      $('badge').textContent = name; $('badge').style.background = color; $('badge').style.color = '#000';
+      $('rate').textContent = ((e - s) / hours).toFixed(0) + '% לשעה';
+      $('level').textContent = e + '%';
+      $('status').textContent = `${e - s}% ב-${fmtDur(hours * 3600)}`;
+      mStartT = 0;
+      $('mStart').disabled = false; $('mEnd').disabled = true; $('mStart').value = e; $('mEnd').value = '';
+      $('mBtn').textContent = 'התחלה';
+    }
+  };
+
+  // ---------- init ----------
+  if (navigator.getBattery) {
+    navigator.getBattery().then(b => {
+      battery = b;
+      b.addEventListener('levelchange', onLevel);
+      b.addEventListener('chargingchange', onCharging);
+      b.addEventListener('chargingtimechange', sample);
+      render();
+    }).catch(enableManual);
+  } else enableManual();
+
+  function enableManual() {
+    $('manualCard').classList.remove('hidden');
+    $('startBtn').disabled = true;
+    $('startBtn').textContent = 'מדידה אוטומטית לא נתמכת בדפדפן זה';
+    $('charging').textContent = '?';
+    $('status').textContent = 'השתמש במצב הידני למטה';
+  }
+  window.addEventListener('resize', drawChart);
+  render();
+})();
+</script>
+</body>
+</html>
