@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>רישום מכשירים</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --text: #1f2933; --muted: #6b7785;
+    --border: #d9dee5; --accent: #1f6feb; --accent-text: #ffffff;
+    --steril: #0e7c66; --steril-bg: #e2f5ef; --verify: #9a5b00; --verify-bg: #fdf0d9;
+    --danger: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161c; --card: #1b2129; --text: #e6eaef; --muted: #98a3b0;
+      --border: #2e3742; --accent: #4c8dff; --accent-text: #0b1220;
+      --steril: #4fd1ad; --steril-bg: #133229; --verify: #f3b65b; --verify-bg: #3a2a10;
+      --danger: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--card); border-bottom: 1px solid var(--border); padding: 14px 16px; }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+  main { max-width: 1150px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px;
+    background: var(--bg); color: var(--text); font-size: .95rem; font-family: inherit; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  input[readonly] { color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  button { padding: 9px 16px; border-radius: 7px; border: 1px solid var(--border); background: var(--card);
+    color: var(--text); cursor: pointer; font-size: .92rem; font-family: inherit; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button:hover { filter: brightness(.96); }
+  .toggle { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); margin-inline-start: auto; }
+  .toggle input { width: auto; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .stat { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 1.5rem; }
+  .stat span { color: var(--muted); font-size: .85rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 760px; }
+  th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; }
+  td.ref { font-family: Consolas, monospace; font-weight: 600; }
+  .badge { padding: 2px 9px; border-radius: 20px; font-size: .8rem; font-weight: 600; }
+  .badge.steril { background: var(--steril-bg); color: var(--steril); }
+  .badge.verify { background: var(--verify-bg); color: var(--verify); }
+  td .mini { padding: 4px 9px; font-size: .8rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .filters > div { flex: 1 1 180px; }
+  .empty { text-align: center; color: var(--muted); padding: 24px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 8px; font-size: .9rem; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; }
+  .banner { background: var(--verify-bg); color: var(--verify); border-radius: 8px; padding: 10px 14px; display: none;
+    align-items: center; gap: 10px; flex-wrap: wrap; }
+  .banner.show { display: flex; }
+</style>
+</head>
+<body>
+<header>
+  <h1>מערכת רישום מכשירים – עיקור / וידוא</h1>
+  <p>מספר אסמכתא נוצר אוטומטית לפי החודש · דוח אקסל אחרי כל פעולה · דוח סיכום חודשי</p>
+</header>
+
+<main>
+  <div class="banner" id="monthBanner">
+    <span id="monthBannerText"></span>
+    <button class="primary" id="bannerExport">הפק דוח סיכום עכשיו</button>
+  </div>
+
+  <section class="card">
+    <h2 id="formTitle">רישום מכשיר חדש</h2>
+    <form id="form" autocomplete="off">
+      <div class="grid">
+        <div><label for="ref">4. מספר אסמכתא</label><input id="ref" readonly></div>
+        <div><label for="serial">1. סיראל *</label><input id="serial" required></div>
+        <div><label for="sku">2. מק"ט יצרן *</label><input id="sku" required list="skuList"></div>
+        <div><label for="name">3. שם פריט *</label><input id="name" required list="nameList"></div>
+        <div><label for="by">5. מי ביצע את העיקור *</label><input id="by" required list="byList"></div>
+        <div><label for="action">6. דרוש לבצע *</label>
+          <select id="action" required>
+            <option value="עיקור">עיקור</option>
+            <option value="וידוא">וידוא</option>
+          </select>
+        </div>
+      </div>
+      <datalist id="skuList"></datalist><datalist id="nameList"></datalist><datalist id="byList"></datalist>
+      <div class="actions">
+        <button type="submit" class="primary" id="submitBtn">שמור רישום</button>
+        <button type="button" id="cancelEdit" hidden>ביטול עריכה</button>
+        <label class="toggle"><input type="checkbox" id="autoExcel" checked> הפק דוח אקסל אחרי כל פעולה</label>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>סיכום חודשי</h2>
+    <div class="filters">
+      <div><label for="month">חודש</label><input type="month" id="month"></div>
+      <div><label for="search">חיפוש (סיראל / מק"ט / שם / מבצע / אסמכתא)</label><input id="search" placeholder="הקלד לחיפוש..."></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="actions">
+      <button class="primary" id="exportMonth">הפק דוח סיכום חודשי (Excel)</button>
+      <button id="exportAll">ייצוא כל הנתונים (Excel)</button>
+      <button id="backup">גיבוי (קובץ JSON)</button>
+      <button id="restoreBtn">שחזור מגיבוי</button>
+      <input type="file" id="restoreFile" accept=".json" hidden>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="listTitle">רשימת מכשירים</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>אסמכתא</th><th>תאריך ושעה</th><th>סיראל</th><th>מק"ט יצרן</th><th>שם פריט</th>
+          <th>ביצע</th><th>דרוש לבצע</th><th></th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = 'sterilRecords_v1', CNT = 'sterilCounters_v1', SET = 'sterilSettings_v1', DONE = 'sterilSummaryDone_v1';
+const $ = id => document.getElementById(id);
+
+function load(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('שגיאה בשמירה בדפדפן!'); } }
+
+let records = load(KEY, []);
+let counters = load(CNT, {});
+let settings = load(SET, { autoExcel: true });
+let editingId = null;
+
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+const monthKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const fmtDate = iso => { const d = new Date(iso); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const monthLabel = mk => { const [y, m] = mk.split('-'); return `${m}/${y}`; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// אסמכתא: YYYYMM-NNN, מתאפס בכל חודש, מספר שנמחק לא חוזר על עצמו
+function peekRef(mk = monthKey(new Date())) {
+  const used = Math.max(counters[mk] || 0, ...records.filter(r => r.month === mk).map(r => r.seq));
+  return { mk, seq: used + 1, ref: `${mk.replace('-', '')}-${pad(used + 1, 3)}` };
+}
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+
+function toRow(r) {
+  return { 'מספר אסמכתא': r.ref, 'תאריך ושעה': fmtDate(r.createdAt), 'סיראל': r.serial, 'מק"ט יצרן': r.sku,
+    'שם פריט': r.name, 'מי ביצע את העיקור': r.by, 'דרוש לבצע': r.action };
+}
+function sheet(rows, header) {
+  const ws = XLSX.utils.json_to_sheet(rows, header ? { header } : undefined);
+  const keys = header || Object.keys(rows[0] || {});
+  ws['!cols'] = keys.map(k => ({ wch: Math.max(k.length, ...rows.map(r => String(r[k] ?? '').length)) + 3 }));
+  return ws;
+}
+function writeBook(sheets, filename) {
+  if (typeof XLSX === 'undefined') { toast('ספריית האקסל לא נטענה – בדוק חיבור לאינטרנט'); return; }
+  const wb = XLSX.utils.book_new();
+  wb.Workbook = { Views: [{ RTL: true }] };
+  sheets.forEach(([name, ws]) => XLSX.utils.book_append_sheet(wb, ws, name));
+  XLSX.writeFile(wb, filename);
+}
+const HEAD = ['מספר אסמכתא', 'תאריך ושעה', 'סיראל', 'מק"ט יצרן', 'שם פריט', 'מי ביצע את העיקור', 'דרוש לבצע'];
+
+// דוח אחרי כל פעולה
+function operationReport(op, r) {
+  if (!settings.autoExcel) return;
+  const row = { 'פעולה': op, 'זמן הפעולה': fmtDate(new Date().toISOString()), ...toRow(r) };
+  const monthRows = records.filter(x => x.month === r.month).sort((a, b) => a.seq - b.seq).map(toRow);
+  writeBook([
+    ['פעולה', sheet([row])],
+    [`רשימת חודש ${monthLabel(r.month).replace('/', '-')}`, sheet(monthRows, HEAD)],
+  ], `אסמכתא_${r.ref}_${op}.xlsx`);
+}
+
+// דוח סיכום חודשי
+function monthlySummary(mk) {
+  const list = records.filter(r => r.month === mk).sort((a, b) => a.seq - b.seq);
+  if (!list.length) { toast('אין רישומים בחודש ' + monthLabel(mk)); return false; }
+  const count = (arr, f) => arr.reduce((m, r) => (m[f(r)] = (m[f(r)] || 0) + 1, m), {});
+  const st = list.filter(r => r.action === 'עיקור').length, vr = list.length - st;
+  const general = [
+    { 'נושא': 'חודש', 'ערך': monthLabel(mk) },
+    { 'נושא': 'סה"כ מכשירים', 'ערך': list.length },
+    { 'נושא': 'דרוש עיקור', 'ערך': st },
+    { 'נושא': 'דרוש וידוא', 'ערך': vr },
+    { 'נושא': 'אסמכתא ראשונה', 'ערך': list[0].ref },
+    { 'נושא': 'אסמכתא אחרונה', 'ערך': list[list.length - 1].ref },
+    { 'נושא': 'תאריך הפקת הדוח', 'ערך': fmtDate(new Date().toISOString()) },
+  ];
+  const byPerson = {};
+  list.forEach(r => { const p = byPerson[r.by] ||= { 'מבצע': r.by, 'עיקור': 0, 'וידוא': 0, 'סה"כ': 0 }; p[r.action]++; p['סה"כ']++; });
+  const byItem = {};
+  list.forEach(r => { const k = r.sku + '|' + r.name; const p = byItem[k] ||= { 'מק"ט יצרן': r.sku, 'שם פריט': r.name, 'עיקור': 0, 'וידוא': 0, 'סה"כ': 0 }; p[r.action]++; p['סה"כ']++; });
+  const daily = Object.entries(count(list, r => fmtDate(r.createdAt).slice(0, 10))).map(([d, n]) => ({ 'תאריך': d, 'מספר מכשירים': n }));
+  writeBook([
+    ['סיכום', sheet(general)],
+    ['כל המכשירים', sheet(list.map(toRow), HEAD)],
+    ['לפי מבצע', sheet(Object.values(byPerson).sort((a, b) => b['סה"כ'] - a['סה"כ']))],
+    ['לפי פריט', sheet(Object.values(byItem).sort((a, b) => b['סה"כ'] - a['סה"כ']))],
+    ['לפי יום', sheet(daily)],
+  ], `דוח_סיכום_חודשי_${mk}.xlsx`);
+  const done = load(DONE, {}); done[mk] = new Date().toISOString(); save(DONE, done);
+  checkMonthBanner();
+  return true;
+}
+
+function render() {
+  const mk = $('month').value;
+  const q = $('search').value.trim().toLowerCase();
+  const list = records.filter(r => r.month === mk)
+    .filter(r => !q || [r.ref, r.serial, r.sku, r.name, r.by, r.action].some(v => String(v).toLowerCase().includes(q)))
+    .sort((a, b) => b.seq - a.seq);
+  $('listTitle').textContent = `רשימת מכשירים – ${monthLabel(mk)} (${list.length})`;
+  $('tbody').innerHTML = list.length ? list.map(r => `
+    <tr>
+      <td class="ref">${esc(r.ref)}</td><td>${fmtDate(r.createdAt)}</td><td>${esc(r.serial)}</td><td>${esc(r.sku)}</td>
+      <td>${esc(r.name)}</td><td>${esc(r.by)}</td>
+      <td><span class="badge ${r.action === 'עיקור' ? 'steril' : 'verify'}">${esc(r.action)}</span></td>
+      <td><button class="mini" data-edit="${r.id}">עריכה</button> <button class="mini danger" data-del="${r.id}">מחיקה</button></td>
+    </tr>`).join('') : `<tr><td colspan="8" class="empty">אין רישומים לחודש זה</td></tr>`;
+
+  const all = records.filter(r => r.month === mk);
+  const st = all.filter(r => r.action === 'עיקור').length;
+  const people = new Set(all.map(r => r.by)).size;
+  $('stats').innerHTML = [[all.length, 'סה"כ מכשירים'], [st, 'עיקור'], [all.length - st, 'וידוא'], [people, 'מבצעים']]
+    .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+
+  const uniq = f => [...new Set(records.map(f))].filter(Boolean).map(v => `<option value="${esc(v)}">`).join('');
+  $('skuList').innerHTML = uniq(r => r.sku); $('nameList').innerHTML = uniq(r => r.name); $('byList').innerHTML = uniq(r => r.by);
+  if (!editingId) $('ref').value = peekRef().ref;
+}
+
+function resetForm() {
+  editingId = null; $('form').reset();
+  $('formTitle').textContent = 'רישום מכשיר חדש'; $('submitBtn').textContent = 'שמור רישום'; $('cancelEdit').hidden = true;
+  $('ref').value = peekRef().ref; $('serial').focus();
+}
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const data = { serial: $('serial').value.trim(), sku: $('sku').value.trim(), name: $('name').value.trim(),
+    by: $('by').value.trim(), action: $('action').value };
+  if (Object.values(data).some(v => !v)) { toast('יש למלא את כל השדות'); return; }
+  let rec, op;
+  if (editingId) {
+    rec = records.find(r => r.id === editingId); Object.assign(rec, data, { updatedAt: new Date().toISOString() }); op = 'עדכון';
+  } else {
+    const { mk, seq, ref } = peekRef();
+    rec = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()), month: mk, seq, ref, createdAt: new Date().toISOString(), ...data };
+    counters[mk] = seq; save(CNT, counters); records.push(rec); op = 'רישום';
+    $('month').value = mk;
+  }
+  save(KEY, records);
+  operationReport(op, rec);
+  toast(`${op} נשמר – אסמכתא ${rec.ref}`);
+  resetForm(); render();
+});
+
+$('tbody').addEventListener('click', e => {
+  const ed = e.target.dataset.edit, del = e.target.dataset.del;
+  if (ed) {
+    const r = records.find(x => x.id === ed); editingId = ed;
+    ['serial', 'sku', 'name', 'by', 'action'].forEach(k => $(k).value = r[k]); $('ref').value = r.ref;
+    $('formTitle').textContent = `עריכת רישום ${r.ref}`; $('submitBtn').textContent = 'עדכן רישום'; $('cancelEdit').hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (del) {
+    const r = records.find(x => x.id === del);
+    if (!confirm(`למחוק את רישום ${r.ref} (${r.name})?`)) return;
+    records = records.filter(x => x.id !== del); save(KEY, records);
+    operationReport('מחיקה', r); toast(`רישום ${r.ref} נמחק`);
+    if (editingId === del) resetForm(); render();
+  }
+});
+
+$('cancelEdit').onclick = resetForm;
+$('autoExcel').checked = settings.autoExcel;
+$('autoExcel').onchange = e => { settings.autoExcel = e.target.checked; save(SET, settings); };
+$('month').value = monthKey(new Date());
+$('month').onchange = render; $('search').oninput = render;
+$('exportMonth').onclick = () => monthlySummary($('month').value);
+$('exportAll').onclick = () => {
+  if (!records.length) return toast('אין נתונים');
+  const sorted = [...records].sort((a, b) => a.month.localeCompare(b.month) || a.seq - b.seq);
+  writeBook([['כל הרישומים', sheet(sorted.map(toRow), HEAD)]], `כל_הרישומים_${new Date().toISOString().slice(0, 10)}.xlsx`);
+};
+$('backup').onclick = () => {
+  const blob = new Blob([JSON.stringify({ records, counters, exportedAt: new Date().toISOString() }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `גיבוי_מכשירים_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.records)) throw 0;
+    if (!confirm(`לשחזר ${d.records.length} רישומים? הנתונים הנוכחיים יוחלפו.`)) return;
+    records = d.records; counters = d.counters || {}; save(KEY, records); save(CNT, counters); resetForm(); render(); toast('השחזור הושלם');
+  } catch { toast('קובץ גיבוי לא תקין'); }
+  e.target.value = '';
+};
+
+// תזכורת לדוח סוף חודש: חודש קודם עם רישומים שלא הופק לו דוח
+function checkMonthBanner() {
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  const prev = monthKey(d), done = load(DONE, {});
+  const has = records.some(r => r.month === prev);
+  const b = $('monthBanner');
+  if (has && !done[prev]) {
+    $('monthBannerText').textContent = `לא הופק עדיין דוח סיכום לחודש ${monthLabel(prev)}.`;
+    $('bannerExport').onclick = () => monthlySummary(prev);
+    b.classList.add('show');
+  } else b.classList.remove('show');
+}
+
+render(); checkMonthBanner(); $('serial').focus();
+</script>
+</body>
+</html>
