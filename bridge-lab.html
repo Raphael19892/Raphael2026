@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>מעבדת גשרים</title>
+<style>
+  /* ============================================================
+     Bridge Lab — structural engineering sandbox.
+     Blueprint look in design mode, stress-coloured physics in test mode.
+     ============================================================ */
+  :root {
+    --bg: #0b1a2e;
+    --panel: #10243f;
+    --panel-2: #163055;
+    --line: #23466f;
+    --ink: #e6f0ff;
+    --muted: #8fa8c8;
+    --accent: #4fc3f7;
+    --warn: #ffb74d;
+    --bad: #ef5350;
+    --good: #66bb6a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, "Segoe UI", Arial, sans-serif;
+    overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header {
+    display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+    padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 800; letter-spacing: .5px; color: var(--accent); white-space: nowrap; }
+  .group { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .sep { width: 1px; height: 26px; background: var(--line); }
+  button, select {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; cursor: pointer;
+    min-height: 34px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.active { background: var(--accent); color: #04101f; border-color: var(--accent); font-weight: 700; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--good); color: #062006; border-color: var(--good); font-weight: 800; min-width: 92px; }
+  button.primary.stop { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-inline-end: 5px; vertical-align: middle; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud {
+    position: absolute; top: 8px; inset-inline-start: 8px; pointer-events: none;
+    background: rgba(8, 20, 38, .82); border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 10px; font-size: 13px; line-height: 1.55; min-width: 190px;
+  }
+  #hud b { color: var(--accent); }
+  .bar { height: 6px; background: #22344f; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--good); transition: width .15s; }
+  #legend {
+    position: absolute; bottom: 8px; inset-inline-start: 8px; pointer-events: none;
+    font-size: 12px; color: var(--muted); background: rgba(8, 20, 38, .75);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+  }
+  #legend .grad { width: 160px; height: 8px; border-radius: 4px; margin: 4px 0;
+    background: linear-gradient(to left, hsl(120,85%,50%), hsl(60,85%,50%), hsl(0,85%,50%)); }
+  #legend .ends { display: flex; justify-content: space-between; }
+  #tip {
+    position: absolute; pointer-events: none; display: none; font-size: 12px; white-space: nowrap;
+    background: rgba(4, 12, 24, .92); border: 1px solid var(--accent); border-radius: 6px; padding: 5px 8px;
+    direction: rtl;
+  }
+  #toast {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    background: rgba(4, 12, 24, .92); border: 1px solid var(--warn); color: var(--warn);
+    padding: 6px 12px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .25s;
+  }
+  #result {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(2, 8, 16, .55);
+  }
+  #result .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px;
+    min-width: 280px; max-width: 92vw; box-shadow: 0 20px 60px rgba(0,0,0,.5); text-align: center;
+  }
+  #result h2 { margin: 0 0 4px; font-size: 22px; }
+  #result .stars { font-size: 30px; letter-spacing: 4px; margin: 4px 0 10px; color: #ffd54f; }
+  #result table { margin: 0 auto 14px; border-collapse: collapse; font-size: 14px; }
+  #result td { padding: 3px 8px; text-align: start; }
+  #result td:last-child { font-weight: 700; color: var(--accent); }
+  #result .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #help {
+    position: absolute; bottom: 8px; inset-inline-end: 8px; max-width: 330px; font-size: 12px; line-height: 1.5;
+    background: rgba(8, 20, 38, .85); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--muted);
+  }
+  #help b { color: var(--ink); }
+  #help .x { float: left; cursor: pointer; color: var(--ink); pointer-events: auto; padding: 0 4px; }
+  @media (max-width: 640px) {
+    header { padding: 5px 6px; gap: 5px; }
+    button, select { font-size: 13px; padding: 5px 8px; min-height: 32px; }
+    .brand, .sep { display: none; }
+    #hud { font-size: 12px; min-width: 150px; padding: 6px 8px; }
+    #legend { display: none; }
+    #help { max-width: calc(100% - 16px); font-size: 11px; padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="brand">⚙ מעבדת גשרים</span>
+    <select id="levelSel" aria-label="שלב"></select>
+    <span class="sep"></span>
+    <div class="group" id="tools"></div>
+    <span class="sep"></span>
+    <div class="group">
+      <button id="undoBtn" title="ביטול (Ctrl+Z)">↶</button>
+      <button id="redoBtn" title="חזרה (Ctrl+Y)">↷</button>
+      <button id="clearBtn" title="נקה את התכנון">נקה</button>
+      <button id="analyzeBtn" title="ניתוח מאמצים תחת משקל עצמי">ניתוח סטטי</button>
+    </div>
+    <span class="sep"></span>
+    <div class="group">
+      <button id="playBtn" class="primary">▶ בדיקה</button>
+      <button id="stressBtn" class="active" title="צביעת מאמצים (S)">מאמצים</button>
+      <button id="slowBtn" title="הילוך איטי">×¼</button>
+    </div>
+  </header>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="hud"></div>
+    <div id="legend">
+      ניצול חוזק האלמנט
+      <div class="grad"></div>
+      <div class="ends"><span>0%</span><span>50%</span><span>100% – שבר</span></div>
+    </div>
+    <div id="help">
+      <span class="x" id="helpX">✕</span>
+      <b>איך בונים:</b> גררו מנקודת עיגון (ריבוע אדום) או מצומת קיים כדי ליצור אלמנט.
+      הרכב נוסע רק על <b>כביש</b>. משולשים = קשיחות. אלמנטים ארוכים בלחיצה נכשלים בקריסה (<b>buckling</b>), וכבלים עובדים רק במתיחה.
+      גרירה על אלמנט קיים מחליפה לו חומר. גלגלת / צביטה = זום, כפתור ימני / שתי אצבעות = הזזה.
+    </div>
+    <div id="tip"></div>
+    <div id="toast"></div>
+    <div id="result"><div class="card">
+      <h2 id="resTitle"></h2>
+      <div class="stars" id="resStars"></div>
+      <table id="resTable"></table>
+      <div class="row">
+        <button id="resEdit">חזרה לתכנון</button>
+        <button id="resRetry">בדיקה חוזרת</button>
+        <button id="resNext" class="primary">השלב הבא ←</button>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   PHYSICAL MODEL
+   ---------------------------------------------------------------------
+   Units are SI: metres, kilograms, seconds, newtons.
+   Every bar is an axial-only truss member solved with XPBD
+   (eXtended Position Based Dynamics, "small steps" variant: many
+   substeps, one constraint iteration each). XPBD gives us physically
+   meaningful compliance (alpha = L0 / EA) and, as a by-product, the
+   constraint force for every member: F = lambda / h^2.
+   Utilisation = F / tensile capacity (tension) or
+                 |F| / buckling capacity (compression),
+   where buckling capacity drops with 1/L^2 beyond a reference length
+   (Euler-style). Members whose frame-averaged utilisation exceeds 1 break.
+   ===================================================================== */
+const G = 9.81;
+const SUBSTEPS = 40;
+const FRAME_DT = 1 / 60;
+
+const MATERIALS = {
+  road:  { name: 'כביש',  color: '#b07a3c', mass: 60, EA: 9.0e6, tens: 55e3,  comp: 55e3,  buckle: 2.2, maxLen: 2.01, cost: 220, width: 0.30, road: true },
+  wood:  { name: 'עץ',    color: '#e0b26a', mass: 16, EA: 5.0e6, tens: 32e3,  comp: 32e3,  buckle: 2.2, maxLen: 2.9,  cost: 110, width: 0.15 },
+  steel: { name: 'פלדה',  color: '#a9bfd6', mass: 32, EA: 2.4e7, tens: 110e3, comp: 110e3, buckle: 3.0, maxLen: 4.25, cost: 380, width: 0.19 },
+  cable: { name: 'כבל',   color: '#c9c9c9', mass: 5,  EA: 1.4e7, tens: 90e3,  comp: 0,     buckle: 1,   maxLen: 14.2, cost: 90, width: 0.07, cable: true },
+};
+const MAT_KEYS = ['road', 'wood', 'steel', 'cable'];
+
+const VEHICLES = {
+  car:   { name: 'מכונית', wheels: [-1.1, 1.1],      wheelMass: 600,  r: 0.45, top: null,               speed: 5.0 },
+  truck: { name: 'משאית',  wheels: [-1.7, 0, 1.7],   wheelMass: 1000, r: 0.50, top: { y: 1.5, m: 600 }, speed: 3.6 },
+};
+
+/* Levels: the gap spans x = 0 … W at deck level y = 0. Anchors are fixed pins. */
+const LEVELS = [
+  { name: 'נחל קטן',        W: 8,  water: -6, anchors: [[0,0],[8,0],[0,-2],[8,-2]], vehicle: 'car',   budget: 5500 },
+  { name: 'הקניון',          W: 14, water: -8, anchors: [[0,0],[14,0],[0,-3],[14,-3]], vehicle: 'car', budget: 13000 },
+  { name: 'עמוד התווך',      W: 20, water: -9, anchors: [[0,0],[20,0],[0,-3],[20,-3],[10,-4]], vehicle: 'truck', budget: 21000,
+    pillars: [{ x: 10, top: -4, w: 1.4 }] },
+  { name: 'הגשר התלוי',      W: 26, water: -9, anchors: [[0,0],[26,0],[0,-3],[26,-3],[0,9],[26,9]], vehicle: 'truck', budget: 26000,
+    towers: [{ x: 0, top: 9, side: -1 }, { x: 26, top: 9, side: 1 }] },
+  { name: 'מעבר ללא תמיכה',  W: 16, water: -8, anchors: [[0,0],[16,0]], vehicle: 'truck', budget: 23000 },
+];
+
+/* ---------- helpers ---------- */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const key = (x, y) => x + ',' + y;
+const fmt = n => Math.round(n).toLocaleString('he-IL');
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+/* ---------- terrain ---------- */
+function solidsOf(L) {
+  const deep = L.water - 30;
+  const s = [
+    { x0: -80, x1: 0, y0: deep, y1: 0 },
+    { x0: L.W, x1: L.W + 80, y0: deep, y1: 0 },
+  ];
+  for (const p of (L.pillars || [])) s.push({ x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: deep, y1: p.top });
+  return s;
+}
+function isAnchor(L, x, y) { return L.anchors.some(a => a[0] === x && a[1] === y); }
+function pointInSolid(L, x, y, strict) {
+  for (const r of solidsOf(L)) {
+    if (strict ? (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1)
+               : (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) return true;
+  }
+  return false;
+}
+function validPoint(L, x, y) {
+  if (isAnchor(L, x, y)) return true;
+  if (x < -3 || x > L.W + 3 || y > 13 || y <= L.water + 0.5) return false;
+  return !pointInSolid(L, x, y, false);
+}
+function segmentClear(L, ax, ay, bx, by) {
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    if (pointInSolid(L, ax + (bx - ax) * t, ay + (by - ay) * t, true)) return false;
+  }
+  return true;
+}
+
+/* =====================================================================
+   SIMULATION
+   ===================================================================== */
+function createSim(L, members, withVehicle) {
+  const pts = new Map(), P = [], M = [];
+  const node = (x, y) => {
+    const k = key(x, y);
+    if (!pts.has(k)) {
+      const fixed = isAnchor(L, x, y);
+      const p = { x, y, px: x, py: y, vx: 0, vy: 0, m: 0, w: 0, fixed };
+      pts.set(k, p); P.push(p);
+    }
+    return pts.get(k);
+  };
+  for (const d of members) {
+    const a = node(d.p[0], d.p[1]), b = node(d.q[0], d.q[1]);
+    const mat = MATERIALS[d.mat];
+    const L0 = Math.hypot(b.x - a.x, b.y - a.y);
+    const mass = mat.mass * L0;
+    a.m += mass / 2; b.m += mass / 2;
+    M.push(makeMember(a, b, d.mat, L0, d));
+  }
+  for (const p of P) { p.m += 4; p.w = p.fixed ? 0 : 1 / p.m; }
+
+  // Static terrain edges the wheels can roll on.
+  const deep = L.water - 30;
+  const sp = (x, y) => ({ x, y, px: x, py: y, w: 0 });
+  const statics = [
+    [sp(-80, 0), sp(0, 0)], [sp(0, 0), sp(0, deep)],
+    [sp(L.W, 0), sp(L.W + 80, 0)], [sp(L.W, deep), sp(L.W, 0)],
+  ];
+
+  const sim = { L, P, M, statics, t: 0, vehicle: null, done: false, outcome: null, broken: 0,
+                maxU: 0, fx: [], splashed: false, endT: 0 };
+  if (withVehicle) sim.vehicle = makeVehicle(L.vehicle);
+  return sim;
+}
+
+function makeMember(a, b, matKey, L0, design) {
+  const mat = MATERIALS[matKey];
+  return {
+    a, b, matKey, mat, L0, design,
+    compl: L0 / mat.EA,
+    compCap: mat.cable ? 0 : mat.comp * Math.min(1, (mat.buckle / L0) ** 2),
+    F: 0, u: 0, umax: 0, acc: 0, broken: false, debris: false,
+  };
+}
+
+function makeVehicle(type) {
+  const spec = VEHICLES[type];
+  const x0 = -10;
+  const wheels = spec.wheels.map(dx => ({
+    x: x0 + dx, y: spec.r + 0.01, px: x0 + dx, py: spec.r + 0.01, vx: 0, vy: 0,
+    m: spec.wheelMass, w: 1 / spec.wheelMass, r: spec.r, spin: 0, contact: false,
+  }));
+  const parts = wheels.slice();
+  const rods = [];
+  for (let i = 0; i + 1 < wheels.length; i++) rods.push([wheels[i], wheels[i + 1]]);
+  let top = null;
+  if (spec.top) {
+    top = { x: x0, y: spec.r + spec.top.y, px: x0, py: spec.r + spec.top.y, vx: 0, vy: 0, m: spec.top.m, w: 1 / spec.top.m };
+    parts.push(top);
+    for (const w of wheels) rods.push([top, w]);
+  }
+  for (const r of rods) r.push(Math.hypot(r[1].x - r[0].x, r[1].y - r[0].y));
+  const mass = parts.reduce((s, p) => s + p.m, 0);
+  return { type, spec, wheels, top, parts, rods, mass };
+}
+
+/* One rendered frame = SUBSTEPS physics substeps. */
+function stepSim(sim, dt, opts = {}) {
+  const h = dt / SUBSTEPS, ih2 = 1 / (h * h);
+  const { P, M, vehicle } = sim;
+  const solids = solidsOf(sim.L);
+  const gScale = Math.min(1, 0.25 + sim.t / 0.6);   // soft gravity ramp avoids an initial shock
+  const driving = vehicle && sim.t > 0.8 && sim.outcome !== 'win';
+  const speed = driving ? vehicle.spec.speed : 0;
+  const mu = 0.9;
+
+  for (const m of M) m.acc = 0;
+
+  for (let s = 0; s < SUBSTEPS; s++) {
+    // 1. predict
+    for (const p of P) {
+      if (p.w === 0) continue;
+      p.px = p.x; p.py = p.y;
+      p.vy -= G * gScale * h;
+      p.x += p.vx * h; p.y += p.vy * h;
+    }
+    if (vehicle) for (const p of vehicle.parts) {
+      p.px = p.x; p.py = p.y;
+      p.vy -= G * gScale * h;
+      p.x += p.vx * h; p.y += p.vy * h;
+    }
+
+    // 2. truss members (XPBD distance constraints with compliance)
+    for (const m of M) {
+      if (m.broken) continue;
+      const a = m.a, b = m.b;
+      const wsum = a.w + b.w;
+      if (wsum === 0) continue;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1e-9;
+      const C = d - m.L0;
+      if (m.mat.cable && C < 0) continue;            // cables go slack in compression
+      const dl = -C / (wsum + m.compl * ih2);
+      dx /= d; dy /= d;
+      a.x -= dx * dl * a.w; a.y -= dy * dl * a.w;
+      b.x += dx * dl * b.w; b.y += dy * dl * b.w;
+      m.acc += -dl * ih2;                            // axial force, + = tension
+    }
+
+    // 3. vehicle chassis (rigid rods)
+    if (vehicle) for (const [a, b, L0] of vehicle.rods) {
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1e-9;
+      const dl = -(d - L0) / (a.w + b.w);
+      dx /= d; dy /= d;
+      a.x -= dx * dl * a.w; a.y -= dy * dl * a.w;
+      b.x += dx * dl * b.w; b.y += dy * dl * b.w;
+    }
+
+    // 4. wheel contacts with road deck + terrain (two-way coupled, with traction)
+    if (vehicle) for (const wh of vehicle.wheels) {
+      wh.contact = false;
+      for (const m of M) if (m.mat.road && !m.broken) contact(wh, m.a, m.b, speed, h, mu);
+      for (const [a, b] of sim.statics) contact(wh, a, b, speed, h, mu);
+    }
+
+    // 5. keep free joints out of rock
+    for (const p of P) {
+      if (p.w === 0) continue;
+      for (const r of solids) {
+        if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) {
+          const dt_ = r.y1 - p.y, dl_ = p.x - r.x0, dr_ = r.x1 - p.x;
+          if (dt_ <= dl_ && dt_ <= dr_) { p.y = r.y1; p.x = p.px; }
+          else if (dl_ < dr_) p.x = r.x0; else p.x = r.x1;
+        }
+      }
+    }
+
+    // 6. velocities + light damping
+    const damp = 1 - 2.0 * h;
+    for (const p of P) {
+      if (p.w === 0) continue;
+      p.vx = (p.x - p.px) / h * damp; p.vy = (p.y - p.py) / h * damp;
+    }
+    if (vehicle) for (const p of vehicle.parts) {
+      p.vx = (p.x - p.px) / h; p.vy = (p.y - p.py) / h;
+    }
+  }
+
+  // Wheel spin for rendering.
+  if (vehicle) for (const w of vehicle.wheels) w.spin -= w.vx * dt / w.r;
+
+  // 7. frame-averaged forces → utilisation → fracture
+  const toBreak = [];
+  for (const m of M) {
+    if (m.broken || m.debris) continue;
+    m.F = m.acc / SUBSTEPS;
+    m.u = m.F >= 0 ? m.F / m.mat.tens : (m.compCap > 0 ? -m.F / m.compCap : 0);
+    if (m.u > m.umax) m.umax = m.u;
+    if (m.u > sim.maxU) sim.maxU = m.u;
+    if (m.u > 1 && !opts.noBreak) toBreak.push(m);
+  }
+  for (const m of toBreak) breakMember(sim, m);
+
+  sim.t += dt;
+  updateFx(sim, dt);
+  if (vehicle) checkOutcome(sim);
+}
+
+/* Circle–segment contact as a PBD constraint. The segment endpoints receive the
+   reaction weighted by barycentric coordinate, so the deck really carries the load.
+   Traction drives the wheel tangentially toward the cruise speed, limited by
+   Coulomb friction (|tangential correction| <= mu * normal correction). */
+function contact(wh, A, B, speed, h, mu) {
+  const ex = B.x - A.x, ey = B.y - A.y;
+  const L2 = ex * ex + ey * ey;
+  if (L2 < 1e-12) return;
+  const t = clamp(((wh.x - A.x) * ex + (wh.y - A.y) * ey) / L2, 0, 1);
+  const cx = A.x + ex * t, cy = A.y + ey * t;
+  let nx = wh.x - cx, ny = wh.y - cy;
+  const d = Math.sqrt(nx * nx + ny * ny);
+  if (d >= wh.r || d < 1e-9) return;
+  nx /= d; ny /= d;
+  const pen = wh.r - d;
+  const ta = 1 - t, tb = t;
+  const W = wh.w + A.w * ta * ta + B.w * tb * tb;
+  if (W === 0) return;
+  const lam = pen / W;
+  wh.x += nx * lam * wh.w; wh.y += ny * lam * wh.w;
+  A.x -= nx * lam * A.w * ta; A.y -= ny * lam * A.w * ta;
+  B.x -= nx * lam * B.w * tb; B.y -= ny * lam * B.w * tb;
+  wh.contact = true;
+
+  // traction / friction
+  let tx = ny, ty = -nx;
+  if (tx < 0) { tx = -tx; ty = -ty; }
+  const wd = (wh.x - wh.px) * tx + (wh.y - wh.py) * ty;
+  const sd = ((A.x - A.px) * ta + (B.x - B.px) * tb) * tx + ((A.y - A.py) * ta + (B.y - B.py) * tb) * ty;
+  let corr = speed * h - (wd - sd);
+  const lim = mu * pen;
+  corr = clamp(corr, -lim, lim);
+  const lt = corr / W;
+  wh.x += tx * lt * wh.w; wh.y += ty * lt * wh.w;
+  A.x -= tx * lt * A.w * ta; A.y -= ty * lt * A.w * ta;
+  B.x -= tx * lt * B.w * tb; B.y -= ty * lt * B.w * tb;
+}
+
+/* A failed member splits into two dangling halves (visual + physical debris). */
+function breakMember(sim, m) {
+  m.broken = true;
+  sim.broken++;
+  const a = m.a, b = m.b;
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const vx = (a.vx + b.vx) / 2, vy = (a.vy + b.vy) / 2;
+  const half = m.L0 / 2, pm = Math.max(4, m.mat.mass * m.L0 / 4);
+  const mk = () => ({ x: mx, y: my, px: mx, py: my, vx, vy, m: pm, w: 1 / pm, fixed: false });
+  const c1 = mk(), c2 = mk();
+  const ux = (b.x - a.x) / (m.L0 || 1), uy = (b.y - a.y) / (m.L0 || 1);
+  c1.x -= ux * 0.02; c1.y -= uy * 0.02; c2.x += ux * 0.02; c2.y += uy * 0.02;
+  sim.P.push(c1, c2);
+  for (const [p, q] of [[a, c1], [c2, b]]) {
+    const dm = makeMember(p, q, m.matKey, half, null);
+    dm.debris = true;
+    sim.M.push(dm);
+  }
+  for (let i = 0; i < 22; i++) {
+    const ang = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
+    sim.fx.push({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp + 2, life: 0.6 + Math.random() * 0.5,
+                  c: Math.random() < 0.5 ? '#ffd54f' : '#ff8a65', g: 1 });
+  }
+}
+
+function updateFx(sim, dt) {
+  for (const f of sim.fx) { f.vy -= G * f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt; }
+  sim.fx = sim.fx.filter(f => f.life > 0);
+}
+
+function checkOutcome(sim) {
+  const v = sim.vehicle, L = sim.L;
+  if (!sim.splashed) for (const p of v.parts) {
+    if (p.y < L.water) {
+      sim.splashed = true;
+      for (let i = 0; i < 40; i++) sim.fx.push({ x: p.x + (Math.random() - .5) * 2, y: L.water, vx: (Math.random() - .5) * 5,
+        vy: 3 + Math.random() * 6, life: 0.9 + Math.random() * 0.6, c: '#9fd8ff', g: 1 });
+      break;
+    }
+  }
+  if (sim.outcome) return;
+  if (sim.splashed) { sim.outcome = 'water'; sim.endT = sim.t; }
+  else if (v.wheels.every(w => w.x > L.W + 5)) { sim.outcome = 'win'; sim.endT = sim.t; }
+  else if (sim.t > 50) { sim.outcome = 'timeout'; sim.endT = sim.t; }
+}
+
+/* Headless runner (also used for tuning and automated tests). */
+function runHeadless(levelIdx, members, seconds = 30) {
+  const sim = createSim(LEVELS[levelIdx], members, true);
+  const frames = Math.round(seconds / FRAME_DT);
+  for (let i = 0; i < frames && !(sim.outcome && sim.t > sim.endT + 0.5); i++) stepSim(sim, FRAME_DT);
+  return { outcome: sim.outcome, t: +sim.t.toFixed(2), broken: sim.broken, maxU: +sim.maxU.toFixed(3), cost: designCost(members) };
+}
+
+/* =====================================================================
+   DESIGN MODEL (editor)
+   ===================================================================== */
+const state = {
+  levelIdx: 0,
+  members: [],        // [{p:[x,y], q:[x,y], mat}]
+  tool: 'road',
+  mode: 'edit',
+  stress: true,
+  slow: false,
+  undo: [], redo: [],
+  analysis: null,     // Map(member -> utilisation) from static analysis
+  sim: null,
+};
+const level = () => LEVELS[state.levelIdx];
+
+function memberLen(d) { return Math.hypot(d.q[0] - d.p[0], d.q[1] - d.p[1]); }
+function designCost(members) { return members.reduce((s, d) => s + memberLen(d) * MATERIALS[d.mat].cost, 0); }
+function sameSeg(d, p, q) {
+  return (d.p[0] === p[0] && d.p[1] === p[1] && d.q[0] === q[0] && d.q[1] === q[1]) ||
+         (d.p[0] === q[0] && d.p[1] === q[1] && d.q[0] === p[0] && d.q[1] === p[1]);
+}
+function nodeExists(x, y) {
+  return isAnchor(level(), x, y) || state.members.some(d => (d.p[0] === x && d.p[1] === y) || (d.q[0] === x && d.q[1] === y));
+}
+function snapshot() {
+  state.undo.push(JSON.stringify(state.members));
+  if (state.undo.length > 200) state.undo.shift();
+  state.redo.length = 0;
+}
+function changed() {
+  state.analysis = null;
+  store.set('bridgelab.v1.L' + state.levelIdx, state.members);
+  refreshUI();
+}
+function addMember(p, q, mat) {
+  const L = level();
+  const ex = state.members.find(d => sameSeg(d, p, q));
+  if (ex && ex.mat === mat) return;
+  snapshot();
+  if (ex) ex.mat = mat;
+  else state.members.push({ p, q, mat });
+  if (state.members.length === 3) { document.getElementById('help').style.display = 'none'; store.set('bridgelab.v1.helpHidden', true); }
+  changed();
+}
+function removeMember(d) {
+  snapshot();
+  state.members.splice(state.members.indexOf(d), 1);
+  changed();
+}
+
+/* =====================================================================
+   VIEW / CAMERA
+   ===================================================================== */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let DPR = 1, CW = 0, CH = 0;
+const cam = { x: 0, y: 0, s: 30 };
+
+function fitCamera() {
+  const L = level();
+  const maxY = Math.max(2, ...L.anchors.map(a => a[1])) + 2.5;
+  const minY = L.water - 1.5;
+  const x0 = -6, x1 = L.W + 6;
+  const s = Math.min(CW / (x1 - x0), CH / (maxY - minY));
+  cam.s = clamp(s, 6, 120);
+  cam.x = (x0 + x1) / 2;
+  cam.y = (minY + maxY) / 2;
+}
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  CW = r.width; CH = r.height;
+  canvas.width = Math.round(CW * DPR); canvas.height = Math.round(CH * DPR);
+  fitCamera();
+}
+const wx = px => (px - CW / 2) / cam.s + cam.x;
+const wy = py => cam.y - (py - CH / 2) / cam.s;
+const sxp = x => (x - cam.x) * cam.s + CW / 2;
+const syp = y => CH / 2 - (y - cam.y) * cam.s;
+function setWorld() { ctx.setTransform(DPR * cam.s, 0, 0, -DPR * cam.s, DPR * (CW / 2 - cam.x * cam.s), DPR * (CH / 2 + cam.y * cam.s)); }
+function setScreen() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+const px = n => n / cam.s;   // screen pixels → world units
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+function stressColor(u) {
+  const hue = 120 * (1 - clamp(u, 0, 1));
+  return `hsl(${hue},85%,${u > 1 ? 40 : 52}%)`;
+}
+
+function draw(now) {
+  const L = level();
+  const sim = state.sim;
+  const editing = state.mode === 'edit';
+  setScreen();
+
+  // background
+  if (editing) {
+    ctx.fillStyle = '#0b1a2e'; ctx.fillRect(0, 0, CW, CH);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, CH);
+    g.addColorStop(0, '#16284a'); g.addColorStop(1, '#4a6d9c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+  }
+
+  setWorld();
+  const vx0 = wx(0), vx1 = wx(CW), vy0 = wy(CH), vy1 = wy(0);
+
+  // grid
+  if (editing) {
+    for (let x = Math.floor(vx0); x <= vx1; x++) {
+      ctx.strokeStyle = x % 5 === 0 ? 'rgba(79,195,247,.20)' : 'rgba(79,195,247,.08)';
+      ctx.lineWidth = px(1);
+      ctx.beginPath(); ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); ctx.stroke();
+    }
+    for (let y = Math.floor(vy0); y <= vy1; y++) {
+      ctx.strokeStyle = y % 5 === 0 ? 'rgba(79,195,247,.20)' : 'rgba(79,195,247,.08)';
+      ctx.lineWidth = px(1);
+      ctx.beginPath(); ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); ctx.stroke();
+    }
+  }
+
+  // towers (decor behind)
+  for (const t of (L.towers || [])) {
+    const cx = t.x + t.side * 0.9;
+    ctx.fillStyle = editing ? 'rgba(79,195,247,.10)' : '#5c6b7d';
+    ctx.strokeStyle = editing ? 'rgba(79,195,247,.6)' : '#3c4756';
+    ctx.lineWidth = px(1.5);
+    for (const lx of [cx - 0.5, cx + 0.5]) { ctx.fillRect(lx - 0.18, 0, 0.36, t.top + 0.6); ctx.strokeRect(lx - 0.18, 0, 0.36, t.top + 0.6); }
+    ctx.fillRect(cx - 0.7, t.top - 0.3, 1.4 + 0.0, 0.6);
+    ctx.fillRect(Math.min(cx, t.x) - 0.1, t.top - 0.15, Math.abs(cx - t.x) + 0.2, 0.3);
+    ctx.fillRect(cx - 0.7, 4, 1.4, 0.35);
+  }
+
+  // water
+  const wt = now / 1000;
+  ctx.fillStyle = editing ? 'rgba(79,195,247,.10)' : '#1d5d8f';
+  ctx.fillRect(vx0, vy0, vx1 - vx0, L.water - vy0);
+  ctx.strokeStyle = editing ? 'rgba(79,195,247,.5)' : 'rgba(190,230,255,.6)';
+  ctx.lineWidth = px(2);
+  ctx.beginPath();
+  for (let x = Math.floor(vx0); x <= vx1; x += 0.25) {
+    const y = L.water + 0.08 * Math.sin(x * 1.7 + wt * 2);
+    x === Math.floor(vx0) ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // terrain
+  for (const r of solidsOf(L)) {
+    const y0 = Math.max(r.y0, vy0 - 1);
+    if (editing) {
+      ctx.fillStyle = 'rgba(79,195,247,.12)';
+      ctx.fillRect(r.x0, y0, r.x1 - r.x0, r.y1 - y0);
+      ctx.save(); ctx.beginPath(); ctx.rect(r.x0, y0, r.x1 - r.x0, r.y1 - y0); ctx.clip();
+      ctx.strokeStyle = 'rgba(79,195,247,.22)'; ctx.lineWidth = px(1);
+      for (let k = Math.floor(r.x0 + y0) - 2; k < r.x1 + r.y1 + 2; k += 0.7) {
+        ctx.beginPath(); ctx.moveTo(k - y0 + y0, y0); ctx.lineTo(k - r.y1 + y0 - (y0 - r.y1), r.y1); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(79,195,247,.8)'; ctx.lineWidth = px(1.5);
+      ctx.strokeRect(r.x0, y0, r.x1 - r.x0, r.y1 - y0);
+    } else {
+      ctx.fillStyle = '#5a4632';
+      ctx.fillRect(r.x0, y0, r.x1 - r.x0, r.y1 - y0);
+      ctx.fillStyle = '#4f9a48';
+      ctx.fillRect(r.x0, r.y1 - 0.25, r.x1 - r.x0, 0.25);
+    }
+  }
+
+  // finish flag
+  {
+    const fx = L.W + 5;
+    ctx.strokeStyle = '#e6f0ff'; ctx.lineWidth = px(2);
+    ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx, 2.2); ctx.stroke();
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+      ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff';
+      ctx.fillRect(fx + i * 0.3, 1.6 + j * 0.3, 0.3, 0.3);
+    }
+  }
+
+  // members
+  const list = editing ? state.members.map(d => ({ design: d, a: { x: d.p[0], y: d.p[1] }, b: { x: d.q[0], y: d.q[1] },
+                                                    mat: MATERIALS[d.mat], u: state.analysis ? state.analysis.get(d) : null }))
+                       : sim.M.filter(m => !m.broken);
+  const order = m => m.mat.cable ? 0 : m.mat.road ? 2 : 1;
+  list.sort((p, q) => order(p) - order(q));
+  for (const m of list) {
+    const w = Math.max(m.mat.width, px(m.mat.cable ? 1.5 : 3));
+    let col = m.mat.color;
+    if (!editing && state.stress && !m.debris) col = stressColor(m.u);
+    else if (editing && m.u != null) col = stressColor(m.u);
+    if (m.debris) col = '#6d5a48';
+    ctx.lineCap = 'round';
+    if (m.mat.road && !(m.u != null && editing) && !(state.stress && !editing && !m.debris)) {
+      ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = w + px(2);
+      ctx.beginPath(); ctx.moveTo(m.a.x, m.a.y); ctx.lineTo(m.b.x, m.b.y); ctx.stroke();
+    }
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(m.a.x, m.a.y); ctx.lineTo(m.b.x, m.b.y); ctx.stroke();
+    if (m.mat.road) {
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = px(1);
+      ctx.setLineDash([px(4), px(4)]);
+      ctx.beginPath(); ctx.moveTo(m.a.x, m.a.y); ctx.lineTo(m.b.x, m.b.y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  if (editing && hover.member && state.tool === 'erase') {
+    const d = hover.member;
+    ctx.strokeStyle = 'rgba(239,83,80,.9)'; ctx.lineWidth = px(6);
+    ctx.beginPath(); ctx.moveTo(d.p[0], d.p[1]); ctx.lineTo(d.q[0], d.q[1]); ctx.stroke();
+  }
+
+  // joints
+  const jr = Math.max(0.09, px(4));
+  if (editing) {
+    const seen = new Set();
+    for (const d of state.members) for (const p of [d.p, d.q]) {
+      const k = key(p[0], p[1]);
+      if (seen.has(k) || isAnchor(L, p[0], p[1])) continue;
+      seen.add(k);
+      ctx.fillStyle = '#e6f0ff'; ctx.beginPath(); ctx.arc(p[0], p[1], jr, 0, 7); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = '#dfe6ee';
+    for (const p of sim.P) if (!p.fixed && p.m > 6) { ctx.beginPath(); ctx.arc(p.x, p.y, jr * 0.8, 0, 7); ctx.fill(); }
+  }
+  // anchors
+  const ar = Math.max(0.16, px(6));
+  for (const [x, y] of L.anchors) {
+    ctx.fillStyle = '#ef5350'; ctx.strokeStyle = '#ffcdd2'; ctx.lineWidth = px(1.5);
+    ctx.fillRect(x - ar, y - ar, ar * 2, ar * 2); ctx.strokeRect(x - ar, y - ar, ar * 2, ar * 2);
+  }
+
+  // vehicle
+  if (sim && sim.vehicle) drawVehicle(sim.vehicle);
+  if (editing) drawGhostVehicle();
+
+  // fx
+  if (sim) for (const f of sim.fx) {
+    ctx.globalAlpha = clamp(f.life * 2, 0, 1);
+    ctx.fillStyle = f.c; ctx.fillRect(f.x - px(2), f.y - px(2), px(4), px(4));
+  }
+  ctx.globalAlpha = 1;
+
+  // editor overlays
+  if (editing) {
+    if (hover.pt && state.tool !== 'erase' && !drag) {
+      const ok = nodeExists(hover.pt[0], hover.pt[1]);
+      ctx.strokeStyle = ok ? '#4fc3f7' : 'rgba(143,168,200,.5)'; ctx.lineWidth = px(2);
+      ctx.beginPath(); ctx.arc(hover.pt[0], hover.pt[1], px(9), 0, 7); ctx.stroke();
+    }
+    if (drag && drag.cur) {
+      const mat = MATERIALS[state.tool];
+      const [ax, ay] = drag.start, [bx, by] = drag.cur;
+      ctx.strokeStyle = 'rgba(79,195,247,.25)'; ctx.lineWidth = px(1);
+      ctx.beginPath(); ctx.arc(ax, ay, mat.maxLen, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = mat.color; ctx.lineWidth = Math.max(mat.width, px(3)); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.arc(bx, by, jr * 1.3, 0, 7); ctx.fill();
+      // length label
+      setScreen();
+      const len = Math.hypot(bx - ax, by - ay);
+      label(`${len.toFixed(2)} מ׳ · ₪${fmt(len * mat.cost)}`, sxp((ax + bx) / 2), syp((ay + by) / 2) - 14);
+      setWorld();
+    }
+  }
+  setScreen();
+}
+
+function label(text, x, y) {
+  ctx.font = '12px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 10;
+  ctx.fillStyle = 'rgba(4,12,24,.85)'; ctx.fillRect(x - w / 2, y - 10, w, 20);
+  ctx.fillStyle = '#e6f0ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+}
+
+function drawWheel(w) {
+  ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#9aa4ae'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r * 0.5, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a3f45'; ctx.lineWidth = w.r * 0.12;
+  for (let i = 0; i < 3; i++) {
+    const a = w.spin + i * Math.PI * 2 / 3;
+    ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + Math.cos(a) * w.r * 0.5, w.y + Math.sin(a) * w.r * 0.5); ctx.stroke();
+  }
+}
+
+function drawVehicleBody(type, cx, cy, ang) {
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(ang);
+  if (type === 'car') {
+    ctx.fillStyle = '#e53935';
+    roundRect(-1.8, 0.1, 3.6, 0.7, 0.2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-1.0, 0.75); ctx.lineTo(-0.6, 1.3); ctx.lineTo(0.6, 1.3); ctx.lineTo(1.1, 0.75); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#bfe3ff';
+    ctx.beginPath(); ctx.moveTo(-0.8, 0.8); ctx.lineTo(-0.52, 1.2); ctx.lineTo(-0.05, 1.2); ctx.lineTo(-0.05, 0.8); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.05, 0.8); ctx.lineTo(0.05, 1.2); ctx.lineTo(0.55, 1.2); ctx.lineTo(0.88, 0.8); ctx.fill();
+    ctx.fillStyle = '#ffeb3b'; ctx.fillRect(1.65, 0.45, 0.15, 0.15);
+  } else {
+    ctx.fillStyle = '#f9a825';
+    roundRect(-2.5, 0.35, 3.4, 1.9, 0.08); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.15)';
+    for (let i = 0; i < 4; i++) ctx.fillRect(-2.3 + i * 0.8, 0.5, 0.06, 1.6);
+    ctx.fillStyle = '#1e88e5';
+    roundRect(1.0, 0.35, 1.45, 1.6, 0.15); ctx.fill();
+    ctx.fillStyle = '#bfe3ff'; ctx.fillRect(1.6, 1.15, 0.7, 0.6);
+    ctx.fillStyle = '#37474f'; ctx.fillRect(-2.5, 0.2, 4.95, 0.22);
+    ctx.fillStyle = '#ffeb3b'; ctx.fillRect(2.35, 0.55, 0.12, 0.18);
+  }
+  ctx.restore();
+}
+
+function drawVehicle(v) {
+  const a = v.wheels[0], b = v.wheels[v.wheels.length - 1];
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+  drawVehicleBody(v.type, cx, cy, ang);
+  for (const w of v.wheels) drawWheel(w);
+}
+
+function drawGhostVehicle() {
+  const spec = VEHICLES[level().vehicle];
+  ctx.globalAlpha = 0.35;
+  drawVehicleBody(level().vehicle, -10, spec.r, 0);
+  for (const dx of spec.wheels) drawWheel({ x: -10 + dx, y: spec.r, r: spec.r, spin: 0 });
+  ctx.globalAlpha = 1;
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+const hover = { pt: null, member: null, world: null, sx: 0, sy: 0 };
+let drag = null;
+const pointers = new Map();
+let pan = null, pinch = null, erasing = false;
+
+function chooseEnd(start, w) {
+  const mat = MATERIALS[state.tool];
+  const R = Math.floor(mat.maxLen);
+  const L = level();
+  let best = null, bd = Infinity;
+  for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) {
+    if (!dx && !dy) continue;
+    if (Math.hypot(dx, dy) > mat.maxLen + 1e-6) continue;
+    const x = start[0] + dx, y = start[1] + dy;
+    if (!validPoint(L, x, y) || !segmentClear(L, start[0], start[1], x, y)) continue;
+    const d = (x - w.x) ** 2 + (y - w.y) ** 2;
+    if (d < bd) { bd = d; best = [x, y]; }
+  }
+  return best;
+}
+
+function memberNear(sx, sy) {
+  const x = wx(sx), y = wy(sy);
+  const tol = 10 / cam.s;
+  let best = null, bd = tol;
+  const arr = state.mode === 'edit' ? state.members.map(d => ({ d, ax: d.p[0], ay: d.p[1], bx: d.q[0], by: d.q[1] }))
+                                    : state.sim.M.filter(m => !m.broken && !m.debris).map(m => ({ d: m, ax: m.a.x, ay: m.a.y, bx: m.b.x, by: m.b.y }));
+  for (const s of arr) {
+    const ex = s.bx - s.ax, ey = s.by - s.ay;
+    const t = clamp(((x - s.ax) * ex + (y - s.ay) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+    const d = Math.hypot(x - s.ax - ex * t, y - s.ay - ey * t);
+    if (d < bd) { bd = d; best = s.d; }
+  }
+  return best;
+}
+
+function localXY(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  const [x, y] = localXY(e);
+  pointers.set(e.pointerId, { x, y });
+  if (pointers.size === 2) {
+    drag = null; erasing = false;
+    const [p1, p2] = [...pointers.values()];
+    pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), cx: (p1.x + p2.x) / 2, cy: (p1.y + p2.y) / 2, s: cam.s, camx: cam.x, camy: cam.y };
+    return;
+  }
+  if (e.button === 1 || e.button === 2 || (state.mode !== 'edit' && e.button === 0)) {
+    pan = { x, y, camx: cam.x, camy: cam.y };
+    return;
+  }
+  if (state.mode !== 'edit') return;
+  updateHover(x, y);
+  if (state.tool === 'erase') {
+    erasing = true;
+    if (hover.member) removeMember(hover.member);
+    hover.member = null;
+    return;
+  }
+  const pt = [Math.round(wx(x)), Math.round(wy(y))];
+  if (nodeExists(pt[0], pt[1])) drag = { start: pt, cur: null };
+  else if (e.pointerType === 'mouse' || true) {
+    // Empty space: pan instead (handy on touch screens).
+    pan = { x, y, camx: cam.x, camy: cam.y, maybeHint: true };
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  const [x, y] = localXY(e);
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x, y });
+  if (pinch && pointers.size >= 2) {
+    const [p1, p2] = [...pointers.values()];
+    const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    const cx = (p1.x + p2.x) / 2, cy = (p1.y + p2.y) / 2;
+    const ns = clamp(pinch.s * d / (pinch.d || 1), 5, 160);
+    // keep the world point under the initial pinch centre under the current centre
+    const wxp = (pinch.cx - CW / 2) / pinch.s + pinch.camx, wyp = pinch.camy - (pinch.cy - CH / 2) / pinch.s;
+    cam.s = ns;
+    cam.x = wxp - (cx - CW / 2) / ns;
+    cam.y = wyp + (cy - CH / 2) / ns;
+    return;
+  }
+  if (pan) {
+    if (Math.hypot(x - pan.x, y - pan.y) > 4) pan.moved = true;
+    cam.x = pan.camx - (x - pan.x) / cam.s;
+    cam.y = pan.camy + (y - pan.y) / cam.s;
+    return;
+  }
+  updateHover(x, y);
+  if (state.mode === 'edit' && erasing && hover.member) { removeMember(hover.member); hover.member = null; }
+  if (drag) drag.cur = chooseEnd(drag.start, { x: wx(x), y: wy(y) });
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; pan = null; drag = null; return; }
+  if (pan) {
+    if (pan.maybeHint && !pan.moved && state.tool !== 'erase') toast('התחילו לגרור מנקודת עיגון אדומה או מצומת קיים');
+    pan = null; return;
+  }
+  erasing = false;
+  if (drag) {
+    if (drag.cur) addMember(drag.start, drag.cur, state.tool);
+    drag = null;
+  }
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('pointerleave', () => { if (!pointers.size) { hover.pt = null; hover.member = null; showTip(null); } });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [x, y] = localXY(e);
+  const wx0 = wx(x), wy0 = wy(y);
+  cam.s = clamp(cam.s * Math.exp(-e.deltaY * 0.0015), 5, 160);
+  cam.x = wx0 - (x - CW / 2) / cam.s;
+  cam.y = wy0 + (y - CH / 2) / cam.s;
+}, { passive: false });
+
+function updateHover(x, y) {
+  hover.sx = x; hover.sy = y;
+  hover.pt = [Math.round(wx(x)), Math.round(wy(y))];
+  hover.member = drag ? null : memberNear(x, y);
+  showTip(hover.member && !drag ? hover.member : null);
+}
+
+const tipEl = document.getElementById('tip');
+function showTip(m) {
+  if (!m) { tipEl.style.display = 'none'; return; }
+  let html;
+  if (state.mode === 'edit') {
+    const mat = MATERIALS[m.mat], len = memberLen(m);
+    const capC = mat.cable ? 0 : mat.comp * Math.min(1, (mat.buckle / len) ** 2);
+    html = `<b>${mat.name}</b> · ${len.toFixed(2)} מ׳ · ₪${fmt(len * mat.cost)}<br>` +
+           `מתיחה ${fmt(mat.tens / 1000)} kN · לחיצה ${mat.cable ? '—' : fmt(capC / 1000) + ' kN'}`;
+    if (state.analysis && state.analysis.has(m)) html += `<br>ניצול במשקל עצמי: ${Math.round(state.analysis.get(m) * 100)}%`;
+  } else {
+    const kind = m.F >= 0 ? 'מתיחה' : 'לחיצה';
+    html = `<b>${m.mat.name}</b> · ${kind} ${(Math.abs(m.F) / 1000).toFixed(1)} kN<br>` +
+           `ניצול ${Math.round(m.u * 100)}% · שיא ${Math.round(m.umax * 100)}%`;
+  }
+  tipEl.innerHTML = html;
+  tipEl.style.display = 'block';
+  const r = tipEl.getBoundingClientRect();
+  tipEl.style.left = clamp(hover.sx + 14, 4, CW - r.width - 4) + 'px';
+  tipEl.style.top = clamp(hover.sy + 14, 4, CH - r.height - 4) + 'px';
+}
+
+let toastTimer = 0;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 2200);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); return; }
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); return; }
+  const k = e.key.toLowerCase();
+  if (['1', '2', '3', '4'].includes(k)) setTool(MAT_KEYS[+k - 1]);
+  if (k === 'e' || k === '5') setTool('erase');
+  if (k === 's') toggleStress();
+  if (k === 'f') fitCamera();
+});
+
+/* =====================================================================
+   UI WIRING
+   ===================================================================== */
+const toolsEl = document.getElementById('tools');
+for (const k of MAT_KEYS) {
+  const m = MATERIALS[k];
+  const b = document.createElement('button');
+  b.dataset.tool = k;
+  b.innerHTML = `<span class="swatch" style="background:${m.color}"></span>${m.name}`;
+  b.title = `${m.name}: ₪${m.cost}/מ׳, עד ${Math.floor(m.maxLen * 100) / 100} מ׳, מתיחה ${m.tens / 1000} kN` + (m.cable ? ' (מתיחה בלבד)' : '');
+  b.onclick = () => setTool(k);
+  toolsEl.appendChild(b);
+}
+{
+  const b = document.createElement('button');
+  b.dataset.tool = 'erase'; b.textContent = '✂ מחיקה'; b.onclick = () => setTool('erase');
+  toolsEl.appendChild(b);
+}
+function setTool(t) { state.tool = t; refreshUI(); }
+
+const levelSel = document.getElementById('levelSel');
+function buildLevelSel() {
+  const done = store.get('bridgelab.v1.done', {});
+  levelSel.innerHTML = LEVELS.map((L, i) => `<option value="${i}">${i + 1}. ${L.name}${done[i] ? ' ' + '★'.repeat(done[i]) : ''}</option>`).join('');
+  levelSel.value = state.levelIdx;
+}
+levelSel.onchange = () => loadLevel(+levelSel.value);
+
+function loadLevel(i) {
+  stopSim();
+  state.levelIdx = i;
+  state.members = store.get('bridgelab.v1.L' + i, []);
+  state.undo = []; state.redo = []; state.analysis = null;
+  store.set('bridgelab.v1.level', i);
+  buildLevelSel();
+  fitCamera();
+  refreshUI();
+}
+
+function doUndo() {
+  if (state.mode !== 'edit' || !state.undo.length) return;
+  state.redo.push(JSON.stringify(state.members));
+  state.members = JSON.parse(state.undo.pop());
+  changed();
+}
+function doRedo() {
+  if (state.mode !== 'edit' || !state.redo.length) return;
+  state.undo.push(JSON.stringify(state.members));
+  state.members = JSON.parse(state.redo.pop());
+  changed();
+}
+document.getElementById('undoBtn').onclick = doUndo;
+document.getElementById('redoBtn').onclick = doRedo;
+document.getElementById('clearBtn').onclick = () => {
+  if (!state.members.length) return;
+  snapshot(); state.members = []; changed();
+};
+document.getElementById('analyzeBtn').onclick = analyze;
+document.getElementById('playBtn').onclick = togglePlay;
+document.getElementById('stressBtn').onclick = toggleStress;
+document.getElementById('slowBtn').onclick = () => { state.slow = !state.slow; refreshUI(); };
+document.getElementById('helpX').onclick = () => { document.getElementById('help').style.display = 'none'; store.set('bridgelab.v1.helpHidden', true); };
+if (store.get('bridgelab.v1.helpHidden', false)) document.getElementById('help').style.display = 'none';
+function toggleStress() { state.stress = !state.stress; refreshUI(); }
+
+/* Static (dead-load) analysis: let the structure settle under its own weight with
+   fracture disabled, then report each member's utilisation on the blueprint. */
+function analyze() {
+  if (state.mode !== 'edit') return;
+  if (!state.members.length) { toast('אין מה לנתח — בנו קודם משהו'); return; }
+  const sim = createSim(level(), state.members, false);
+  for (let i = 0; i < 240; i++) stepSim(sim, FRAME_DT, { noBreak: true });
+  state.analysis = new Map();
+  let worst = 0, sag = 0;
+  for (const m of sim.M) { state.analysis.set(m.design, m.u); worst = Math.max(worst, m.u); }
+  for (const p of sim.P) if (!p.fixed) sag = Math.max(sag, Math.hypot(p.x - Math.round(p.x), p.y - Math.round(p.y)));
+  toast(worst > 1 ? `⚠ המבנה קורס תחת משקלו (ניצול ${Math.round(worst * 100)}%)`
+                  : `משקל עצמי: ניצול מקסימלי ${Math.round(worst * 100)}%, שקיעה ${(sag * 100).toFixed(1)} ס״מ`);
+  refreshUI();
+}
+
+function togglePlay() { state.mode === 'edit' ? startSim() : stopSim(); }
+function startSim() {
+  if (!state.members.length) { toast('בנו גשר לפני הבדיקה'); return; }
+  state.mode = 'sim';
+  state.sim = createSim(level(), state.members, true);
+  state.resultShown = false;
+  drag = null; hover.member = null; showTip(null);
+  refreshUI();
+}
+function stopSim() {
+  state.mode = 'edit';
+  state.sim = null;
+  document.getElementById('result').style.display = 'none';
+  refreshUI();
+}
+
+function showResult() {
+  const sim = state.sim, L = level();
+  const cost = designCost(state.members);
+  const win = sim.outcome === 'win';
+  const within = cost <= L.budget;
+  const stars = win ? 1 + (within ? 1 : 0) + (within && sim.maxU < 0.9 && sim.broken === 0 ? 1 : 0) : 0;
+  document.getElementById('resTitle').textContent =
+    win ? (within ? 'הגשר עמד! 🎉' : 'הרכב עבר — אבל חרגתם מהתקציב') :
+    sim.outcome === 'water' ? 'הרכב נפל למים 💦' : 'הרכב לא הגיע ליעד';
+  document.getElementById('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  document.getElementById('resTable').innerHTML = `
+    <tr><td>עלות</td><td style="color:${within ? 'var(--good)' : 'var(--bad)'}">₪${fmt(cost)} / ₪${fmt(L.budget)}</td></tr>
+    <tr><td>ניצול מקסימלי</td><td>${Math.round(Math.min(sim.maxU, 9.99) * 100)}%</td></tr>
+    <tr><td>אלמנטים שנשברו</td><td>${sim.broken}</td></tr>
+    <tr><td>זמן חצייה</td><td>${win ? sim.endT.toFixed(1) + ' ש׳' : '—'}</td></tr>`;
+  const next = document.getElementById('resNext');
+  next.style.display = win && state.levelIdx < LEVELS.length - 1 ? '' : 'none';
+  if (win) {
+    const done = store.get('bridgelab.v1.done', {});
+    done[state.levelIdx] = Math.max(done[state.levelIdx] || 0, stars);
+    store.set('bridgelab.v1.done', done);
+    buildLevelSel();
+  }
+  document.getElementById('result').style.display = 'flex';
+}
+document.getElementById('resEdit').onclick = stopSim;
+document.getElementById('resRetry').onclick = () => { stopSim(); startSim(); };
+document.getElementById('resNext').onclick = () => loadLevel(state.levelIdx + 1);
+
+const hudEl = document.getElementById('hud');
+function refreshUI() {
+  for (const b of toolsEl.querySelectorAll('button')) {
+    b.classList.toggle('active', b.dataset.tool === state.tool);
+    b.disabled = state.mode !== 'edit';
+  }
+  const editing = state.mode === 'edit';
+  document.getElementById('undoBtn').disabled = !editing || !state.undo.length;
+  document.getElementById('redoBtn').disabled = !editing || !state.redo.length;
+  document.getElementById('clearBtn').disabled = !editing;
+  document.getElementById('analyzeBtn').disabled = !editing;
+  document.getElementById('analyzeBtn').classList.toggle('active', !!state.analysis);
+  const pb = document.getElementById('playBtn');
+  pb.textContent = editing ? '▶ בדיקה' : '■ עצור';
+  pb.classList.toggle('stop', !editing);
+  document.getElementById('stressBtn').classList.toggle('active', state.stress);
+  document.getElementById('slowBtn').classList.toggle('active', state.slow);
+  canvas.style.cursor = !editing ? 'grab' : state.tool === 'erase' ? 'not-allowed' : 'crosshair';
+  updateHud();
+}
+
+function updateHud() {
+  const L = level();
+  const cost = designCost(state.members);
+  const frac = cost / L.budget;
+  const v = VEHICLES[L.vehicle];
+  const vMass = v.wheels.length * v.wheelMass + (v.top ? v.top.m : 0);
+  let html = `<b>שלב ${state.levelIdx + 1}: ${L.name}</b><br>` +
+    `מפתח ${L.W} מ׳ · ${v.name} ${(vMass / 1000).toFixed(1)} טון<br>` +
+    `עלות ₪${fmt(cost)} / ₪${fmt(L.budget)}` +
+    `<div class="bar"><i style="width:${Math.min(100, frac * 100)}%;background:${frac > 1 ? 'var(--bad)' : frac > .85 ? 'var(--warn)' : 'var(--good)'}"></i></div>`;
+  if (state.sim) {
+    const s = state.sim;
+    const speed = s.vehicle ? Math.abs(s.vehicle.wheels[0].vx) * 3.6 : 0;
+    html += `<div style="margin-top:4px">זמן ${s.t.toFixed(1)} ש׳ · ${speed.toFixed(0)} קמ״ש<br>` +
+            `ניצול מרבי <span style="color:${stressColor(s.maxU)}">${Math.round(Math.min(s.maxU, 9.99) * 100)}%</span> · שברים ${s.broken}</div>`;
+  } else {
+    html += `<div style="margin-top:4px;color:var(--muted)">${state.members.length} אלמנטים</div>`;
+  }
+  hudEl.innerHTML = html;
+}
+
+/* =====================================================================
+   MAIN LOOP (fixed timestep)
+   ===================================================================== */
+let last = performance.now(), acc = 0, hudTick = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (state.mode === 'sim' && state.sim) {
+    acc += dt * (state.slow ? 0.25 : 1);
+    let n = 0;
+    while (acc >= FRAME_DT && n < 4) { stepSim(state.sim, FRAME_DT); acc -= FRAME_DT; n++; }
+    if (n === 4) acc = 0;
+    const s = state.sim;
+    if (s.outcome && !state.resultShown && s.t > s.endT + 1.2) { state.resultShown = true; showResult(); }
+    if ((hudTick += dt) > 0.1) { hudTick = 0; updateHud(); if (hover.member && !pointers.size) showTip(hover.member.broken ? null : hover.member); }
+  }
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+resize();
+loadLevel(clamp(store.get('bridgelab.v1.level', 0) | 0, 0, LEVELS.length - 1));
+requestAnimationFrame(frame);
+
+// Programmatic hooks for automated tests / tinkering in the console.
+window.BridgeLab = { LEVELS, MATERIALS, runHeadless, designCost,
+  setDesign(m) { snapshot(); state.members = m; changed(); }, loadLevel, startSim, stopSim, state };
+</script>
+</body>
+</html>
