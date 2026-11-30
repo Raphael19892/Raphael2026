@@ -3,6 +3,8 @@ let current = 'en';
 export const lang = () => current;
 export function setLang(l) { current = l === 'he' ? 'he' : 'en'; document.documentElement.lang = current; document.documentElement.dir = current === 'he' ? 'rtl' : 'ltr'; }
 
+export const hasKey = (key) => Object.prototype.hasOwnProperty.call(D, key);
+
 export function t(key, params) {
   const e = D[key];
   let s = e ? (e[current === 'he' ? 1 : 0] ?? e[0]) : key;
@@ -160,6 +162,7 @@ const D = {
   menuUseAsPlan: ['Use as my weekly plan', 'קביעה כתפריט השבועי שלי'], menuImported: ['Set as your weekly plan', 'נקבע כתפריט השבועי שלך'], menuAnother: ['Build another version', 'גרסה אחרת'],
   menuDisclaimer: ['The menu is a suggestion only, not medical or dietetic advice. Quantities and fibre are estimates.', 'התפריט הוא הצעה בלבד ואינו ייעוץ רפואי או דיאטטי. הכמויות והסיבים הם אומדן.'],
 
+  navshort_menu: ['Plan', 'תפריט'], onboardingProgress: ['Setup progress', 'התקדמות ההגדרה'],
   // NOVA explanations (badges and hints)
   offNovaWhy: ['Their group is calculated automatically: a single listed ingredient (for example added milk protein) is enough for NOVA 4. The group shown above comes from this app\'s own check of the ingredient list.', 'הסיווג שלהם מחושב אוטומטית: מספיק רכיב אחד מהרשימה שלהם (למשל חלבון חלב מוסף) כדי לקבוע NOVA 4. הקבוצה שמוצגת למעלה היא מהבדיקה של האפליקציה עצמה לפי רשימת הרכיבים.'],
   novaTypicalLegend: ['NOVA* = typical group for this kind of food. NOVA 3–4? = depends on the specific product, so no group is assigned. Paste the ingredient list (Products tab) to check a product.', 'NOVA* = קבוצה טיפוסית לסוג המזון. NOVA 3–4? = תלוי במוצר הספציפי, ולכן לא נקבעת קבוצה. כדי לבדוק מוצר, הדביקו את רשימת הרכיבים (לשונית מוצרים).'],

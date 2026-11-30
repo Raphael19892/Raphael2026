@@ -67,6 +67,8 @@ export function icon(name, size = 22) {
 
 export function toast(msg, kind = 'ok') {
   const host = document.getElementById('toasts');
+  const bar = document.querySelector('.topbar');
+  if (bar) host.style.setProperty('--topbar-bottom', `${Math.max(0, Math.round(bar.getBoundingClientRect().bottom))}px`);
   const el = h('div', { class: `toast toast-${kind}`, role: 'status' }, msg);
   host.append(el);
   setTimeout(() => el.classList.add('out'), 2600);

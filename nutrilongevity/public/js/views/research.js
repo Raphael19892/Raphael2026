@@ -22,7 +22,7 @@ export async function render(view) {
 }
 
 function strengthDots(n) {
-  return h('span', { class: 'dots', 'aria-label': `${n}/3` }, [1, 2, 3].map((i) => h('i', { class: i <= n ? 'on' : '' })));
+  return h('span', { class: 'dots', role: 'img', 'aria-label': `${t('evidenceStrength')}: ${n}/3` }, [1, 2, 3].map((i) => h('i', { class: i <= n ? 'on' : '' })));
 }
 
 function frameworks() {

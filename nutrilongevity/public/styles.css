@@ -6,7 +6,7 @@
   --accent: #d9902a; --accent-soft: #fbefdc;
   --good: #1b9466; --near: #c99412; --low: #cf7a2e; --bad: #cc4a35;
   --c1: #0f7a5a; --c2: #7a5af0; --c3: #e0832f; --c4: #d0453a; --c5: #2f7fd0;
-  --nova1: #2a9d6b; --nova2: #4a9fb0; --nova3: #d6a12a; --nova4: #d0503c;
+  --nova1: #1d7a52; --nova2: #2c7586; --nova3: #87620e; --nova4: #b23a28;
   --shadow: 0 1px 2px rgba(15, 40, 30, .06), 0 6px 20px rgba(15, 40, 30, .06);
   --radius: 18px; --radius-sm: 12px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
@@ -589,3 +589,56 @@ blockquote { margin: 6px 0; padding: 8px 12px; border-inline-start: 3px solid va
 .menu-meals li.skipped { display: flex; flex-direction: column; padding: 8px; border-radius: 12px; background: var(--surface-2); }
 .ing-line { overflow-wrap: anywhere; }
 .alt-line { color: var(--primary); }
+
+/* ── v1.5: accessibility & layout fixes from the screen review ─────────────── */
+/* Text-safe NOVA colours: "ink" for outlined badges (per theme), "solid" behind white text (both themes). */
+:root { --nova1-ink: var(--nova1); --nova2-ink: var(--nova2); --nova3-ink: var(--nova3); --nova4-ink: var(--nova4); --tap: 44px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nova1-ink: #4fca93; --nova2-ink: #72c3d3; --nova3-ink: #e8c050; --nova4-ink: #f4826f; } }
+:root[data-theme="dark"] { --nova1-ink: #4fca93; --nova2-ink: #72c3d3; --nova3-ink: #e8c050; --nova4-ink: #f4826f; }
+.nova.typical.nova-1 { color: var(--nova1-ink); } .nova.typical.nova-2 { color: var(--nova2-ink); } .nova.typical.nova-3 { color: var(--nova3-ink); } .nova.typical.nova-4 { color: var(--nova4-ink); }
+.day-tabs button.on small { opacity: 1; }
+
+/* Touch targets: at least 44 × 44 px (Android recommends 48 dp). */
+.btn, .btn.small { min-height: var(--tap); }
+.icon-btn { width: var(--tap); height: var(--tap); }
+.icon-btn.sm { width: 36px; height: 36px; position: relative; }
+.icon-btn.sm::after { content: ''; position: absolute; inset: -4px 0; }
+.photo-prev .icon-btn { position: absolute; }
+.chip-btn { height: var(--tap); min-width: var(--tap); }
+.chip { min-height: var(--tap); display: inline-flex; align-items: center; }
+.seg button { min-height: var(--tap); white-space: normal; line-height: 1.2; }
+.seg { overflow-x: visible; }
+details > summary { padding: 11px 0; }
+:where(.card-head, .section-head, .row-actions) > .link { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 4px; }
+.ref-chip { position: relative; min-height: 30px; }
+.ref-chip::after { content: ''; position: absolute; inset: -7px 0; }
+.ref-row { row-gap: 14px; }
+.day-tabs button { min-height: 52px; }
+
+/* Every text-like field shares one style (url and date inputs looked like raw browser fields). */
+input[type=url], input[type=date], input[type=tel] { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=url], input[type=date], input[type=tel], select { min-height: var(--tap); }
+input[type=url]:focus, input[type=date]:focus, input[type=tel]:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* Product-link card: input and button share the row and never leave the card (360 px phones). */
+.url-go { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.url-go input { flex: 1; min-width: 0; }
+.url-go .btn { flex: none; }
+.cta-head > div { min-width: 0; overflow-wrap: anywhere; }
+
+/* Large text: the top bar, tiles and tabs wrap instead of being cut off. */
+.brand { min-width: 0; min-height: var(--tap); }
+.brand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-actions { flex: none; display: flex; gap: 6px; }
+.limits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
+.limit { min-width: 0; overflow-wrap: anywhere; }
+
+/* Readable small text: ring sub-labels; nav labels stay legible but never grow past 12.5px (icons identify the tab). */
+.bottom-nav a, .bottom-nav button { font-size: min(.68rem, 12.5px); }
+@media (max-width: 400px) { .bottom-nav a, .bottom-nav button { font-size: min(.64rem, 12px); } }
+@media (min-width: 720px) { .bottom-nav a, .bottom-nav button { font-size: min(.74rem, 13px); } }
+.ring-sub { font-size: 13px; }
+
+/* Toasts appear under the top bar, so they never cover the main action above the bottom navigation. */
+#toasts { bottom: auto; top: calc(var(--topbar-bottom, 64px) + 8px); }

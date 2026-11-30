@@ -55,9 +55,9 @@ export async function render(view, { rerender }) {
     if (step === 0 && p.age < 18) p.age = 18;
     fill(view, h('div', { class: 'onboard' },
       h('div', { class: 'onboard-top' },
-        h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 1, 'aria-valuemax': steps.length, 'aria-valuenow': step + 1 },
+        h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('onboardingProgress'), 'aria-valuetext': `${t('step')} ${step + 1}/${steps.length}`, 'aria-valuemin': 1, 'aria-valuemax': steps.length, 'aria-valuenow': step + 1 },
           steps.map((_, i) => h('span', { class: i <= step ? 'on' : '' }))),
-        h('p', { class: 'muted small' }, `${t('step')} ${step + 1}/${steps.length}`),
+        h('p', { class: 'muted small', 'aria-hidden': 'true' }, `${t('step')} ${step + 1}/${steps.length}`),
         h('h1', {}, t(key)),
         h('p', { class: 'muted' }, t(`${key}Sub`))),
       h('form', { class: 'card', onsubmit: (e) => e.preventDefault(), oninput: sync, onclick: () => setTimeout(sync) }, body(p)),

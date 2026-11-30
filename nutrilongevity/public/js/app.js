@@ -1,6 +1,6 @@
 // App shell, routing, theme and language handling.
 import { h, fill, icon, loading, toast, sheet } from './ui.js';
-import { t, lang, setLang } from './i18n.js';
+import { t, lang, setLang, hasKey } from './i18n.js';
 import { api, state, loadMe, loadPlan } from './api.js';
 
 const VIEWS = {
@@ -52,7 +52,7 @@ function header() {
 function nav(active) {
   const moreActive = MORE.some(([id]) => id === active);
   return h('nav', { class: 'bottom-nav', 'aria-label': t('mainNav') },
-    NAV.map(([id, ic]) => h('a', { href: `#${id}`, class: `${active === id ? 'active' : ''} ${id === 'analyze' ? 'nav-cta' : ''}`, 'aria-current': active === id ? 'page' : null }, h('span', { class: 'nav-ic' }, icon(ic, id === 'analyze' ? 24 : 21)), h('span', {}, t(`nav_${id}`)))),
+    NAV.map(([id, ic]) => h('a', { href: `#${id}`, class: `${active === id ? 'active' : ''} ${id === 'analyze' ? 'nav-cta' : ''}`, 'aria-current': active === id ? 'page' : null }, h('span', { class: 'nav-ic' }, icon(ic, id === 'analyze' ? 24 : 21)), h('span', {}, t(hasKey(`navshort_${id}`) ? `navshort_${id}` : `nav_${id}`)))),
     h('button', { class: moreActive ? 'active' : '', 'aria-label': t('nav_more'), onclick: openMore }, h('span', { class: 'nav-ic' }, icon('grid', 21)), h('span', {}, t('nav_more'))));
 }
 
