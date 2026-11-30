@@ -13,6 +13,12 @@ python3 -m minidis --port 6380 --aof data.aof        # עם שמירה לדיס�
 redis-cli -p 6380 set hello world
 ```
 
+**בטלפון (Termux) או בלי redis-cli:** שרת ומסוף באותו חלון, רק פייתון נדרש:
+
+```bash
+python -m minidis.play
+```
+
 ## מה יש בפנים
 
 | חלק | קובץ | מה הוא עושה |
