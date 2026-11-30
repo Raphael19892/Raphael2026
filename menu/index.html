@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>תפריט השבוע</title>
+<meta name="description" content="תכנון תפריט שבועי ים-תיכוני עשיר בסיבים ורשימת קניות לפי מחלקות">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Suez+One&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #E9EEE4;
+  --surface: #FBFCF8;
+  --ink: #1E2619;
+  --muted: #5C6655;
+  --olive: #4E5F23;
+  --olive-soft: #DCE4C8;
+  --amber: #B06E12;
+  --amber-soft: #F3E2C4;
+  --tomato: #A93D2A;
+  --line: #CBD3C2;
+  --band: rgba(78, 95, 35, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141A11; --surface: #1D2419; --ink: #E6EBDD; --muted: #9AA48F;
+    --olive: #A9BE6E; --olive-soft: #2C3820; --amber: #E3A24C; --amber-soft: #3A2E1A;
+    --tomato: #E58067; --line: #323C2C; --band: rgba(169, 190, 110, .18);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141A11; --surface: #1D2419; --ink: #E6EBDD; --muted: #9AA48F;
+  --olive: #A9BE6E; --olive-soft: #2C3820; --amber: #E3A24C; --amber-soft: #3A2E1A;
+  --tomato: #E58067; --line: #323C2C; --band: rgba(169, 190, 110, .18);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Assistant", system-ui, sans-serif; font-size: 17px; line-height: 1.5;
+}
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 48px; }
+
+header.top { padding: 28px 0 12px; }
+h1 {
+  font-family: "Suez One", serif; font-weight: 400;
+  font-size: clamp(2.3rem, 9vw, 3.6rem); line-height: 1; margin: 0; color: var(--olive);
+}
+.lede { margin: 10px 0 0; color: var(--muted); max-width: 60ch; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 18px 0 8px; }
+.btn {
+  border: 1.5px solid var(--olive); background: var(--olive); color: var(--surface);
+  padding: 9px 16px; border-radius: 999px; font-weight: 700; cursor: pointer; min-height: 44px;
+}
+.btn.ghost { background: transparent; color: var(--olive); }
+.btn:active { transform: translateY(1px); }
+.excl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.excl select {
+  min-height: 44px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: var(--surface); padding: 6px 12px; max-width: 100%;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  background: var(--amber-soft); color: var(--ink); border: 0; border-radius: 999px;
+  padding: 4px 12px; cursor: pointer; font-size: .92rem; min-height: 32px;
+}
+.chip::after { content: " ✕"; color: var(--amber); }
+
+.tabs {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.tab {
+  flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 10px;
+  font-weight: 700; font-size: 1.05rem; color: var(--muted); cursor: pointer; min-height: 44px;
+}
+.tab[aria-selected="true"] { background: var(--surface); color: var(--olive); box-shadow: inset 0 -3px 0 var(--olive); }
+
+.summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px;
+  margin: 18px 0; padding: 16px 18px; background: var(--surface); border-radius: 14px;
+}
+.stat b { font-family: "Suez One", serif; font-weight: 400; font-size: 1.9rem; color: var(--olive); display: block; line-height: 1.1; }
+.stat span { color: var(--muted); font-size: .95rem; }
+.checks { list-style: none; margin: 0; padding: 0; font-size: .95rem; }
+.checks li::before { content: "✓ "; color: var(--olive); font-weight: 700; }
+.checks li.bad::before { content: "✗ "; color: var(--tomato); }
+
+.days { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 760px) { .days { grid-template-columns: 1fr 1fr; } }
+.day { background: var(--surface); border-radius: 14px; padding: 14px 16px 6px; }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.day-name { font-family: "Suez One", serif; font-size: 1.35rem; margin: 0; font-weight: 400; }
+.day-name small { font-family: "Assistant", sans-serif; color: var(--muted); font-size: .9rem; margin-inline-start: 6px; }
+.fiber-num { font-weight: 700; color: var(--olive); white-space: nowrap; }
+.fiber-num.off { color: var(--tomato); }
+
+/* The fiber gauge: 0–55 g scale, target band 30–45 */
+.gauge { position: relative; height: 12px; margin: 8px 0 4px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+.gauge .band { position: absolute; top: 0; bottom: 0; background: var(--band); border-inline: 1.5px dashed var(--olive); }
+.gauge .fill { position: absolute; top: 3px; bottom: 3px; inset-inline-start: 0; border-radius: 4px; background: var(--olive); transition: width .35s ease; }
+.gauge .fill.off { background: var(--tomato); }
+.gauge-scale { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+.day-warn { color: var(--tomato); font-size: .9rem; margin: 4px 0 0; }
+
+.meals { list-style: none; margin: 8px 0 0; padding: 0; }
+.meal { border-top: 1px solid var(--line); }
+.meal-row {
+  width: 100%; display: grid; grid-template-columns: 4.6rem 1fr auto; gap: 8px; align-items: baseline;
+  text-align: start; background: none; border: 0; padding: 10px 0; cursor: pointer;
+}
+.slot { color: var(--muted); font-size: .9rem; }
+.meal-name { font-weight: 600; }
+.meal-name .lock { color: var(--amber); font-size: .85rem; }
+.meal-fib { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.kosher { font-size: .78rem; border-radius: 6px; padding: 0 6px; margin-inline-start: 6px; font-weight: 600; white-space: nowrap; }
+.k-d { background: #DCE8F3; color: #1F4A73; }
+.k-m { background: #F3DCD6; color: #7A2A1C; }
+.k-p { background: var(--olive-soft); color: var(--olive); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .k-d { background: #1F3346; color: #A9CBEA; }
+  :root:not([data-theme="light"]) .k-m { background: #46241E; color: #F0B3A4; }
+}
+.meal-detail { padding: 0 0 14px 0; padding-inline-start: 4.6rem; font-size: .95rem; }
+@media (max-width: 420px) { .meal-detail { padding-inline-start: 0; } }
+.ings { color: var(--muted); margin: 0 0 10px; }
+.alt { background: var(--amber-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.alt p { margin: 0 0 8px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.small-btn {
+  border: 1.5px solid var(--olive); background: var(--surface); color: var(--olive);
+  border-radius: 999px; padding: 4px 14px; font-weight: 700; cursor: pointer; min-height: 38px;
+}
+.small-btn.solid { background: var(--olive); color: var(--surface); }
+.row-actions select { min-height: 38px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); padding: 4px 8px; max-width: 100%; }
+.lock-label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.lock-label input { width: 20px; height: 20px; accent-color: var(--amber); }
+
+/* Shopping */
+.shop-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.depts { columns: 1; column-gap: 18px; }
+@media (min-width: 760px) { .depts { columns: 2; } }
+.dept { break-inside: avoid; background: var(--surface); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.dept h2 { font-family: "Suez One", serif; font-weight: 400; font-size: 1.2rem; margin: 0 0 6px; color: var(--olive); }
+.dept ul { list-style: none; margin: 0; padding: 0; }
+.item { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.dept li:first-child .item { border-top: 0; }
+.item input { width: 22px; height: 22px; accent-color: var(--olive); align-self: center; }
+.item .qty { color: var(--muted); font-size: .92rem; white-space: nowrap; }
+.item .uses { display: block; color: var(--muted); font-size: .82rem; }
+.item input:checked ~ .nm { text-decoration: line-through; color: var(--muted); }
+
+.note { color: var(--muted); font-size: .9rem; margin-top: 28px; max-width: 70ch; }
+.toast {
+  position: fixed; bottom: 20px; inset-inline: 16px; margin: 0 auto; max-width: 360px; text-align: center;
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print {
+  .toolbar, .tabs, .shop-actions, .meal-detail, .toast { display: none !important; }
+  body { background: #fff; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>תפריט השבוע</h1>
+    <p class="lede" id="weekLabel"></p>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn" id="regen">תפריט חדש</button>
+    <div class="excl">
+      <label for="exclSel" class="slot">להוציא השבוע:</label>
+      <select id="exclSel"><option value="">בחירת מוצר…</option></select>
+      <div class="chips" id="exclChips"></div>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-menu" aria-selected="true" aria-controls="view-menu">תפריט</button>
+    <button class="tab" role="tab" id="tab-shop" aria-selected="false" aria-controls="view-shop">רשימת קניות</button>
+  </nav>
+
+  <main>
+    <section id="view-menu" role="tabpanel" aria-labelledby="tab-menu">
+      <div class="summary" id="summary"></div>
+      <div class="days" id="days"></div>
+    </section>
+    <section id="view-shop" role="tabpanel" aria-labelledby="tab-shop" hidden>
+      <div class="shop-actions">
+        <button class="btn" id="copyList">להעתיק את הרשימה</button>
+        <button class="btn ghost" id="waList">לשלוח בוואטסאפ</button>
+        <button class="btn ghost" id="clearChecks">לנקות סימונים</button>
+      </div>
+      <div class="depts" id="depts"></div>
+    </section>
+  </main>
+
+  <p class="note">הכמויות וערכי הסיבים הם אומדן משוער בלבד. התפריט הוא הצעה ואינו ייעוץ רפואי או תזונתי. כל ארוחה בנפרד היא חלבית, בשרית או פרווה, בלי עירוב.</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ---------- Data ----------
+const DEPTS = {
+  produce: "ירקות ופירות",
+  bakery: "מאפייה",
+  fridge: "מקרר: חלב, ביצים וממרחים",
+  meat: "עוף",
+  grains: "דגנים וקטניות",
+  cans: "שימורים וצנצנות",
+  frozen: "קפואים",
+  nuts: "אגוזים וזרעים",
+  pantry: "מזווה (לבדוק שיש בבית)"
+};
+// t: food-group tags (L legume, G whole grain, V vegetable, F fruit, N nuts/seeds, O olive oil)
+// p: counts as a plant for weekly variety. pack: [size, name] converts the summed amount into buy units.
+const ING = {
+  oats:      { n: "שיבולת שועל", d: "grains", t: "G", u: "גר׳", p: 1, pack: [500, "שקית"] },
+  bulgur:    { n: "בורגול גס", d: "grains", t: "G", u: "גר׳", p: 1, pack: [500, "שקית"] },
+  quinoa:    { n: "קינואה", d: "grains", t: "G", u: "גר׳", p: 1, pack: [500, "שקית"] },
+  rice:      { n: "אורז מלא", d: "grains", t: "G", u: "גר׳", p: 1, pack: [1000, "שקית"] },
+  pasta:     { n: "פסטה מחיטה מלאה", d: "grains", t: "G", u: "גר׳", p: 1, pack: [500, "חבילה"] },
+  lentils:   { n: "עדשים מבושלות (ואקום)", d: "grains", t: "L", u: "גר׳", p: 1, pack: [400, "אריזה"] },
+  sourdough: { n: "לחם מחמצת מחיטה מלאה", d: "bakery", t: "G", u: "פרוסות", p: 0, pack: [14, "כיכר"] },
+  rye:       { n: "לחם שיפון מלא", d: "bakery", t: "G", u: "פרוסות", p: 1, pack: [14, "כיכר"] },
+  pita:      { n: "פיתה מקמח מלא", d: "bakery", t: "G", u: "יח׳", p: 0, pack: [10, "שקית"] },
+  yogurt:    { n: "יוגורט טבעי 3%", d: "fridge", t: "", u: "גביע", p: 0 },
+  milk:      { n: "חלב 1% או משקה סויה", d: "fridge", t: "", u: "מ״ל", p: 0, pack: [1000, "קרטון"] },
+  cottage:   { n: "קוטג׳ 5%", d: "fridge", t: "", u: "גביע", p: 0 },
+  feta:      { n: "גבינה בולגרית 5%", d: "fridge", t: "", u: "גר׳", p: 0, pack: [250, "אריזה"] },
+  eggs:      { n: "ביצים", d: "fridge", t: "", u: "יח׳", p: 0 },
+  hummus:    { n: "ממרח חומוס", d: "fridge", t: "L", u: "גר׳", p: 0, pack: [400, "קופסה"] },
+  chickenThigh: { n: "פרגיות", d: "meat", t: "", u: "גר׳", p: 0 },
+  chicken:   { n: "חזה עוף", d: "meat", t: "", u: "גר׳", p: 0 },
+  chickpeas: { n: "גרגירי חומוס בקופסה", d: "cans", t: "L", u: "קופסה", p: 1 },
+  blackbeans:{ n: "שעועית שחורה בקופסה", d: "cans", t: "L", u: "קופסה", p: 1 },
+  corn:      { n: "תירס בקופסה", d: "cans", t: "V", u: "קופסה", p: 1 },
+  crushedTom:{ n: "עגבניות מרוסקות", d: "cans", t: "V", u: "קופסה", p: 0 },
+  beet:      { n: "סלק מבושל (ואקום)", d: "produce", t: "V", u: "יח׳", p: 1 },
+  tahini:    { n: "טחינה גולמית", d: "cans", t: "N", u: "כפות", p: 1, pack: [30, "צנצנת"] },
+  edamame:   { n: "אדממה קפואה", d: "frozen", t: "L", u: "גר׳", p: 1, pack: [400, "שקית"] },
+  broccoli:  { n: "ברוקולי קפוא", d: "frozen", t: "V", u: "גר׳", p: 1, pack: [800, "שקית"] },
+  cauliflower:{ n: "כרובית קפואה", d: "frozen", t: "V", u: "גר׳", p: 1, pack: [800, "שקית"] },
+  berries:   { n: "פירות יער קפואים", d: "frozen", t: "F", u: "גר׳", p: 1, pack: [800, "שקית"] },
+  tomato:    { n: "עגבניות", d: "produce", t: "V", u: "יח׳", p: 1 },
+  cucumber:  { n: "מלפפונים", d: "produce", t: "V", u: "יח׳", p: 1 },
+  pepper:    { n: "פלפל אדום", d: "produce", t: "V", u: "יח׳", p: 1 },
+  onion:     { n: "בצל", d: "produce", t: "V", u: "יח׳", p: 1 },
+  carrot:    { n: "גזר", d: "produce", t: "V", u: "יח׳", p: 1 },
+  sweetpotato:{ n: "בטטה", d: "produce", t: "V", u: "יח׳", p: 1 },
+  avocado:   { n: "אבוקדו", d: "produce", t: "V", u: "יח׳", p: 1 },
+  zucchini:  { n: "קישואים", d: "produce", t: "V", u: "יח׳", p: 1 },
+  mushrooms: { n: "פטריות שמפיניון", d: "produce", t: "V", u: "גר׳", p: 1, pack: [250, "סלסלה"] },
+  cabbage:   { n: "כרוב סגול", d: "produce", t: "V", u: "גר׳", p: 1, pack: [800, "ראש כרוב"] },
+  lemon:     { n: "לימון", d: "produce", t: "", u: "יח׳", p: 1 },
+  garlic:    { n: "שום", d: "produce", t: "", u: "שיניים", p: 1, pack: [10, "ראש שום"] },
+  banana:    { n: "בננות", d: "produce", t: "F", u: "יח׳", p: 1 },
+  apple:     { n: "תפוחים", d: "produce", t: "F", u: "יח׳", p: 1 },
+  pear:      { n: "אגסים", d: "produce", t: "F", u: "יח׳", p: 1 },
+  orange:    { n: "תפוזים", d: "produce", t: "F", u: "יח׳", p: 1 },
+  kiwi:      { n: "קיווי", d: "produce", t: "F", u: "יח׳", p: 1 },
+  dates:     { n: "תמרים מג׳הול", d: "produce", t: "F", u: "יח׳", p: 1 },
+  walnuts:   { n: "אגוזי מלך", d: "nuts", t: "N", u: "גר׳", p: 1, pack: [200, "שקית"] },
+  almonds:   { n: "שקדים טבעיים", d: "nuts", t: "N", u: "גר׳", p: 1, pack: [200, "שקית"] },
+  chia:      { n: "זרעי צ׳יה", d: "nuts", t: "N", u: "גר׳", p: 1, pack: [250, "שקית"] },
+  pumpkin:   { n: "גרעיני דלעת", d: "nuts", t: "N", u: "גר׳", p: 1, pack: [200, "שקית"] },
+  oil:       { n: "שמן זית", d: "pantry", t: "O", u: "", p: 0, staple: 1 },
+  cumin:     { n: "כמון", d: "pantry", t: "", u: "", p: 0, staple: 1 },
+  paprika:   { n: "פפריקה מתוקה", d: "pantry", t: "", u: "", p: 0, staple: 1 },
+  cinnamon:  { n: "קינמון", d: "pantry", t: "", u: "", p: 0, staple: 1 }
+};
+const SLOTS = [["b", "בוקר"], ["l", "צהריים"], ["s", "ביניים"], ["d", "ערב"]];
+const KOSHER = { d: ["חלבי", "k-d"], m: ["בשרי", "k-m"], p: ["פרווה", "k-p"] };
+// f: fiber estimate in grams (rough). k: d dairy / m meat / p parve.
+const MEALS = [
+  { id: "b1", s: "b", k: "d", f: 14, n: "אוברנייט אוטס עם צ׳יה, פירות יער ואגוזי מלך", i: { oats: 50, chia: 15, berries: 100, walnuts: 20, milk: 150 } },
+  { id: "b2", s: "b", k: "d", f: 10, n: "קערת יוגורט עם שיבולת שועל, בננה ושקדים", i: { yogurt: 1, oats: 40, banana: 1, almonds: 20 } },
+  { id: "b3", s: "b", k: "p", f: 10, n: "שקשוקה עם לחם מחמצת מלא", i: { eggs: 2, crushedTom: .5, pepper: .5, onion: .5, sourdough: 2, oil: 1, cumin: 1, paprika: 1 } },
+  { id: "b4", s: "b", k: "p", f: 13, n: "חביתה, לחם שיפון, אבוקדו וירקות חתוכים", i: { eggs: 2, rye: 2, avocado: .5, tomato: 1, cucumber: 1, oil: 1 } },
+  { id: "b5", s: "b", k: "p", f: 10, n: "פנקייק שיבולת שועל ובננה עם פירות יער", i: { oats: 50, eggs: 1, banana: 1, berries: 80, cinnamon: 1 } },
+  { id: "b6", s: "b", k: "d", f: 13, n: "טוסט שיפון עם קוטג׳ ועגבניה, ואגס", i: { rye: 2, cottage: .5, tomato: 1, pear: 1 } },
+  { id: "b7", s: "b", k: "d", f: 13, n: "אוברנייט אוטס תפוח, קינמון ותמרים", i: { oats: 50, milk: 150, apple: 1, dates: 2, walnuts: 15, chia: 10, cinnamon: 1 } },
+
+  { id: "l1", s: "l", k: "p", f: 17, n: "סלט עדשים עם בטטה, פלפל ושמן זית", i: { lentils: 150, sweetpotato: 1, pepper: 1, onion: .5, lemon: .5, oil: 1, cumin: 1 } },
+  { id: "l2", s: "l", k: "p", f: 11, n: "פיתה מלאה עם חומוס, ביצה קשה וסלט ירקות", i: { pita: 1, hummus: 60, eggs: 1, tomato: 1, cucumber: 1, oil: 1 } },
+  { id: "l3", s: "l", k: "p", f: 18, n: "קערת קינואה, שעועית שחורה, אבוקדו ותירס", i: { quinoa: 60, blackbeans: .5, avocado: .5, corn: .3, pepper: .5, lemon: .5, oil: 1 } },
+  { id: "l4", s: "l", k: "p", f: 16, n: "סלט בורגול עם גרגירי חומוס, מלפפון ועגבניה", i: { bulgur: 60, chickpeas: .5, cucumber: 1, tomato: 1, lemon: .5, oil: 1 } },
+  { id: "l5", s: "l", k: "p", f: 14, n: "אורז מלא עם אדממה, ברוקולי, גזר וטחינה", i: { rice: 70, edamame: 100, broccoli: 150, carrot: 1, tahini: 2 } },
+  { id: "l6", s: "l", k: "p", f: 16, n: "כריך שיפון עם חומוס, סלק וגזר, ותפוז", i: { rye: 2, hummus: 60, beet: 1, carrot: 1, orange: 1 } },
+  { id: "l7", s: "l", k: "d", f: 17, n: "סלט עדשים עם בולגרית, עגבניה ומלפפון, ופיתה מלאה", i: { lentils: 150, feta: 50, tomato: 1, cucumber: 1, pita: 1, oil: 1 } },
+
+  { id: "s1", s: "s", k: "p", f: 5, n: "תפוח עם טחינה גולמית", i: { apple: 1, tahini: 2 } },
+  { id: "s2", s: "s", k: "d", f: 4, n: "יוגורט עם אגוזי מלך ופירות יער", i: { yogurt: 1, walnuts: 15, berries: 80 } },
+  { id: "s3", s: "s", k: "p", f: 5, n: "גזר ומלפפון עם ממרח חומוס", i: { carrot: 1, cucumber: 1, hummus: 50 } },
+  { id: "s4", s: "s", k: "p", f: 8, n: "אגס וחופן שקדים", i: { pear: 1, almonds: 20 } },
+  { id: "s5", s: "s", k: "p", f: 4, n: "שני תמרים וחופן אגוזי מלך", i: { dates: 2, walnuts: 20 } },
+  { id: "s6", s: "s", k: "p", f: 5, n: "אדממה מאודה עם לימון", i: { edamame: 100, lemon: .3 } },
+  { id: "s7", s: "s", k: "p", f: 4, n: "תפוז וגרעיני דלעת", i: { orange: 1, pumpkin: 20 } },
+  { id: "s8", s: "s", k: "p", f: 6, n: "שני קיווי וחופן שקדים", i: { kiwi: 2, almonds: 15 } },
+
+  { id: "d1", s: "d", k: "p", f: 13, n: "בטטה אפויה עם גרגירי חומוס וטחינה", i: { sweetpotato: 1, chickpeas: .5, tahini: 2, oil: 1, paprika: 1 } },
+  { id: "d2", s: "d", k: "p", f: 16, n: "ברוקולי וכרובית בתנור עם עדשים וטחינה", i: { broccoli: 150, cauliflower: 150, lentils: 120, tahini: 2, oil: 1, garlic: 2 } },
+  { id: "d3", s: "d", k: "m", f: 8, n: "פרגיות בתנור עם בטטה וברוקולי", i: { chickenThigh: 150, sweetpotato: 1, broccoli: 150, oil: 1, paprika: 1 } },
+  { id: "d4", s: "d", k: "p", f: 15, n: "פסטה מלאה ברוטב עגבניות ועדשים", i: { pasta: 80, lentils: 100, crushedTom: .5, onion: .5, garlic: 2, oil: 1 } },
+  { id: "d5", s: "d", k: "p", f: 17, n: "שקשוקה עם שעועית שחורה ולחם מחמצת", i: { eggs: 2, blackbeans: .5, crushedTom: .5, pepper: .5, onion: .5, sourdough: 2, oil: 1 } },
+  { id: "d6", s: "d", k: "m", f: 10, n: "אורז מלא עם חזה עוף, אדממה, כרוב סגול וגזר", i: { rice: 70, chicken: 150, edamame: 80, cabbage: 80, carrot: 1, oil: 1 } },
+  { id: "d7", s: "d", k: "p", f: 11, n: "חביתת קישוא ופטריות, סלט עגבניות ולחם שיפון", i: { eggs: 2, zucchini: 1, mushrooms: 125, tomato: 1, rye: 2, oil: 1 } },
+  { id: "d8", s: "d", k: "p", f: 15, n: "קינואה עם קישואים, פטריות וגרגירי חומוס", i: { quinoa: 60, zucchini: 1, mushrooms: 125, chickpeas: .5, oil: 1, garlic: 2 } }
+];
+const MEAL = Object.fromEntries(MEALS.map(m => [m.id, m]));
+const FIBER_MIN = 30, FIBER_MAX = 45, GAUGE_MAX = 55;
+const REQUIRED = "LGVFNO";
+const TAG_NAMES = { L: "קטניות", G: "דגן מלא", V: "ירק", F: "פרי", N: "אגוזים", O: "שמן זית" };
+const FORBIDDEN = ["דג ", "דגים", "טונה", "סלמון", "שרימפס", "פירות ים", "תרד", "קייל", "חסה", "עלי בייבי", "רוקט", "פסטרמה", "נקניק", "קבב", "לחם לבן", "קורנפלקס"];
+const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+
+// ---------- State ----------
+const KEY = "weekly-menu-v1";
+let state = load() || fresh();
+
+function fresh() {
+  return { start: sundayISO(new Date()), plan: null, locks: emptyLocks(), excl: [], checked: {} };
+}
+function emptyLocks() { return Array.from({ length: 7 }, () => [false, false, false, false]); }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.plan ? s : null; } catch (e) { return null; }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function sundayISO(d) { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x.toISOString().slice(0, 10); }
+function dayDate(i) { const x = new Date(state.start + "T12:00:00"); x.setDate(x.getDate() + i); return `${x.getDate()}.${x.getMonth() + 1}`; }
+
+// ---------- Rules ----------
+const mealTags = m => new Set(Object.keys(m.i).flatMap(k => ING[k].t.split("")).filter(Boolean));
+const dayFiber = ids => ids.reduce((a, id) => a + MEAL[id].f, 0);
+function dayMissing(ids) {
+  const tags = new Set(ids.flatMap(id => [...mealTags(MEAL[id])]));
+  return REQUIRED.split("").filter(t => !tags.has(t));
+}
+const dayOk = ids => { const f = dayFiber(ids); return f >= FIBER_MIN && f <= FIBER_MAX && dayMissing(ids).length === 0; };
+const allowed = m => !Object.keys(m.i).some(k => state.excl.includes(k));
+const pool = slot => MEALS.filter(m => m.s === slot && allowed(m));
+
+function usageCounts(plan, skipDay) {
+  const c = {};
+  plan.forEach((ids, d) => { if (d !== skipDay && ids) ids.forEach(id => c[id] = (c[id] || 0) + 1); });
+  return c;
+}
+
+function generateWeek() {
+  const old = state.plan;
+  const plan = Array(7).fill(null);
+  const warn = [];
+  for (let d = 0; d < 7; d++) {
+    const locked = SLOTS.map((_, si) => old && state.locks[d][si] ? old[d][si] : null);
+    let best = null, bestScore = Infinity;
+    for (let t = 0; t < 3000; t++) {
+      const limit = t < 1500 ? 1 : 2; // prefer variety, relax if needed
+      const use = usageCounts(plan, d);
+      const ids = SLOTS.map(([s], si) => {
+        if (locked[si] && allowed(MEAL[locked[si]])) return locked[si];
+        const p = pool(s).filter(m => (use[m.id] || 0) < limit);
+        const src = p.length ? p : pool(s);
+        return src.length ? src[Math.floor(Math.random() * src.length)].id : null;
+      });
+      if (ids.includes(null)) break;
+      if (dayOk(ids)) { best = ids; bestScore = 0; break; }
+      const f = dayFiber(ids);
+      const score = Math.max(0, FIBER_MIN - f, f - FIBER_MAX) + dayMissing(ids).length * 5;
+      if (score < bestScore) { best = ids; bestScore = score; }
+    }
+    plan[d] = best || old?.[d] || SLOTS.map(([s]) => MEALS.find(m => m.s === s).id);
+    if (bestScore > 0) warn.push(d);
+  }
+  state.plan = plan;
+  return warn;
+}
+
+function suggestAlt(d, si) {
+  const cur = state.plan[d][si];
+  const use = usageCounts(state.plan);
+  const cands = pool(MEAL[cur].s).filter(m => m.id !== cur).map(m => {
+    const ids = state.plan[d].slice(); ids[si] = m.id;
+    const f = dayFiber(ids);
+    const score = (dayOk(ids) ? 0 : 100) + Math.abs(f - 37) + (use[m.id] || 0) * 3;
+    return { m, score };
+  }).sort((a, b) => a.score - b.score);
+  return cands[0]?.m || null;
+}
+
+// ---------- Rendering ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let openKey = null;
+
+function render() {
+  const end = (() => { const x = new Date(state.start + "T12:00:00"); x.setDate(x.getDate() + 6); return `${x.getDate()}.${x.getMonth() + 1}`; })();
+  $("#weekLabel").textContent = `השבוע של ${dayDate(0)} עד ${end}. תפריט ים-תיכוני עשיר בסיבים, עם יעד של 30 עד 45 גרם סיבים ביום, וקטניות, דגן מלא, ירק, פרי, אגוזים ושמן זית בכל יום.`;
+  renderExcl();
+  renderSummary();
+  renderDays();
+  renderShop();
+  save();
+}
+
+function renderExcl() {
+  const used = new Set(MEALS.flatMap(m => Object.keys(m.i)));
+  const opts = Object.entries(ING).filter(([k, v]) => used.has(k) && !v.staple && !state.excl.includes(k))
+    .sort((a, b) => a[1].n.localeCompare(b[1].n, "he"));
+  $("#exclSel").innerHTML = `<option value="">בחירת מוצר…</option>` + opts.map(([k, v]) => `<option value="${k}">${esc(v.n)}</option>`).join("");
+  $("#exclChips").innerHTML = state.excl.map(k => `<button class="chip" data-k="${k}" aria-label="להחזיר את ${esc(ING[k].n)}">${esc(ING[k].n)}</button>`).join("");
+}
+
+function renderSummary() {
+  const fibers = state.plan.map(dayFiber);
+  const avg = Math.round(fibers.reduce((a, b) => a + b, 0) / 7);
+  const plants = new Set(state.plan.flat().flatMap(id => Object.keys(MEAL[id].i).filter(k => ING[k].p)));
+  const okDays = state.plan.filter(dayOk).length;
+  const text = state.plan.flat().map(id => MEAL[id].n + " " + Object.keys(MEAL[id].i).map(k => ING[k].n).join(" ")).join(" ") + " ";
+  const forbiddenHit = FORBIDDEN.some(w => text.includes(w));
+  const mixed = state.plan.flat().some(id => { const ks = Object.keys(MEAL[id].i); return ks.some(k => ING[k].d === "meat") && ks.some(k => ["yogurt", "milk", "cottage", "feta"].includes(k)); });
+  $("#summary").innerHTML = `
+    <div class="stat"><b>~${avg} ג׳</b><span>סיבים ביום בממוצע (אומדן)</span></div>
+    <div class="stat"><b>${plants.size}</b><span>צמחים שונים השבוע</span></div>
+    <ul class="checks">
+      <li class="${forbiddenHit ? "bad" : ""}">${forbiddenHit ? "נמצא מזון שלא אמור להיות בתפריט" : "בלי דגים, עלים ירוקים, בשר מעובד ולחם לבן"}</li>
+      <li class="${okDays === 7 ? "" : "bad"}">${okDays === 7 ? "כל הימים ביעד הסיבים ובכל קבוצות המזון" : `${7 - okDays} ימים מחוץ ליעד, אפשר להחליף ארוחה`}</li>
+      <li class="${mixed ? "bad" : ""}">${mixed ? "יש ארוחה עם בשר וחלב" : "אין עירוב בשר וחלב באותה ארוחה"}</li>
+      <li>כל מוצר ברשימת הקניות מגיע מארוחה בתפריט</li>
+    </ul>`;
+}
+
+function renderDays() {
+  $("#days").innerHTML = state.plan.map((ids, d) => {
+    const f = dayFiber(ids), off = f < FIBER_MIN || f > FIBER_MAX;
+    const miss = dayMissing(ids);
+    const band = `inset-inline-start:${FIBER_MIN / GAUGE_MAX * 100}%;width:${(FIBER_MAX - FIBER_MIN) / GAUGE_MAX * 100}%`;
+    return `<section class="day" aria-label="יום ${DAY_NAMES[d]}">
+      <div class="day-head">
+        <h2 class="day-name">${DAY_NAMES[d]}<small>${dayDate(d)}</small></h2>
+        <span class="fiber-num ${off ? "off" : ""}">~${f} ג׳ סיבים</span>
+      </div>
+      <div class="gauge" role="img" aria-label="${f} גרם סיבים מתוך יעד 30 עד 45">
+        <div class="band" style="${band}"></div>
+        <div class="fill ${off ? "off" : ""}" style="width:${Math.min(f, GAUGE_MAX) / GAUGE_MAX * 100}%"></div>
+      </div>
+      <div class="gauge-scale"><span>0</span><span>יעד 30–45</span><span>${GAUGE_MAX}</span></div>
+      ${miss.length ? `<p class="day-warn">חסר היום: ${miss.map(t => TAG_NAMES[t]).join(", ")}</p>` : ""}
+      ${off ? `<p class="day-warn">${f < FIBER_MIN ? "מתחת" : "מעל"} ליעד הסיבים, כדאי להחליף ארוחה</p>` : ""}
+      <ul class="meals">${ids.map((id, si) => mealHTML(d, si, id)).join("")}</ul>
+    </section>`;
+  }).join("");
+}
+
+function mealHTML(d, si, id) {
+  const m = MEAL[id], key = `${d}-${si}`, open = openKey === key;
+  const [kName, kCls] = KOSHER[m.k];
+  let detail = "";
+  if (open) {
+    const alt = suggestAlt(d, si);
+    const others = pool(m.s).filter(x => x.id !== id);
+    detail = `<div class="meal-detail" id="det-${key}">
+      <p class="ings">${Object.keys(m.i).map(k => esc(ING[k].n)).join(", ")}</p>
+      ${alt ? `<div class="alt"><p>חלופה: ${esc(alt.n)} (~${alt.f} ג׳)</p>
+        <button class="small-btn solid" data-act="swap" data-d="${d}" data-si="${si}" data-id="${alt.id}">להחליף</button></div>` : ""}
+      <div class="row-actions">
+        <select id="sel-${key}" data-act="pick" data-d="${d}" data-si="${si}" aria-label="לבחור ארוחה אחרת">
+          <option value="">עוד אפשרויות…</option>
+          ${others.map(x => `<option value="${x.id}">${esc(x.n)} (~${x.f} ג׳)</option>`).join("")}
+        </select>
+        <label class="lock-label"><input type="checkbox" data-act="lock" data-d="${d}" data-si="${si}" ${state.locks[d][si] ? "checked" : ""}> לשמור בתפריט חדש</label>
+      </div>
+    </div>`;
+  }
+  return `<li class="meal">
+    <button class="meal-row" data-act="toggle" data-key="${key}" aria-expanded="${open}" aria-controls="det-${key}">
+      <span class="slot">${SLOTS[si][1]}</span>
+      <span class="meal-name">${esc(m.n)}<span class="kosher ${kCls}">${kName}</span>${state.locks[d][si] ? ' <span class="lock">· נשמר</span>' : ""}</span>
+      <span class="meal-fib">~${m.f} ג׳</span>
+    </button>${detail}</li>`;
+}
+
+function shoppingList() {
+  const tot = {}, uses = {};
+  state.plan.flat().forEach(id => Object.entries(MEAL[id].i).forEach(([k, a]) => {
+    tot[k] = (tot[k] || 0) + a; uses[k] = (uses[k] || 0) + 1;
+  }));
+  const byDept = {};
+  Object.keys(tot).forEach(k => (byDept[ING[k].d] ||= []).push(k));
+  return Object.keys(DEPTS).filter(d => byDept[d]).map(d => ({
+    dept: d,
+    items: byDept[d].sort((a, b) => ING[a].n.localeCompare(ING[b].n, "he")).map(k => ({ k, name: ING[k].n, qty: qtyText(k, tot[k]), uses: uses[k] }))
+  }));
+}
+function qtyText(k, sum) {
+  const g = ING[k];
+  if (g.staple) return "";
+  if (g.pack) {
+    const n = Math.ceil(sum / g.pack[0] - 1e-9);
+    return `${n} ${g.pack[1]} (${Math.round(sum)} ${g.u})`;
+  }
+  if (g.u === "גר׳") return `${Math.ceil(sum / 50) * 50} ${g.u}`;
+  return `${Math.ceil(sum - 1e-9)} ${g.u}`;
+}
+
+function renderShop() {
+  $("#depts").innerHTML = shoppingList().map(({ dept, items }) => `
+    <section class="dept"><h2>${DEPTS[dept]}</h2><ul>
+      ${items.map(it => `<li><label class="item">
+        <input type="checkbox" data-act="check" data-k="${it.k}" ${state.checked[it.k] ? "checked" : ""}>
+        <span class="nm">${esc(it.name)}<span class="uses">${it.uses === 1 ? "בארוחה אחת" : `ב-${it.uses} ארוחות`}</span></span>
+        <span class="qty">${esc(it.qty)}</span>
+      </label></li>`).join("")}
+    </ul></section>`).join("");
+}
+
+function listText() {
+  const lines = ["רשימת קניות לשבוע של " + dayDate(0), ""];
+  shoppingList().forEach(({ dept, items }) => {
+    lines.push("*" + DEPTS[dept] + "*");
+    items.filter(it => !state.checked[it.k]).forEach(it => lines.push("- " + it.name + (it.qty ? " " + it.qty : "")));
+    lines.push("");
+  });
+  lines.push("הכמויות הן אומדן משוער.");
+  return lines.join("\n");
+}
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- Events ----------
+$("#regen").addEventListener("click", () => {
+  openKey = null;
+  const warn = generateWeek();
+  state.start = sundayISO(new Date());
+  state.checked = {};
+  render();
+  toast(warn.length ? "נוצר תפריט, אבל לא כל הימים עומדים ביעד" : "נוצר תפריט חדש");
+});
+$("#exclSel").addEventListener("change", e => {
+  const k = e.target.value; if (!k) return;
+  state.excl.push(k);
+  generateWeek(); render();
+  toast(`${ING[k].n} הוצא, והתפריט עודכן`);
+});
+$("#exclChips").addEventListener("click", e => {
+  const k = e.target.closest(".chip")?.dataset.k; if (!k) return;
+  state.excl = state.excl.filter(x => x !== k); render();
+  toast(`${ING[k].n} חזר לרשימת האפשרויות`);
+});
+$("#days").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "toggle") { openKey = openKey === b.dataset.key ? null : b.dataset.key; renderDays(); document.querySelector(`[data-key="${b.dataset.key}"]`)?.focus(); }
+  if (b.dataset.act === "swap") { replace(+b.dataset.d, +b.dataset.si, b.dataset.id); }
+});
+$("#days").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.act === "pick" && t.value) replace(+t.dataset.d, +t.dataset.si, t.value);
+  if (t.dataset.act === "lock") { state.locks[+t.dataset.d][+t.dataset.si] = t.checked; renderDays(); save(); }
+});
+function replace(d, si, id) {
+  state.plan[d][si] = id; render();
+  document.querySelector(`[data-key="${d}-${si}"]`)?.focus();
+  toast("הארוחה הוחלפה");
+}
+$("#depts").addEventListener("change", e => {
+  if (e.target.dataset.act !== "check") return;
+  state.checked[e.target.dataset.k] = e.target.checked; save();
+});
+$("#copyList").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(listText()); toast("הרשימה הועתקה"); }
+  catch (e) { toast("ההעתקה נחסמה בדפדפן הזה"); }
+});
+$("#waList").addEventListener("click", () => window.open("https://wa.me/?text=" + encodeURIComponent(listText()), "_blank", "noopener"));
+$("#clearChecks").addEventListener("click", () => { state.checked = {}; renderShop(); save(); toast("הסימונים נוקו"); });
+
+document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t === tab));
+  $("#view-menu").hidden = tab.id !== "tab-menu";
+  $("#view-shop").hidden = tab.id !== "tab-shop";
+}));
+
+// ---------- Start ----------
+if (!state.plan) generateWeek();
+render();
+</script>
+</body>
+</html>
