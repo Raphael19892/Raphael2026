@@ -1,0 +1,748 @@
+<title>minidis Live</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: phone-first stack — guided step card, terminal, then three inspector tabs (memory / disk log / wire).
+   From 980px: terminal column on the right, inspectors on the left. */
+:root {
+  --bg: #eef2f5;
+  --surface: #ffffff;
+  --surface-2: #f4f7f9;
+  --line: #d8e0e7;
+  --fg: #14202b;
+  --muted: #5a6977;
+  --accent: #c43d54;
+  --accent-soft: rgba(196,61,84,.10);
+  --teal: #16808a;
+  --teal-soft: rgba(22,128,138,.12);
+  --amber: #b7791f;
+  --term-bg: #121a22;
+  --term-fg: #dfe7ee;
+  --term-muted: #7f8f9e;
+  --term-ok: #6fd3a6;
+  --term-err: #ff8a8a;
+  --term-str: #f3c97a;
+  --font-ui: "IBM Plex Sans Hebrew", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1217; --surface: #151c24; --surface-2: #1b242e; --line: #283340; --fg: #e2e9ef; --muted: #8b9aa8;
+  --accent: #ff6b81; --accent-soft: rgba(255,107,129,.14); --teal: #4cc3c9; --teal-soft: rgba(76,195,201,.14); --amber: #e8b04b;
+  --term-bg: #0a0f14; --term-fg: #dfe7ee; --term-muted: #7f8f9e; --term-ok: #6fd3a6; --term-err: #ff8a8a; --term-str: #f3c97a;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0d1217; --surface: #151c24; --surface-2: #1b242e; --line: #283340; --fg: #e2e9ef; --muted: #8b9aa8;
+  --accent: #ff6b81; --accent-soft: rgba(255,107,129,.14); --teal: #4cc3c9; --teal-soft: rgba(76,195,201,.14); --amber: #e8b04b;
+  --term-bg: #0a0f14; --term-fg: #dfe7ee; --term-muted: #7f8f9e; --term-ok: #6fd3a6; --term-err: #ff8a8a; --term-str: #f3c97a;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; }
+.wrap {
+  max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+  padding-block: 16px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); }
+
+header { display: flex; flex-direction: column; gap: 4px; }
+header .row { display: flex; align-items: center; gap: 10px; }
+header h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.3px; text-wrap: balance; }
+header h1 .tag { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 99px; vertical-align: middle; margin-inline-start: 6px; }
+header p { margin: 0; color: var(--muted); max-width: 68ch; }
+.theme { margin-inline-start: auto; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; color: var(--muted); }
+
+/* phone: step, then what happens inside, then the terminal; desktop: step+terminal | inspectors */
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "step" "insp" "term"; gap: 14px; }
+.step { grid-area: step; } .term { grid-area: term; } .insp { grid-area: insp; }
+@media (min-width: 980px) {
+  .grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "step insp" "term insp"; align-items: start; }
+}
+@media (max-width: 979px) { .pane { min-height: 200px; max-height: 380px; } #out { height: 230px; } }
+
+/* step card */
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.step-top { display: flex; align-items: center; gap: 10px; }
+.step-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); display: block; }
+.dots i.on { background: var(--accent); }
+.dots i.done { background: var(--teal); }
+.step h2 { margin: 0; font-size: 18px; text-wrap: balance; }
+.step p { margin: 0; color: var(--muted); }
+.step .cmds { display: flex; flex-wrap: wrap; gap: 6px; direction: ltr; justify-content: flex-end; }
+.step .cmds code { font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+.step-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 8px 14px; min-height: 42px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.danger { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* terminal */
+.term { background: var(--term-bg); color: var(--term-fg); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; direction: ltr; border: 1px solid var(--line); }
+.term-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 12px; color: var(--term-muted); font-family: var(--font-mono); }
+.term-bar i { width: 10px; height: 10px; border-radius: 50%; display: block; background: #3a4653; }
+.term-bar .st { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.term-bar .led { width: 8px; height: 8px; border-radius: 50%; background: var(--term-ok); box-shadow: 0 0 8px var(--term-ok); }
+.term-bar .led.down { background: var(--term-err); box-shadow: 0 0 8px var(--term-err); }
+#out { height: 300px; overflow-y: auto; padding: 10px 12px; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+#out .in { color: var(--term-fg); }
+#out .in::before { content: "minidis> "; color: var(--term-muted); }
+#out .ok { color: var(--term-ok); }
+#out .err { color: var(--term-err); }
+#out .str { color: var(--term-str); }
+#out .sys { color: var(--term-muted); font-style: italic; }
+.term-in { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid rgba(255,255,255,.07); }
+.term-in span { color: var(--term-muted); font-family: var(--font-mono); font-size: 13px; }
+#cmd { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--term-fg); font-family: var(--font-mono); font-size: 16px; padding: 6px 0; outline: none; }
+#run { background: var(--accent); border: 0; color: #fff; border-radius: 7px; padding: 6px 14px; font-weight: 600; min-height: 38px; }
+.quick { display: flex; gap: 6px; overflow-x: auto; padding: 0 10px 10px; scrollbar-width: none; }
+.quick button { flex: none; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); color: var(--term-fg); border-radius: 99px; padding: 4px 10px; font-family: var(--font-mono); font-size: 12px; }
+
+/* inspectors */
+.insp { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; background: transparent; border: 0; padding: 10px 6px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; display: flex; gap: 6px; justify-content: center; align-items: center; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs .n { font-family: var(--font-mono); font-size: 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; color: var(--muted); }
+.pane { padding: 12px; min-height: 340px; max-height: 560px; overflow-y: auto; }
+.pane-note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+
+/* memory */
+#mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.key { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative; overflow: hidden; }
+.key.flash { animation: flash .9s ease-out; }
+@keyframes flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } }
+.key.gone { animation: gone .5s ease-in forwards; }
+@keyframes gone { to { opacity: 0; transform: scale(.94); } }
+.khead { display: flex; align-items: center; gap: 6px; direction: ltr; }
+.kname { font-family: var(--font-mono); font-weight: 700; font-size: 13.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ktype { font-size: 11px; padding: 0 7px; border-radius: 99px; font-weight: 600; direction: rtl; }
+.t-string { background: var(--teal-soft); color: var(--teal); }
+.t-list { background: rgba(183,121,31,.14); color: var(--amber); }
+.t-hash, .t-set { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.t-zset { background: var(--accent-soft); color: var(--accent); }
+.kval { font-family: var(--font-mono); font-size: 13px; direction: ltr; word-break: break-word; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; direction: ltr; }
+.chips span { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; font-family: var(--font-mono); font-size: 12px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-family: var(--font-mono); font-size: 12.5px; direction: ltr; }
+.kv b { color: var(--muted); font-weight: 500; }
+.zrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-family: var(--font-mono); font-size: 12.5px; direction: ltr; position: relative; padding: 1px 6px; }
+.zrow::before { content: ""; position: absolute; inset: 0; width: var(--w); background: var(--accent-soft); border-radius: 4px; }
+.zrow span { position: relative; }
+.ttl { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ttl .bar { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.ttl .bar i { display: block; height: 100%; background: var(--accent); }
+.empty { text-align: center; color: var(--muted); padding: 40px 10px; border: 1px dashed var(--line); border-radius: 10px; grid-column: 1 / -1; }
+.empty b { display: block; color: var(--fg); margin-bottom: 4px; }
+.wiped { text-align: center; padding: 50px 10px; grid-column: 1 / -1; color: var(--accent); font-weight: 600; }
+
+/* aof */
+.aof-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.aof-head .size { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.aof-head .spacer { flex: 1; }
+.aof-head .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+#aof { list-style: none; margin: 0; padding: 0; font-family: var(--font-mono); font-size: 12.5px; direction: ltr; counter-reset: n; }
+#aof li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; padding: 3px 6px; border-radius: 5px; counter-increment: n; align-items: baseline; }
+#aof li::before { content: counter(n); color: var(--muted); text-align: right; font-size: 11px; }
+#aof li .b { color: var(--muted); font-size: 11px; }
+#aof li.new { animation: newline 1s ease-out; }
+#aof li.replay { background: var(--teal-soft); }
+@keyframes newline { from { background: var(--accent-soft); } to { background: transparent; } }
+.rewrite-note { font-size: 13px; background: var(--teal-soft); color: var(--teal); padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; }
+
+/* wire */
+.wire h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.wire pre { margin: 0 0 14px; background: var(--term-bg); color: var(--term-fg); border-radius: 8px; padding: 10px 12px; font-family: var(--font-mono); font-size: 12.5px; direction: ltr; text-align: left; white-space: pre-wrap; word-break: break-all; }
+.wire pre .crlf { color: var(--term-muted); }
+.wire pre .pfx { color: var(--term-str); font-weight: 700; }
+
+/* explainer */
+.how { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.how h3 { margin: 0 0 4px; font-size: 15px; }
+.how p { margin: 0; color: var(--muted); font-size: 14px; }
+.how .ic { font-family: var(--font-mono); color: var(--accent); font-weight: 700; margin-inline-end: 6px; }
+
+#toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap" dir="rtl">
+  <header>
+    <div class="row">
+      <h1>minidis Live <span class="tag">Redis-compatible</span></h1>
+      <button class="theme" id="themeBtn" aria-label="החלפת ערכת צבעים">◐</button>
+    </div>
+    <p>מסד נתונים אמיתי שרץ כאן בדפדפן. מקלידים פקודה, ורואים מה נשמר בזיכרון, מה נכתב ליומן בדיסק, ואיך הפקודה נראית ברשת.</p>
+  </header>
+
+  <div class="grid">
+      <section class="step" aria-live="polite">
+        <div class="step-top"><span class="step-count" id="stepCount"></span><div class="dots" id="dots"></div></div>
+        <h2 id="stepTitle"></h2>
+        <p id="stepText"></p>
+        <div class="cmds" id="stepCmds"></div>
+        <div class="step-actions">
+          <button class="btn primary" id="stepRun">הרץ את השלב</button>
+          <button class="btn" id="stepPrev">הקודם</button>
+          <button class="btn" id="stepNext">הבא</button>
+        </div>
+      </section>
+
+      <section class="term" aria-label="מסוף פקודות">
+        <div class="term-bar"><i></i><i></i><i></i><span>redis-cli -p 6380</span><span class="st"><span class="led" id="led"></span><span id="status">running</span></span></div>
+        <div id="out" role="log"></div>
+        <div class="term-in">
+          <span>minidis&gt;</span>
+          <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="SET name Raphael" aria-label="פקודה">
+          <button id="run">שלח</button>
+        </div>
+        <div class="quick" id="quick"></div>
+      </section>
+
+    <section class="insp">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-mem" aria-selected="true">זיכרון <span class="n" id="nKeys">0</span></button>
+        <button role="tab" id="tab-aof" aria-selected="false">יומן בדיסק <span class="n" id="nAof">0</span></button>
+        <button role="tab" id="tab-wire" aria-selected="false">ברשת</button>
+      </div>
+      <div class="pane" id="pane-mem">
+        <p class="pane-note">כל מפתח שנמצא עכשיו בזיכרון. זיכרון הוא מהיר מאוד, אבל נמחק כשהשרת נופל.</p>
+        <div id="mem"></div>
+      </div>
+      <div class="pane" id="pane-aof" hidden>
+        <div class="aof-head">
+          <span class="size" id="aofSize"></span><span class="spacer"></span>
+          <button class="btn" id="rewriteBtn">דחיסת היומן</button>
+          <button class="btn danger" id="crashBtn">קריסת שרת</button>
+        </div>
+        <p class="pane-note">כל פקודה שמשנה נתונים נכתבת לכאן לפני שהלקוח מקבל אישור. אחרי קריסה, השרת קורא את היומן מההתחלה ובונה הכול מחדש.</p>
+        <div id="rewriteNote"></div>
+        <ol id="aof"></ol>
+      </div>
+      <div class="pane wire" id="pane-wire" hidden>
+        <p class="pane-note">ככה הפקודה האחרונה נשלחה בפועל ברשת, בפרוטוקול RESP. <code>\r\n</code> מסמן סוף שורה.</p>
+        <h3>בקשה מהלקוח</h3>
+        <pre id="wireReq">—</pre>
+        <h3>תשובה מהשרת</h3>
+        <pre id="wireRes">—</pre>
+      </div>
+    </section>
+  </div>
+
+  <section class="how">
+    <div><h3><span class="ic">01</span>זיכרון קודם</h3><p>כל הנתונים יושבים ב-RAM, ולכן קריאה וכתיבה לוקחות מיקרו-שניות. זה מה שהופך את Redis למטמון של אתרים גדולים.</p></div>
+    <div><h3><span class="ic">02</span>יומן לביטחון</h3><p>כל שינוי נרשם גם ליומן בדיסק (AOF). כשהשרת קורס, הוא קורא את היומן מחדש ומשחזר את הזיכרון.</p></div>
+    <div><h3><span class="ic">03</span>תפוגה אוטומטית</h3><p>מפתח עם EX נמחק מעצמו. ביומן נשמרת שעת התפוגה המדויקת, כך שגם אחרי קריסה הספירה ממשיכה נכון.</p></div>
+    <div><h3><span class="ic">04</span>תהליכון אחד</h3><p>פקודות רצות אחת אחרי השנייה, אז אין התנגשויות בין לקוחות. גם אלף לקוחות שמגדילים מונה יחד מקבלים תוצאה מדויקת.</p></div>
+  </section>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+document.documentElement.lang = 'he';
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+/* =====================================================================
+   Replies (same shapes as the Python server's RESP encoder)
+   ===================================================================== */
+const R = {
+  ok: () => ({ t: 'status', v: 'OK' }),
+  status: v => ({ t: 'status', v }),
+  err: v => ({ t: 'err', v }),
+  int: v => ({ t: 'int', v }),
+  bulk: v => v == null ? { t: 'nil' } : { t: 'bulk', v: String(v) },
+  arr: v => ({ t: 'arr', v }),
+};
+const WRONGTYPE = 'WRONGTYPE Operation against a key holding the wrong kind of value';
+const NOT_INT = 'ERR value is not an integer or out of range';
+class ReplyErr extends Error {}
+const fail = m => { throw new ReplyErr(m); };
+
+function fmtFloat(x) { return Number.isInteger(x) ? String(x) : String(+x.toPrecision(15)); }
+function toInt(s) { if (!/^-?\d+$/.test(s) || (s.length > 1 && /^-?0/.test(s))) fail(NOT_INT); return parseInt(s, 10); }
+function toFloat(s) { const v = Number(s); if (s === '' || isNaN(v)) fail('ERR value is not a valid float'); return v; }
+
+/* =====================================================================
+   Database: Map of key -> {type, v}; expiry as absolute ms deadlines
+   ===================================================================== */
+const db = { data: new Map(), exp: new Map(), ttlStart: new Map() };
+const now = () => Date.now();
+function alive(k) {
+  const d = db.exp.get(k);
+  if (d != null && d <= now()) { del(k); return false; }
+  return db.data.has(k);
+}
+function get(k, type) {
+  if (!alive(k)) return null;
+  const e = db.data.get(k);
+  if (type && e.type !== type) fail(WRONGTYPE);
+  return e;
+}
+function getOrCreate(k, type, init) {
+  let e = get(k, type);
+  if (!e) { e = { type, v: init() }; db.data.set(k, e); }
+  return e;
+}
+function setVal(k, e, keepTtl) { db.data.set(k, e); if (!keepTtl) { db.exp.delete(k); db.ttlStart.delete(k); } }
+function del(k) { db.exp.delete(k); db.ttlStart.delete(k); return db.data.delete(k); }
+function dropIfEmpty(k) {
+  const e = db.data.get(k); if (!e) return;
+  const n = e.type === 'list' ? e.v.length : e.type === 'string' ? 1 : e.v.size;
+  if (n === 0) del(k);
+}
+function expireAt(k, ms) {
+  if (!alive(k)) return false;
+  if (ms <= now()) del(k); else { db.exp.set(k, ms); db.ttlStart.set(k, now()); }
+  return true;
+}
+function zsorted(z) { return [...z.entries()].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); }
+function range(n, a, b) { if (a < 0) a += n; if (b < 0) b += n; a = Math.max(a, 0); b = Math.min(b, n - 1); return [a, b]; }
+
+/* =====================================================================
+   Commands — a JS port of the Python server's handlers
+   ===================================================================== */
+let logBuf = [];
+const log = (...a) => logBuf.push(a.map(String));
+const C = {};
+function cmd(names, arity, fn) { for (const n of names.split(' ')) C[n] = { arity, fn, name: n }; }
+
+cmd('ping', -1, a => a.length > 1 ? R.bulk(a[1]) : R.status('PONG'));
+cmd('echo', 2, a => R.bulk(a[1]));
+cmd('dbsize', 1, () => R.int([...db.data.keys()].filter(alive).length));
+cmd('flushall flushdb', 1, () => { db.data.clear(); db.exp.clear(); db.ttlStart.clear(); log('FLUSHALL'); return R.ok(); });
+cmd('keys', 2, a => {
+  const re = new RegExp('^' + a[1].replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+  return R.arr([...db.data.keys()].filter(k => alive(k) && re.test(k)).sort().map(R.bulk));
+});
+cmd('exists', -2, a => R.int(a.slice(1).filter(alive).length));
+cmd('type', 2, a => R.status(alive(a[1]) ? db.data.get(a[1]).type : 'none'));
+cmd('del', -2, a => { const g = a.slice(1).filter(k => alive(k) && del(k)); if (g.length) log('DEL', ...g); return R.int(g.length); });
+cmd('expire', 3, a => { const ms = now() + toInt(a[2]) * 1000; const ok = expireAt(a[1], ms); if (ok) log('PEXPIREAT', a[1], ms); return R.int(+ok); });
+cmd('pexpire', 3, a => { const ms = now() + toInt(a[2]); const ok = expireAt(a[1], ms); if (ok) log('PEXPIREAT', a[1], ms); return R.int(+ok); });
+cmd('pexpireat', 3, a => { const ms = toInt(a[2]); const ok = expireAt(a[1], ms); if (ok) log('PEXPIREAT', a[1], ms); return R.int(+ok); });
+cmd('ttl', 2, a => { if (!alive(a[1])) return R.int(-2); const d = db.exp.get(a[1]); return R.int(d == null ? -1 : Math.round((d - now()) / 1000)); });
+cmd('pttl', 2, a => { if (!alive(a[1])) return R.int(-2); const d = db.exp.get(a[1]); return R.int(d == null ? -1 : d - now()); });
+cmd('persist', 2, a => { const ok = alive(a[1]) && db.exp.delete(a[1]); if (ok) { db.ttlStart.delete(a[1]); log('PERSIST', a[1]); } return R.int(+ok); });
+
+cmd('get', 2, a => { const e = get(a[1], 'string'); return R.bulk(e ? e.v : null); });
+cmd('set', -3, a => {
+  const [, k, v] = a; let nx = false, xx = false, keep = false, wantGet = false, dl = null;
+  for (let i = 3; i < a.length; i++) {
+    const o = a[i].toUpperCase();
+    if (['EX', 'PX', 'EXAT', 'PXAT'].includes(o) && i + 1 < a.length && dl == null) {
+      const n = toInt(a[++i]); if (n <= 0) fail("ERR invalid expire time in 'set' command");
+      dl = { EX: now() + n * 1000, PX: now() + n, EXAT: n * 1000, PXAT: n }[o];
+    } else if (o === 'NX' && !xx) nx = true; else if (o === 'XX' && !nx) xx = true;
+    else if (o === 'KEEPTTL') keep = true; else if (o === 'GET') wantGet = true;
+    else fail('ERR syntax error');
+  }
+  const old = wantGet ? get(k, 'string') : null;
+  const present = alive(k);
+  if ((nx && present) || (xx && !present)) return wantGet ? R.bulk(old && old.v) : R.bulk(null);
+  setVal(k, { type: 'string', v }, keep);
+  if (dl != null) { expireAt(k, dl); log('SET', k, v, 'PXAT', dl); } else log('SET', k, v, ...(keep ? ['KEEPTTL'] : []));
+  return wantGet ? R.bulk(old && old.v) : R.ok();
+});
+cmd('mset', -3, a => { if (a.length % 2 === 0) fail("ERR wrong number of arguments for 'mset' command"); for (let i = 1; i < a.length; i += 2) setVal(a[i], { type: 'string', v: a[i + 1] }); log(...a); return R.ok(); });
+cmd('mget', -2, a => R.arr(a.slice(1).map(k => { const e = alive(k) ? db.data.get(k) : null; return R.bulk(e && e.type === 'string' ? e.v : null); })));
+cmd('append', 3, a => { const e = get(a[1], 'string'); const nv = (e ? e.v : '') + a[2]; setVal(a[1], { type: 'string', v: nv }, true); log('APPEND', a[1], a[2]); return R.int(nv.length); });
+cmd('strlen', 2, a => { const e = get(a[1], 'string'); return R.int(e ? e.v.length : 0); });
+function incr(k, by) {
+  const e = get(k, 'string'); const n = (e ? toInt(e.v) : 0) + by;
+  setVal(k, { type: 'string', v: String(n) }, true); log('INCRBY', k, by); return R.int(n);
+}
+cmd('incr', 2, a => incr(a[1], 1));
+cmd('decr', 2, a => incr(a[1], -1));
+cmd('incrby', 3, a => incr(a[1], toInt(a[2])));
+cmd('decrby', 3, a => incr(a[1], -toInt(a[2])));
+
+function push(a, left) { const e = getOrCreate(a[1], 'list', () => []); for (const v of a.slice(2)) left ? e.v.unshift(v) : e.v.push(v); log(...a); return R.int(e.v.length); }
+cmd('lpush', -3, a => push(a, true));
+cmd('rpush', -3, a => push(a, false));
+function pop(a, left) {
+  const e = get(a[1], 'list'); const cnt = a.length > 2 ? toInt(a[2]) : null;
+  if (!e) return cnt == null ? R.bulk(null) : R.arr([]);
+  const n = cnt == null ? 1 : Math.min(cnt, e.v.length);
+  const items = []; for (let i = 0; i < n; i++) items.push(left ? e.v.shift() : e.v.pop());
+  dropIfEmpty(a[1]); if (items.length) log(left ? 'LPOP' : 'RPOP', a[1], items.length);
+  return cnt == null ? R.bulk(items[0]) : R.arr(items.map(R.bulk));
+}
+cmd('lpop', -2, a => pop(a, true));
+cmd('rpop', -2, a => pop(a, false));
+cmd('llen', 2, a => { const e = get(a[1], 'list'); return R.int(e ? e.v.length : 0); });
+cmd('lrange', 4, a => { const e = get(a[1], 'list'); if (!e) return R.arr([]); const [x, y] = range(e.v.length, toInt(a[2]), toInt(a[3])); return R.arr(x > y ? [] : e.v.slice(x, y + 1).map(R.bulk)); });
+
+cmd('hset hmset', -4, a => {
+  if (a.length % 2) fail(`ERR wrong number of arguments for '${a[0].toLowerCase()}' command`);
+  const e = getOrCreate(a[1], 'hash', () => new Map()); let n = 0;
+  for (let i = 2; i < a.length; i += 2) { if (!e.v.has(a[i])) n++; e.v.set(a[i], a[i + 1]); }
+  log('HSET', ...a.slice(1)); return a[0].toLowerCase() === 'hmset' ? R.ok() : R.int(n);
+});
+cmd('hget', 3, a => { const e = get(a[1], 'hash'); return R.bulk(e ? e.v.get(a[2]) ?? null : null); });
+cmd('hgetall', 2, a => { const e = get(a[1], 'hash'); return R.arr(e ? [...e.v].flat().map(R.bulk) : []); });
+cmd('hdel', -3, a => { const e = get(a[1], 'hash'); if (!e) return R.int(0); const g = a.slice(2).filter(f => e.v.delete(f)); dropIfEmpty(a[1]); if (g.length) log('HDEL', a[1], ...g); return R.int(g.length); });
+cmd('hincrby', 4, a => {
+  const by = toInt(a[3]); const e = getOrCreate(a[1], 'hash', () => new Map()); const cur = e.v.get(a[2]);
+  let base = 0; if (cur != null) { if (!/^-?\d+$/.test(cur)) fail('ERR hash value is not an integer'); base = parseInt(cur, 10); }
+  e.v.set(a[2], String(base + by)); log('HSET', a[1], a[2], String(base + by)); return R.int(base + by);
+});
+cmd('hlen', 2, a => { const e = get(a[1], 'hash'); return R.int(e ? e.v.size : 0); });
+
+cmd('sadd', -3, a => { const e = getOrCreate(a[1], 'set', () => new Set()); const b = e.v.size; a.slice(2).forEach(m => e.v.add(m)); log(...a); return R.int(e.v.size - b); });
+cmd('srem', -3, a => { const e = get(a[1], 'set'); if (!e) return R.int(0); const g = a.slice(2).filter(m => e.v.delete(m)); dropIfEmpty(a[1]); if (g.length) log('SREM', a[1], ...g); return R.int(g.length); });
+cmd('smembers', 2, a => { const e = get(a[1], 'set'); return R.arr(e ? [...e.v].sort().map(R.bulk) : []); });
+cmd('sismember', 3, a => { const e = get(a[1], 'set'); return R.int(e && e.v.has(a[2]) ? 1 : 0); });
+cmd('scard', 2, a => { const e = get(a[1], 'set'); return R.int(e ? e.v.size : 0); });
+
+cmd('zadd', -4, a => {
+  const rest = a.slice(2); if (rest.length % 2) fail('ERR syntax error');
+  const pairs = []; for (let i = 0; i < rest.length; i += 2) pairs.push([toFloat(rest[i]), rest[i + 1]]);
+  const e = getOrCreate(a[1], 'zset', () => new Map()); let n = 0;
+  for (const [s, m] of pairs) { if (!e.v.has(m)) n++; e.v.set(m, s); log('ZADD', a[1], fmtFloat(s), m); }
+  return R.int(n);
+});
+cmd('zincrby', 4, a => { const by = toFloat(a[2]); const e = getOrCreate(a[1], 'zset', () => new Map()); const s = (e.v.get(a[3]) || 0) + by; e.v.set(a[3], s); log('ZADD', a[1], fmtFloat(s), a[3]); return R.bulk(fmtFloat(s)); });
+cmd('zscore', 3, a => { const e = get(a[1], 'zset'); const s = e ? e.v.get(a[2]) : undefined; return R.bulk(s == null ? null : fmtFloat(s)); });
+cmd('zrem', -3, a => { const e = get(a[1], 'zset'); if (!e) return R.int(0); const g = a.slice(2).filter(m => e.v.delete(m)); dropIfEmpty(a[1]); if (g.length) log('ZREM', a[1], ...g); return R.int(g.length); });
+cmd('zcard', 2, a => { const e = get(a[1], 'zset'); return R.int(e ? e.v.size : 0); });
+function zr(a, rev) {
+  const e = get(a[1], 'zset'); if (!e) return R.arr([]);
+  const ws = a.slice(4).some(x => x.toUpperCase() === 'WITHSCORES');
+  let items = zsorted(e.v); if (rev) items.reverse();
+  const [x, y] = range(items.length, toInt(a[2]), toInt(a[3]));
+  const out = []; for (const [m, s] of (x > y ? [] : items.slice(x, y + 1))) { out.push(R.bulk(m)); if (ws) out.push(R.bulk(fmtFloat(s))); }
+  return R.arr(out);
+}
+cmd('zrange', -4, a => zr(a, a.slice(4).some(x => x.toUpperCase() === 'REV')));
+cmd('zrevrange', -4, a => zr(a, true));
+cmd('zrank', 3, a => { const e = get(a[1], 'zset'); if (!e || !e.v.has(a[2])) return R.bulk(null); return R.int(zsorted(e.v).findIndex(x => x[0] === a[2])); });
+cmd('zrevrank', 3, a => { const e = get(a[1], 'zset'); if (!e || !e.v.has(a[2])) return R.bulk(null); return R.int(e.v.size - 1 - zsorted(e.v).findIndex(x => x[0] === a[2])); });
+
+cmd('bgrewriteaof', 1, () => { const [b, af] = rewriteAof(); return R.status(`Rewrote append only file: ${b} -> ${af} bytes`); });
+cmd('info', -1, () => R.bulk(['# Server', 'redis_version:7.0.0-minidis-browser', '', '# Persistence', `aof_current_size:${aofBytes()}`, `aof_entries:${aof.length}`, '', '# Keyspace', `db0:keys=${[...db.data.keys()].filter(alive).length},expires=${db.exp.size}`].join('\n')));
+
+/* =====================================================================
+   Execute + AOF
+   ===================================================================== */
+let aof = store.get('minidis.aof', []);
+let replaying = false, down = false;
+
+function execute(argv) {
+  const c = C[argv[0].toLowerCase()];
+  if (!c) return R.err(`ERR unknown command '${argv[0]}', with args beginning with: ${argv.slice(1, 4).map(x => `'${x}'`).join(' ')}`);
+  if ((c.arity > 0 && argv.length !== c.arity) || (c.arity < 0 && argv.length < -c.arity)) return R.err(`ERR wrong number of arguments for '${c.name}' command`);
+  logBuf = [];
+  try {
+    const r = c.fn(argv);
+    if (!replaying && logBuf.length) { for (const e of logBuf) aof.push(e); saveAof(); }
+    return r;
+  } catch (e) {
+    if (e instanceof ReplyErr) return R.err(e.message);
+    console.error(e); return R.err('ERR internal error: ' + e.message);
+  }
+}
+
+function respCmd(args) { return `*${args.length}\r\n` + args.map(a => `$${new TextEncoder().encode(a).length}\r\n${a}\r\n`).join(''); }
+function respReply(r) {
+  switch (r.t) {
+    case 'status': return `+${r.v}\r\n`;
+    case 'err': return `-${r.v}\r\n`;
+    case 'int': return `:${r.v}\r\n`;
+    case 'nil': return `$-1\r\n`;
+    case 'bulk': return `$${new TextEncoder().encode(r.v).length}\r\n${r.v}\r\n`;
+    case 'arr': return `*${r.v.length}\r\n` + r.v.map(respReply).join('');
+  }
+}
+const aofBytes = () => aof.reduce((s, e) => s + new TextEncoder().encode(respCmd(e)).length, 0);
+function saveAof() { store.set('minidis.aof', aof); }
+
+function rewriteAof() {
+  const before = aofBytes(), n0 = aof.length;
+  const out = [];
+  for (const [k, e] of db.data) {
+    if (!alive(k)) continue;
+    if (e.type === 'string') out.push(['SET', k, e.v]);
+    else if (e.type === 'list') out.push(['RPUSH', k, ...e.v]);
+    else if (e.type === 'hash') out.push(['HSET', k, ...[...e.v].flat()]);
+    else if (e.type === 'set') out.push(['SADD', k, ...e.v]);
+    else if (e.type === 'zset') for (const [m, s] of zsorted(e.v)) out.push(['ZADD', k, fmtFloat(s), m]);
+    if (db.exp.has(k)) out.push(['PEXPIREAT', k, String(db.exp.get(k))]);
+  }
+  aof = out; saveAof();
+  const after = aofBytes();
+  $('#rewriteNote').innerHTML = `<div class="rewrite-note">היומן נדחס: ${n0} שורות (${before} בייט) הפכו ל-${aof.length} שורות (${after} בייט). המידע זהה, הקובץ קטן יותר.</div>`;
+  renderAof();
+  return [before, after];
+}
+
+/* inline parser, quotes honoured (same as the Python server) */
+function splitArgs(line) {
+  const out = []; let cur = '', q = null, tok = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '\\' && q === '"' && i + 1 < line.length) { const n = line[++i]; cur += n === 'n' ? '\n' : n === 't' ? '\t' : n; } else if (c === q) q = null; else cur += c; }
+    else if (c === '"' || c === "'") { q = c; tok = true; }
+    else if (/\s/.test(c)) { if (tok) { out.push(cur); cur = ''; tok = false; } }
+    else { cur += c; tok = true; }
+  }
+  if (q) return null;
+  if (tok) out.push(cur);
+  return out;
+}
+
+/* =====================================================================
+   Terminal
+   ===================================================================== */
+const out = $('#out');
+function println(text, cls) {
+  const d = document.createElement('div'); d.className = cls || ''; d.textContent = text; out.appendChild(d);
+  while (out.childNodes.length > 400) out.removeChild(out.firstChild);
+  out.scrollTop = out.scrollHeight;
+}
+const quoteStr = s => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n') + '"';
+function cliFormat(r, ind = '') {
+  switch (r.t) {
+    case 'status': return [[r.v, 'ok']];
+    case 'err': return [['(error) ' + r.v, 'err']];
+    case 'int': return [['(integer) ' + r.v, '']];
+    case 'nil': return [['(nil)', 'sys']];
+    case 'bulk': return r.v.includes('\n') && !r.v.startsWith('"') ? r.v.split('\n').map(l => [l, 'str']) : [[quoteStr(r.v), 'str']];
+    case 'arr':
+      if (!r.v.length) return [['(empty array)', 'sys']];
+      return r.v.flatMap((x, i) => cliFormat(x).map(([t, c], j) => [(j === 0 ? `${i + 1}) ` : ' '.repeat(String(i + 1).length + 2)) + t, c]));
+  }
+}
+const history = store.get('minidis.hist', []);
+let hIdx = history.length;
+
+function run(line, opts = {}) {
+  line = line.trim(); if (!line) return;
+  println(line, 'in');
+  if (!opts.noHistory) { history.push(line); if (history.length > 100) history.shift(); hIdx = history.length; store.set('minidis.hist', history); }
+  const low = line.toLowerCase();
+  if (low === 'clear') { out.innerHTML = ''; return; }
+  if (low === 'help') { printHelp(); return; }
+  if (down) { println('Could not connect to minidis at 127.0.0.1:6380: Connection refused', 'err'); return; }
+  const argv = splitArgs(line);
+  if (!argv) { println('Invalid argument(s)', 'err'); return; }
+  const before = snapshotKeys();
+  const r = execute(argv);
+  for (const [t, c] of cliFormat(r)) println(t, c);
+  renderWire(argv, r);
+  const changed = [...db.data.keys()].filter(k => before.get(k) !== sig(k));
+  renderMem(changed);
+  renderAof(true);
+}
+function printHelp() {
+  ['פקודות לדוגמה:', 'SET name Raphael        שמירת טקסט', 'GET name                קריאה', 'INCR likes              מונה', 'SET code 1234 EX 20     נמחק אחרי 20 שניות',
+   'RPUSH tasks a b         רשימה', 'LPOP tasks              שליפה מהרשימה', 'HSET user name Dana     טבלה קטנה', 'ZADD board 50 Dana      טבלת שיאים',
+   'ZREVRANGE board 0 -1 WITHSCORES', 'KEYS *  ·  DEL name  ·  TTL code  ·  FLUSHALL  ·  CLEAR'].forEach(l => println(l, 'sys'));
+}
+function sig(k) { const e = db.data.get(k); if (!e) return ''; const v = e.type === 'string' ? e.v : e.type === 'list' ? e.v.join('\u0001') : JSON.stringify([...e.v]); return e.type + ':' + v + ':' + (db.exp.get(k) || ''); }
+function snapshotKeys() { const m = new Map(); for (const k of db.data.keys()) m.set(k, sig(k)); return m; }
+
+$('#run').onclick = () => { run($('#cmd').value); $('#cmd').value = ''; $('#cmd').focus(); };
+$('#cmd').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('#run').click(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (hIdx > 0) $('#cmd').value = history[--hIdx]; }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); hIdx = Math.min(history.length, hIdx + 1); $('#cmd').value = history[hIdx] || ''; }
+});
+const QUICK = ['SET name Raphael', 'GET name', 'INCR likes', 'SET code 4821 EX 20', 'TTL code', 'RPUSH tasks "send email" "pay bills"', 'LPOP tasks', 'KEYS *', 'HELP'];
+$('#quick').innerHTML = QUICK.map(q => `<button>${q.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</button>`).join('');
+$('#quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) run(b.textContent); });
+
+/* =====================================================================
+   Inspectors
+   ===================================================================== */
+const TYPE_HE = { string: 'טקסט', list: 'רשימה', hash: 'טבלה', set: 'קבוצה', zset: 'דירוג' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let wiped = false;
+function renderMem(flashKeys = []) {
+  const keys = [...db.data.keys()].filter(alive).sort();
+  $('#nKeys').textContent = keys.length;
+  const el = $('#mem');
+  if (wiped) { el.innerHTML = `<div class="wiped">הזיכרון נמחק. השרת למטה.</div>`; return; }
+  if (!keys.length) { el.innerHTML = `<div class="empty"><b>הזיכרון ריק</b>הריצו את השלב הראשון, או הקלידו <code>SET name Raphael</code></div>`; return; }
+  el.innerHTML = keys.map(k => {
+    const e = db.data.get(k);
+    let body = '';
+    if (e.type === 'string') body = `<div class="kval">${esc(quoteStr(e.v))}</div>`;
+    else if (e.type === 'list') body = `<div class="chips">${e.v.slice(0, 12).map(x => `<span>${esc(x)}</span>`).join('')}${e.v.length > 12 ? `<span>+${e.v.length - 12}</span>` : ''}</div>`;
+    else if (e.type === 'set') body = `<div class="chips">${[...e.v].sort().slice(0, 12).map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
+    else if (e.type === 'hash') body = `<div class="kv">${[...e.v].slice(0, 8).map(([f, v]) => `<b>${esc(f)}</b><span>${esc(v)}</span>`).join('')}</div>`;
+    else if (e.type === 'zset') {
+      const items = zsorted(e.v).reverse(); const mx = Math.max(...items.map(x => Math.abs(x[1])), 1);
+      body = items.slice(0, 8).map(([m, s]) => `<div class="zrow" style="--w:${Math.max(4, Math.abs(s) / mx * 100)}%"><span>${esc(m)}</span><span>${esc(fmtFloat(s))}</span></div>`).join('');
+    }
+    const d = db.exp.get(k);
+    const ttl = d != null ? `<div class="ttl" data-k="${esc(k)}"><span class="s">${Math.max(0, Math.ceil((d - now()) / 1000))} שנ׳</span><div class="bar"><i></i></div></div>` : '';
+    return `<div class="key${flashKeys.includes(k) ? ' flash' : ''}" data-key="${esc(k)}"><div class="khead"><span class="kname">${esc(k)}</span><span class="ktype t-${e.type}">${TYPE_HE[e.type]}</span></div>${body}${ttl}</div>`;
+  }).join('');
+  tickTtl();
+}
+function tickTtl() {
+  for (const el of document.querySelectorAll('.ttl')) {
+    const k = el.dataset.k, d = db.exp.get(k), st = db.ttlStart.get(k) || now();
+    if (d == null) continue;
+    const left = Math.max(0, d - now());
+    el.querySelector('.s').textContent = `${Math.ceil(left / 1000)} שנ׳`;
+    el.querySelector('i').style.width = Math.max(0, Math.min(100, left / Math.max(1, d - st) * 100)) + '%';
+  }
+}
+
+function renderAof(newest) {
+  $('#nAof').textContent = aof.length;
+  $('#aofSize').textContent = `${aof.length} שורות · ${aofBytes()} בייט`;
+  const shown = aof.slice(-200);
+  $('#aof').style.counterReset = `n ${aof.length - shown.length}`;
+  $('#aof').innerHTML = shown.map((e, i) => {
+    const b = new TextEncoder().encode(respCmd(e)).length;
+    const isNew = newest && i >= shown.length - lastAdded;
+    return `<li class="${isNew ? 'new' : ''}"><span>${esc(e.map(x => /\s|^$/.test(x) ? quoteStr(x) : x).join(' '))}</span><span class="b">${b}B</span></li>`;
+  }).join('');
+  lastAdded = 0;
+  const pane = $('#pane-aof'); pane.scrollTop = pane.scrollHeight;
+}
+let lastAdded = 0;
+
+function showCrlf(s) { return esc(s).replace(/\r\n/g, '<span class="crlf">\\r\\n</span>\n').replace(/^([*$+\-:])/gm, '<span class="pfx">$1</span>'); }
+function renderWire(argv, r) { $('#wireReq').innerHTML = showCrlf(respCmd(argv)); $('#wireRes').innerHTML = showCrlf(respReply(r)); }
+
+function setTab(t) {
+  for (const n of ['mem', 'aof', 'wire']) { $('#tab-' + n).setAttribute('aria-selected', n === t); $('#pane-' + n).hidden = n !== t; }
+  if (t === 'aof') renderAof();
+}
+for (const n of ['mem', 'aof', 'wire']) $('#tab-' + n).onclick = () => setTab(n);
+
+/* =====================================================================
+   Crash + recovery
+   ===================================================================== */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function setStatus(txt, isDown) { $('#status').textContent = txt; $('#led').classList.toggle('down', !!isDown); }
+async function crash() {
+  if (down) return;
+  down = true; wiped = true;
+  $('#crashBtn').disabled = $('#rewriteBtn').disabled = true;
+  db.data.clear(); db.exp.clear(); db.ttlStart.clear();
+  setStatus('crashed', true);
+  println('💥 kill -9 — התהליך נהרג. כל מה שהיה בזיכרון נעלם.', 'err');
+  setTab('mem'); renderMem();
+  await sleep(1400);
+  wiped = false;
+  setStatus('loading AOF…', true);
+  println(`מפעיל מחדש… קורא ${aof.length} שורות מהיומן`, 'sys');
+  setTab('aof');
+  replaying = true;
+  const items = $('#aof').children;
+  const offset = aof.length - items.length;
+  const delay = Math.max(25, Math.min(220, 2400 / Math.max(1, aof.length)));
+  for (let i = 0; i < aof.length; i++) {
+    execute(aof[i]);
+    const li = items[i - offset];
+    if (li) { li.classList.add('replay'); li.scrollIntoView({ block: 'nearest' }); }
+    renderMem([aof[i][1]]);
+    await sleep(delay);
+  }
+  replaying = false; down = false;
+  for (const li of items) li.classList.remove('replay');
+  setStatus('running');
+  println(`השרת חזר. ${[...db.data.keys()].filter(alive).length} מפתחות שוחזרו מהיומן.`, 'ok');
+  $('#crashBtn').disabled = $('#rewriteBtn').disabled = false;
+  setTab('mem'); renderMem([...db.data.keys()]);
+}
+$('#crashBtn').onclick = crash;
+$('#rewriteBtn').onclick = () => { run('BGREWRITEAOF'); setTab('aof'); };
+
+/* =====================================================================
+   Guided steps
+   ===================================================================== */
+const STEPS = [
+  { t: 'שמירה וקריאה', d: 'SET שומר ערך תחת שם (מפתח), ו-GET מחזיר אותו. בלשונית "זיכרון" יופיע כרטיס חדש, וביומן תיכתב שורה.', c: ['SET name Raphael', 'GET name'], tab: 'mem' },
+  { t: 'מונה לייקים', d: 'INCR מגדיל מספר באחד. ככה אתרים סופרים צפיות ולייקים, מהר ובלי טעויות גם כשאלפי אנשים לוחצים יחד.', c: ['INCR likes', 'INCR likes', 'INCR likes'], tab: 'mem' },
+  { t: 'מידע שנמחק מעצמו', d: 'EX 20 אומר "תמחק אחרי 20 שניות". ככה שומרים קוד אימות או התחברות זמנית. צפו בפס שמתקצר בכרטיס.', c: ['SET code 4821 EX 20', 'TTL code'], tab: 'mem' },
+  { t: 'תור משימות', d: 'RPUSH מוסיף משימות לסוף הרשימה, ו-LPOP שולף את הראשונה. ככה שרתים מחלקים עבודה כמו שליחת מיילים.', c: ['RPUSH tasks "send email" "resize photo" "charge card"', 'LPOP tasks'], tab: 'mem' },
+  { t: 'טבלת שיאים', d: 'ZADD שומר שחקנים עם ניקוד, והשרת שומר אותם ממוינים. ZINCRBY מוסיף נקודות, וטבלת המובילים מתעדכנת מיד.', c: ['ZADD board 50 Dana 80 Yossi 65 Noa', 'ZINCRBY board 40 Dana', 'ZREVRANGE board 0 -1 WITHSCORES'], tab: 'mem' },
+  { t: 'מה עובר ברשת', d: 'כל פקודה נשלחת כטקסט בפורמט שנקרא RESP: כמה חלקים, כמה תווים בכל חלק, ואז החלק עצמו. בלשונית "ברשת" רואים בדיוק את הבייטים.', c: ['HSET user:1 name Dana role developer', 'HGETALL user:1'], tab: 'wire' },
+  { t: 'קריסה ושחזור', d: 'עכשיו נהרוג את השרת. הזיכרון יימחק, ואז השרת יקרא את היומן שורה אחרי שורה ויחזיר הכול. קוד האימות ימשיך לספור מאיפה שעצר.', c: [], crash: true, tab: 'aof' },
+  { t: 'דחיסת היומן', d: 'היומן רק גדל: שלוש פעמים INCR הן שלוש שורות, אבל צריך רק את התוצאה. דחיסה כותבת אותו מחדש עם מינימום שורות לאותו מידע.', c: ['BGREWRITEAOF'], tab: 'aof' },
+];
+let step = store.get('minidis.step', 0);
+const doneSteps = new Set(store.get('minidis.done', []));
+function renderStep() {
+  step = Math.max(0, Math.min(STEPS.length - 1, step));
+  const s = STEPS[step];
+  $('#stepCount').textContent = `שלב ${step + 1} מתוך ${STEPS.length}`;
+  $('#dots').innerHTML = STEPS.map((_, i) => `<i class="${i === step ? 'on' : doneSteps.has(i) ? 'done' : ''}"></i>`).join('');
+  $('#stepTitle').textContent = s.t;
+  $('#stepText').textContent = s.d;
+  $('#stepCmds').innerHTML = s.c.map(c => `<code>${esc(c)}</code>`).join('');
+  $('#stepRun').textContent = s.crash ? 'הרוג את השרת' : 'הרץ את השלב';
+  $('#stepPrev').disabled = step === 0;
+  $('#stepNext').disabled = step === STEPS.length - 1;
+  store.set('minidis.step', step);
+}
+$('#stepRun').onclick = async () => {
+  const s = STEPS[step];
+  $('#stepRun').disabled = true;
+  if (s.crash) { if (!aof.length) { toast('היומן ריק. הריצו קודם כמה שלבים כדי שיהיה מה לשחזר.'); $('#stepRun').disabled = false; return; } await crash(); }
+  else { setTab(s.tab); for (const c of s.c) { run(c, { noHistory: true }); await sleep(380); } setTab(s.tab); }
+  doneSteps.add(step); store.set('minidis.done', [...doneSteps]);
+  $('#stepRun').disabled = false;
+  if (step < STEPS.length - 1) { step++; }
+  renderStep();
+};
+$('#stepPrev').onclick = () => { step--; renderStep(); };
+$('#stepNext').onclick = () => { step++; renderStep(); };
+
+/* =====================================================================
+   Background: active expiry + TTL bars (10 Hz, like the server's cron)
+   ===================================================================== */
+setInterval(() => {
+  if (down) return;
+  let expired = [];
+  for (const [k, d] of db.exp) if (d <= now()) expired.push(k);
+  if (expired.length) {
+    for (const k of expired) { const el = document.querySelector(`.key[data-key="${CSS.escape(k)}"]`); if (el) el.classList.add('gone'); }
+    setTimeout(() => { expired.forEach(k => { if (db.exp.get(k) <= now()) del(k); }); renderMem(); }, 480);
+    expired.forEach(k => println(`(המפתח "${k}" פג תוקף ונמחק)`, 'sys'));
+  }
+  tickTtl();
+}, 100);
+
+let toastT = 0;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3000); }
+
+$('#themeBtn').onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next; store.set('minidis.theme', next);
+};
+{ const th = store.get('minidis.theme', null); if (th) document.documentElement.dataset.theme = th; }
+
+// Track how many AOF lines each command added, for the "new line" highlight.
+const origExecute = execute;
+execute = function (argv) { const n = aof.length; const r = origExecute(argv); lastAdded = Math.max(0, aof.length - n); return r; };
+
+/* Boot: replay whatever log this browser kept from last time — a real restart. */
+(function boot() {
+  replaying = true;
+  for (const e of aof) origExecute(e);
+  replaying = false;
+  println('minidis 0.1.0 · שרת מסד נתונים תואם Redis', 'sys');
+  if (aof.length) println(`נטענו ${aof.length} שורות מהיומן ששמור בדפדפן הזה. ${[...db.data.keys()].filter(alive).length} מפתחות בזיכרון.`, 'ok');
+  else println('הקלידו HELP לרשימת פקודות, או לחצו "הרץ את השלב".', 'sys');
+  renderStep(); renderMem(); renderAof();
+})();
+</script>
