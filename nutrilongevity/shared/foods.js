@@ -427,6 +427,12 @@ export const FOODS = [
   F('almond_milk', 'Almond drink, unsweetened', 'משקה שקדים ללא סוכר', '🥛', 'dairy',
     [15, 0.5, 0.3, 1.1, 0.1, 0.3, 0, 70, 70, 120, 0.3, 6, 0, 0, 0.4, 1.0],
     { tags: [], plant: 'almond', nova: 4, allergens: ['tree_nuts'], unit: ['cup', 240], swap: 'milk', cost: 2, status: 'label-estimate', note: 'Typical fortified product; check the label.' }),
+  F('soy_milk', 'Soy drink, unsweetened (fortified)', 'משקה סויה ללא סוכר', '🥛', 'dairy',
+    [33, 3.0, 0.5, 1.8, 0.3, 0.6, 0.5, 40, 118, 120, 0.4, 15, 0, 9, 0.38, 0.75],
+    { tags: ['legume'], plant: 'soy', allergens: ['soy'], unit: ['cup', 240], swap: 'milk', cost: 2, status: 'label-estimate', note: 'Typical unsweetened, calcium-fortified soy drink; values vary by brand, check the label.' }),
+  F('oat_drink', 'Oat drink (fortified)', 'משקה שיבולת שועל', '🥛', 'dairy',
+    [46, 1.0, 6.7, 1.5, 0.2, 0.8, 4.0, 40, 40, 120, 0.1, 5, 0, 0, 0.38, 1.1],
+    { tags: [], plant: 'oats', allergens: ['gluten*'], unit: ['cup', 240], swap: 'milk', cost: 2, status: 'label-estimate', note: 'Typical fortified oat drink; its sugars come from enzymatic breakdown of the oats. Values vary by brand, check the label.' }),
   F('yogurt_plain', 'Plain yogurt (whole milk)', 'יוגורט טבעי', '🥛', 'dairy',
     [61, 3.5, 4.7, 3.3, 2.1, 0, 4.7, 46, 155, 121, 0.05, 12, 0.5, 7, 0.37, 0.1],
     { tags: ['dairy', 'fermented'], animal: 'dairy', allergens: ['milk'], unit: ['cup', 200], swap: 'ferment_dairy', cost: 1, usda: 'Yogurt, plain, whole milk' }),
@@ -490,7 +496,7 @@ export const FOODS = [
  * assign a group to these; it shows "NOVA 3–4?" and counts their energy as "processing unknown".
  */
 export const NOVA_DEPENDS_ON_PRODUCT = new Set(['white_bread', 'hamburger_bun', 'croissant', 'dark_chocolate', 'soy_yogurt', 'almond_milk',
-  'yogurt_fruit', 'whey', 'pizza', 'fries', 'chips', 'cookies', 'ice_cream', 'deli_turkey']);
+  'yogurt_fruit', 'whey', 'pizza', 'soy_milk', 'oat_drink', 'fries', 'chips', 'cookies', 'ice_cream', 'deli_turkey']);
 for (const f of FOODS) if (NOVA_DEPENDS_ON_PRODUCT.has(f.id)) { f.novaRange = [3, 4]; f.nova = null; f.novaBasis = 'depends'; }
 export const FOOD_MAP = Object.fromEntries(FOODS.map((f) => [f.id, f]));
 

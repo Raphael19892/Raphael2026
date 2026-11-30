@@ -19,9 +19,9 @@ const NUM_WORDS = {
 const UNITS = [
   ['kg', /^(kg|kilo|kilos|ק"ג|קילו)$/], ['g', /^(g|gr|gram|grams|grm|גרם|ג'|גר')$/], ['ml', /^(ml|מ"ל|מל)$/],
   ['cup', /^(cup|cups|glass|glasses|mug|mugs|כוס|כוסות|ספל|ספלים)$/], ['tbsp', /^(tbsp|tablespoon|tablespoons|spoon|spoons|כף|כפות)$/],
-  ['tsp', /^(tsp|teaspoon|teaspoons|כפית|כפיות)$/], ['slice', /^(slice|slices|פרוסה|פרוסות|משולש|משולשים)$/],
+  ['tsp', /^(tsp|teaspoon|teaspoons|כפית|כפיות)$/], ['slice', /^(slice|slices|פרוסה|פרוסת|פרוסות|משולש|משולשים)$/],
   ['piece', /^(piece|pieces|unit|units|יחידה|יחידות|חתיכה|חתיכות)$/], ['can', /^(can|cans|bottle|bottles|פחית|פחיות|בקבוק|בקבוקים|בקבוקון)$/],
-  ['bowl', /^(bowl|bowls|קערה|קערית|קערות)$/], ['handful', /^(handful|handfuls|חופן|חופנים|חופניים)$/],
+  ['bowl', /^(bowl|bowls|קערה|קערת|קערית|קערות)$/], ['handful', /^(handful|handfuls|חופן|חופנים|חופניים)$/],
   ['scoop', /^(scoop|scoops|סקופ|כדור|כדורים)$/], ['serving', /^(serving|servings|portion|portions|plate|plates|מנה|מנות|צלחת|צלחות)$/],
 ];
 const DEFAULT_G = {
@@ -40,13 +40,15 @@ const DEFAULT_G = {
 const COUNTABLE = new Set(['slice', 'medium', 'fruit', 'egg', 'pita', 'bun', 'croissant', 'cookie', 'date', 'prune', 'fig', 'olive', 'sausage', 'patty', 'fillet', 'breast', 'can', 'half', 'cob', 'wedge', 'clove', 'spear', 'square', 'scoop', 'bag', 'block 1/4', 'medium serving']);
 const DRINKS = new Set(['cola', 'diet_cola', 'orange_juice', 'water', 'milk', 'almond_milk', 'coffee', 'green_tea', 'kefir']);
 const COOKING = [
-  ['fried', /(deep[- ]?fried|fried|pan[- ]fried|sauteed|sautéed|scrambled|omelett?e|מטוגנ\S*|מטוגן|טיגון|מוקפצ\S*|חביתה|שניצל)/],
+  ['fried', /(deep[- ]?fried|fried|pan[- ]fried|sauteed|sautéed|scrambled|omelett?e|מטוגנ\S*|מטוגן|טיגון|מוקפצ\S*|חביתה)/],
   ['baked', /(baked|roasted|oven|אפוי\S*|בתנור|קלוי\S*)/],
   ['grilled', /(grilled|bbq|barbecue|on the grill|צלוי\S*|על האש|בגריל|גריל)/],
-  ['boiled', /(boiled|steamed|poached|מבושל\S*|מאודה\S*|שלוק\S*|קשה)/],
+  ['boiled', /(boiled|steamed|poached|מבושל\S*|מאודה\S*|שלוק\S*|קשה|קשות|קשים)/],
   ['raw', /(raw|fresh|טרי\S*|חי )/],
 ];
 const STOP = /^(salad|סלט|ירקות|i|ate|had|have|drank|drink|eat|for|my|breakfast|lunch|dinner|snack|today|this|morning|evening|with|and|of|the|some|a|an|also|then|plus|אכלתי|שתיתי|אכלנו|לארוחת|ארוחת|בוקר|צהריים|ערב|היום|עם|של|גם|ועוד|קצת|את|ה|ו|ב|ל|ארוחה|ביניים)$/;
+// Size, container and serving words that describe a food rather than name one.
+const FILLER = /^(גדול|גדולה|גדולים|גדולות|קטן|קטנה|קטנים|קטנות|בינוני|בינונית|חצי|רבע|טרי|טריה|טריים|ביתי|ביתית|חם|חמה|קר|קרה|מנה|מנת|צלחת|קערה|קערת|כף|כפית|כפות|כפיות|כוס|כוסות|פרוסה|פרוסות|יחידה|יחידות|חתיכה|חתיכות|בלי|ללא|קצת|הרבה|big|small|large|medium|bowl|plate|cup|cups|glass|slice|slices|piece|pieces|portion|serving|homemade|fresh|hot|cold|on|in|at|to|from|without|no|little|lot|lots|bit|soup|מרק|ישראלי|israeli|greek|יווני|chopped|קצוץ|קצוצה)$/;
 const SPLIT = /\s*(?:,|;|\.|\+|\n|\band\b|\bwith\b|\bthen\b|\bplus\b|\s+עם\s+|\s+ועם\s+|\s+וגם\s+|\s+ואז\s+)\s*/;
 
 function readNumber(tok) {
@@ -93,9 +95,21 @@ function gramsFor(foodId, n, unit) {
   }
 }
 
+// Compound names made of other foods' words ("rice milk", "apple juice", "milk chocolate"). The database has no such
+// food, so the phrase stays unrecognised (and is estimated or asked about) instead of becoming a wrong match.
+const NOT_A_MATCH = [
+  /(?:חלב|משקה)\s+(?:אורז|קוקוס|קשיו)/g, /שוקולד\s+(?:חלב|לבן)/g, /מיץ\s+(?!תפוזים|לימון)[^\s,.;]+/g, /גבינה\s+לבנה|גבינת\s+שמנת/g,
+  /\b(?:rice|coconut|cashew|hemp)\s+(?:milk|drink)\b/g, /\b(?:milk|white)\s+chocolate\b/g, /\b(?!orange\b|lemon\b)[a-z]+\s+juice\b/g, /\bcream\s+cheese\b/g,
+];
+
 function findMatches(text) {
   const taken = new Array(text.length).fill(false);
   const out = [];
+  const blocked = [];
+  for (const re of NOT_A_MATCH) {
+    re.lastIndex = 0; let m;
+    while ((m = re.exec(text))) { for (let i = m.index; i < m.index + m[0].length; i++) taken[i] = true; blocked.push({ start: m.index, end: m.index + m[0].length, text: m[0] }); }
+  }
   for (const { id, alias } of ALIAS_LIST) {
     const heb = HEB.test(alias);
     const esc = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -111,7 +125,9 @@ function findMatches(text) {
       out.push({ id, start, end, alias });
     }
   }
-  return out.sort((a, b) => a.start - b.start);
+  out.sort((a, b) => a.start - b.start);
+  out.blocked = blocked.sort((a, b) => a.start - b.start);
+  return out;
 }
 
 /** Food ids mentioned in a text (Hebrew/English aliases), in order of appearance. */
@@ -129,8 +145,9 @@ export function parseMeal(input) {
   const items = [];
   let prevEnd = 0;
   matches.forEach((mt, i) => {
-    // Quantity: words between the previous food (or clause start) and this food.
-    const before = text.slice(prevEnd, mt.start);
+    // Quantity: words between the previous food (or an unrecognised compound, or the clause start) and this food.
+    const from = Math.max(prevEnd, ...matches.blocked.filter((b) => b.end <= mt.start).map((b) => b.end));
+    const before = text.slice(from, mt.start);
     const clauseStart = Math.max(before.search(/[^,;.+\n]*$/), 0);
     const toks = before.slice(clauseStart).split(/\s+/).map((x) => x.replace(/[(),:]/g, '')).filter(Boolean).filter((x) => !/^(of|של|מ|from)$/.test(x));
     let n = null; let unit = null;
@@ -150,14 +167,19 @@ export function parseMeal(input) {
     if (am) { n = Number(am[1].replace(',', '.')); unit = /ml|מ"ל/.test(am[2]) ? 'ml' : 'g'; }
     if (n === 1 && unit == null && /^(a|an)$/.test(toks[toks.length - 1] || '')) n = 1;
 
-    const clause = text.slice(prevEnd, matches[i + 1]?.start ?? text.length);
+    // Cooking words apply only inside this food's own clause (between commas), not across to the next food.
+    const segStart = Math.max(...[',', ';', '.', '\n'].map((c) => text.lastIndexOf(c, mt.start - 1))) + 1;
+    const nextBreak = Math.min(...[',', ';', '.', '\n'].map((c) => { const k = text.indexOf(c, mt.end); return k < 0 ? text.length : k; }));
+    // Hebrew puts the cooking word after the food ("עוף צלוי"); English usually before it ("grilled chicken").
+    const clauseEnd = Math.min(matches[i + 1]?.start ?? text.length, nextBreak);
+    const clause = HEB.test(mt.alias) ? text.slice(mt.start, clauseEnd) : text.slice(Math.max(prevEnd, segStart), clauseEnd);
     const cooking = COOKING.find(([, re]) => re.test(clause))?.[0] || null;
     const plural = HEB.test(mt.alias) ? /(ים|ות)$/.test(mt.alias) : /s$/.test(mt.alias) || /s$/.test(text.slice(mt.end - 1, mt.end));
     const countable = COUNTABLE.has(FOOD_MAP[mt.id].unit?.[0]);
     const stated = n != null || unit != null;
     if (!stated && plural && countable && FOOD_MAP[mt.id].unit[1] < 100) n = 2;
     let grams = Math.max(1, Math.round(gramsFor(mt.id, n, unit)));
-    if (!stated && mt.id === 'milk' && /(coffee|tea|קפה|תה)/.test(text)) grams = 50;
+    if (!stated && ['milk', 'soy_milk', 'oat_drink', 'almond_milk'].includes(mt.id) && /(coffee|tea|קפה|תה)/.test(text)) grams = 50;
     // Merge repeated mentions of the same food.
     const existing = items.find((x) => x.foodId === mt.id);
     if (existing) { if (stated) { existing.grams = grams; existing.quantity = 'stated'; } }
@@ -166,7 +188,7 @@ export function parseMeal(input) {
   });
 
   // A plain "salad" with no vegetables named: assume a typical chopped vegetable salad.
-  if (/(^|[^a-z\u0590-\u05FF])(salad|סלט|סלט ירקות|סלט ישראלי)($|[^a-z\u0590-\u05FF])/.test(text) && !items.some((x) => ['tomato', 'cucumber', 'romaine', 'spinach', 'arugula', 'kale', 'red_pepper', 'red_cabbage', 'carrot'].includes(x.foodId))) {
+  if (/(^|[^a-z\u0590-\u05FF])[ובה]?(salad|סלט|סלט ירקות|סלט ישראלי)($|[^a-z\u0590-\u05FF])/.test(text) && !items.some((x) => ['tomato', 'cucumber', 'romaine', 'spinach', 'arugula', 'kale', 'red_pepper', 'red_cabbage', 'carrot'].includes(x.foodId))) {
     items.push({ foodId: 'tomato', grams: 80, label: 'salad', quantity: 'assumed', cooking: 'raw', note: 'salad_assumed' },
       { foodId: 'cucumber', grams: 80, label: 'salad', quantity: 'assumed', cooking: 'raw' }, { foodId: 'romaine', grams: 30, label: 'salad', quantity: 'assumed', cooking: 'raw' });
   }
@@ -181,14 +203,19 @@ export function parseMeal(input) {
   const questions = items.filter((x) => x.quantity === 'assumed' && (FOOD_MAP[x.foodId].per100.kcal * x.grams) / 100 >= 90)
     .map((x) => ({ foodId: x.foodId, grams: x.grams, unit: FOOD_MAP[x.foodId].unit }));
 
-  // Clauses with no recognised food.
-  const unrecognized = [];
-  for (const part of text.split(SPLIT)) {
-    if (!part.trim()) continue;
-    const hit = matches.some((m) => text.indexOf(part) <= m.start && m.start < text.indexOf(part) + part.length);
-    if (hit || /^(salad|סלט)/.test(part.trim())) continue;
-    const words = part.split(/\s+/).filter((w) => w && !STOP.test(w) && !STOP.test(w.replace(/^[ובהל]/, '')) && readNumber(w) == null && !readUnit(w));
-    if (words.length) unrecognized.push(words.join(' '));
+  // Unrecognised food words: compounds the database does not have, and leftover words between recognised foods.
+  const unrecognized = matches.blocked.map((b) => b.text);
+  const spans = [...matches, ...matches.blocked].sort((a, b) => a.start - b.start);
+  let pos = 0;
+  const gaps = [];
+  for (const sp of spans) { if (sp.start > pos) gaps.push(text.slice(pos, sp.start)); pos = Math.max(pos, sp.end); }
+  gaps.push(text.slice(pos));
+  for (const gap of gaps) {
+    for (const part of gap.split(SPLIT)) {
+      const words = part.split(/\s+/).map((w) => w.replace(/[(),:!?"]/g, '')).filter((w) => w && !STOP.test(w) && !STOP.test(w.replace(/^[ובהל]/, ''))
+        && !FILLER.test(w) && !FILLER.test(w.replace(/^[ובהלמש]/, '')) && readNumber(w) == null && !readUnit(w) && !COOKING.some(([, re]) => re.test(w)));
+      if (words.length) unrecognized.push(words.join(' '));
+    }
   }
   return { items, questions, unrecognized, mode: 'rules' };
 }
