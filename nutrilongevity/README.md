@@ -81,8 +81,23 @@ Screen: **More → Weekly menu builder** (also a card on Home and a button on "M
 - **Output:** 7 days × 4 meals with one alternative per meal, a daily fibre estimate from the food database, the weekly plant count, and a shopping list by department.
 - **QA before showing:** no excluded food, fibre in range every day, required groups every day, every shopping item used, and kosher when chosen. A failed check is shown, never hidden.
 - **Population tests (`test/population.test.js`):** 17 profiles cover sex, ages 30–75, small and large energy needs, omnivore, pescatarian, vegetarian and vegan, tree-nut, peanut, sesame, milk, egg and soy allergies, coeliac disease, pregnancy and kosher. No one is served an excluded food. At least 90% of menus (currently 136/136) pass every check.
+- **Interactive:**
+  - **Swap a meal with one tap.** `swapMeal` rebuilds the day from its untuned templates through the same steps as the builder (daily groups, fibre, energy), so fibre, checks and the shopping list update, and swapping back restores the day exactly.
+  - **Share the shopping list** through the system share sheet or WhatsApp, or copy it.
+  - **Cook ahead (`prepPlan`):** legumes, grains and roasting vegetables in two sessions, because cooked food keeps 3–4 days in the fridge (USDA FSIS).
+- **Fish** about twice a week, at most once a day and never on consecutive days. A "fish spread" quality check shows when a swap breaks this.
 - **"Use as my weekly plan"** imports the menu as the current plan (`POST /api/plan/import`).
 - Quantities and fibre are estimates. The menu is a suggestion, not medical or dietetic advice.
+
+## Food recognition
+
+`shared/mealParser.js` matches free text (Hebrew and English) to the food database. A wrong match is treated as worse than no match:
+- Compound names made of other foods' words (rice milk, apple juice, milk chocolate, white cheese) stay unrecognised and are reported.
+- Generic words (juice, cheese, diet) are not aliases.
+- Every unrecognised word between foods is reported.
+- Cooking words stay with their own food (Hebrew after the noun, English before it).
+
+`test/corpus.test.js` checks 182 everyday phrases: 182/182 correct with 0 wrong matches (before: 87%, 21 wrong matches).
 
 ## Product & Link Intelligence
 

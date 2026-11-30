@@ -69,6 +69,7 @@ export function toast(msg, kind = 'ok') {
   const host = document.getElementById('toasts');
   const bar = document.querySelector('.topbar');
   if (bar) host.style.setProperty('--topbar-bottom', `${Math.max(0, Math.round(bar.getBoundingClientRect().bottom))}px`);
+  for (const old of host.querySelectorAll('.toast')) if (old.textContent === String(msg)) old.remove(); // no stacked duplicates
   const el = h('div', { class: `toast toast-${kind}`, role: 'status' }, msg);
   host.append(el);
   setTimeout(() => el.classList.add('out'), 2600);

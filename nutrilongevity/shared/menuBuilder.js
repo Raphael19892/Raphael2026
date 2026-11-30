@@ -219,9 +219,12 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
       // Fish about twice a week (Mediterranean pattern), spread out, for people who eat it.
       function fishBonus() {
         const fishSoFar = days.flatMap((x) => x.meals).concat(meals).filter((x) => hasFish(x.items || [])).length;
-        const fishYesterday = days[d - 1]?.meals.some((x) => hasFish(x.items || []));
-        if (fishSoFar >= (R.fishPerWeek || 0)) return -4;
-        return fishYesterday ? 0 : 3 + (d >= 3 ? 4 : 0);
+        if (meals.some((x) => hasFish(x.items || []))) return -8; // at most one fish meal a day
+        if (fishSoFar >= (R.fishPerWeek || 0)) return -8;
+        const due = Math.round(((R.fishPerWeek || 0) * (d + 1)) / 7); // fish meals expected by the end of this day
+        const yesterday = days[d - 1]?.meals.some((x) => hasFish(x.items || []));
+        if (yesterday) return -8; // not on consecutive days
+        return fishSoFar < due ? 7 : -2;
       }
       const pick = pool.sort((a, b) => score(b) - score(a))[0];
       if (!pick) { notes.push({ he: `לא נמצאה ${SLOT_NAMES.he[slot]} מתאימה ביום ${DAY_NAMES.he[dow]}`, en: `No suitable ${SLOT_NAMES.en[slot]} on ${DAY_NAMES.en[dow]}` }); continue; }
@@ -234,6 +237,7 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
     let day = { date, dow, meals };
     const finalize = (dy) => { ensureDaily(dy, R, excluded, profile); tuneFiber(dy, R, excluded, profile); return dy; };
     const snapshot = JSON.stringify(day);
+    let base = JSON.parse(snapshot);
     day = finalize(day);
     // Still outside the fibre range after trimming? Swap the meal that pushes it most for a lower/higher-fibre option.
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -252,12 +256,19 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
       if (!options.length) continue;
       const idx = fresh.meals.indexOf(target);
       fresh.meals[idx] = { ...options[0], alternative: target.alternative && target.alternative.templateId !== options[0].templateId ? target.alternative : scale({ ...target, id: `${target.templateId}-alt-${d}` }, kcalTarget * frac) };
+      base = JSON.parse(JSON.stringify(fresh));
       day = finalize(fresh);
     }
-    topUpEnergy(day, kcalTarget * (1 - day.meals.filter((m) => m.skipped).reduce((a, m) => a + (SLOTS.find(([sl]) => sl === m.slot)?.[1] || 0), 0)), excluded, profile, R);
+    topUpEnergy(day, dayEnergy(day, kcalTarget), excluded, profile, R);
+    day.base = base;
     days.push(day);
   }
-  // Results, checks and shopping list
+  return { ...summarize(days, R, excluded, start, seed), notes, requests: req, rules: R,
+    context: { excluded: [...excluded], profile, kcalTarget } };
+}
+
+// Results, checks and shopping list for a finished week (also re-run after a meal is swapped).
+function summarize(days, R, excluded, start, seed) {
   const all = days.flatMap((d) => d.meals.flatMap((m) => m.items));
   for (const day of days) {
     const items = day.meals.flatMap((m) => m.items);
@@ -278,7 +289,56 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
     { key: 'shoppingUsed', ok: shopIds.every((id) => all.some((i) => i.foodId === id)), detail: [] },
     ...(R.kosher ? [{ key: 'kosher', ok: days.every((d) => d.meals.every((m) => kosherOk(m.items))), detail: [] }] : []),
   ];
-  return { plan, days, plants, shopping, qa, notes, requests: req, rules: R };
+  const fishPerDay = days.map((d) => d.meals.filter((m) => hasFish(m.items || [])).length);
+  if (fishPerDay.some(Boolean)) qa.push({ key: 'fishSpread', ok: fishPerDay.every((n) => n <= 1) && fishPerDay.reduce((a, b) => a + b, 0) <= (R.fishPerWeek || 2) + 1,
+    detail: days.filter((d, i) => fishPerDay[i] > 1).map((d) => d.date) });
+  return { plan, days, plants, shopping, qa };
+}
+
+/**
+ * Swap one meal with its alternative (the old meal becomes the new alternative, so it can be swapped back).
+ * The day is re-balanced (daily groups, fibre) and fibre, checks and the shopping list are recalculated.
+ */
+export function swapMeal(result, dayIndex, mealIndex) {
+  const r = structuredClone(result);
+  const base = r.days[dayIndex]?.base;
+  const bm = base?.meals[mealIndex];
+  if (!bm || !bm.alternative) return result;
+  const { alternative, ...rest } = bm;
+  base.meals[mealIndex] = { ...alternative, id: `${alternative.templateId}-${dayIndex}`, alternative: { ...rest, id: `${rest.templateId}-alt-${dayIndex}` } };
+  const excluded = new Set(r.context.excluded);
+  const { profile, kcalTarget } = r.context;
+  const day = structuredClone(base);
+  ensureDaily(day, r.rules, excluded, profile);
+  tuneFiber(day, r.rules, excluded, profile);
+  topUpEnergy(day, dayEnergy(day, kcalTarget), excluded, profile, r.rules);
+  day.base = base;
+  r.days[dayIndex] = day;
+  return { ...r, ...summarize(r.days, r.rules, excluded, r.plan.startDate, r.plan.seed) };
+}
+// Energy target for a day, minus the share of slots skipped for an event.
+function dayEnergy(day, kcalTarget) {
+  return kcalTarget * (1 - day.meals.filter((m) => m.skipped).reduce((a, m) => a + (SLOTS.find(([sl]) => sl === m.slot)?.[1] || 0), 0));
+}
+
+// Batch cooking: legumes, grains and roasting vegetables in two sessions, because cooked food keeps
+// 3–4 days in the fridge (USDA FSIS leftovers guidance). Session 1 covers the menu's first four days, session 2 the last three.
+const BATCH = new Set(['lentils', 'chickpeas', 'white_beans', 'black_beans', 'kidney_beans', 'bulgur', 'quinoa', 'brown_rice', 'white_rice',
+  'buckwheat', 'barley', 'ww_pasta', 'white_pasta', 'sweet_potato', 'potato']);
+export function prepPlan(result) {
+  const ratio = {};
+  for (const e of Object.values(result.shopping).flat()) if (e.dry && e.grams) ratio[e.foodId] = e.purchaseGrams / e.grams;
+  const sessions = [{ key: 'first', days: [0, 1, 2, 3], items: {} }, { key: 'second', days: [4, 5, 6], items: {} }];
+  result.days.forEach((d, di) => {
+    const s = sessions.find((x) => x.days.includes(di));
+    for (const m of d.meals) for (const i of m.items || []) if (BATCH.has(i.foodId)) s.items[i.foodId] = (s.items[i.foodId] || 0) + i.grams;
+  });
+  return sessions.map((s) => ({
+    key: s.key, dates: s.days.map((i) => result.days[i]?.date).filter(Boolean),
+    items: Object.entries(s.items).sort((a, b) => b[1] - a[1]).map(([foodId, grams]) => ({
+      foodId, cookedGrams: Math.round(grams / 10) * 10, dryGrams: ratio[foodId] ? Math.round((grams * ratio[foodId]) / 10) * 10 : null,
+    })),
+  })).filter((s) => s.items.length);
 }
 
 // Add what a day is missing (respecting exclusions and kosher rules).

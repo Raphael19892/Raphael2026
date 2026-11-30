@@ -644,3 +644,8 @@ input[type=url]:focus, input[type=date]:focus, input[type=tel]:focus { outline: 
 #toasts { bottom: auto; top: calc(var(--topbar-bottom, 64px) + 8px); }
 .flag.flag-basis { background: var(--surface-2); margin: 10px 0; }
 .flag.flag-basis .btn { margin-top: 8px; display: flex; }
+
+/* ── v1.6: interactive weekly menu ───────────────────────────────────────── */
+.swap-btn { justify-content: flex-start; text-align: start; white-space: normal; margin-top: 4px; color: var(--primary); font-weight: 600; }
+.prep ul { margin: 4px 0 10px; padding-inline-start: 18px; }
+.prep li { margin: 3px 0; }

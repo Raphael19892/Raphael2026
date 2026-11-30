@@ -1,5 +1,5 @@
 // Service worker: cache the app shell for fast loads and offline start. API calls always go to the network.
-const CACHE = 'nl-shell-v5';
+const CACHE = 'nl-shell-v6';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icons/icon.svg',
   '/js/app.js', '/js/ui.js', '/js/i18n.js', '/js/api.js', '/js/charts.js',
   '/js/views/home.js', '/js/views/menu.js', '/js/views/scanner.js', '/js/views/dashboard.js', '/js/views/research.js',
