@@ -56,7 +56,8 @@ export function validateProfile(p) {
     mealsPerDay: [3, 4, 5, 6].includes(Number(p.mealsPerDay)) ? Number(p.mealsPerDay) : 4,
     frameworks: (Array.isArray(p.frameworks) ? p.frameworks : ['med', 'greenmed']).filter((f) => ['med', 'greenmed', 'dash', 'plantforward', 'polyphenols', 'fermented'].includes(f)),
     lang: p.lang === 'he' ? 'he' : 'en',
-    menuRules: validateMenuRules(p.menuRules),
+    kosher: p.kosher === true,
+    menuRules: p.menuRules ? validateMenuRules(p.menuRules) : null,
   };
   // Age < 18 is rejected by num(); the safety screen also covers it for direct engine use.
   if (e.length) throw new HttpError(400, `Invalid profile fields: ${e.join(', ')}`);
@@ -66,12 +67,13 @@ export function validateProfile(p) {
 function validateMenuRules(r) {
   if (!r || typeof r !== 'object') return undefined;
   const groups = Object.keys(EXCLUDE_GROUPS);
-  const fiberMin = Math.max(10, Math.min(80, Number(r.fiberMin) || 30));
+  const fiberMin = Math.max(10, Math.min(80, Number(r.fiberMin) || 25));
   return {
-    fiberMin, fiberMax: Math.max(fiberMin + 5, Math.min(100, Number(r.fiberMax) || 45)),
+    fiberMin, fiberMax: Math.max(fiberMin + 5, Math.min(100, Number(r.fiberMax) || fiberMin + 15)),
     exclude: (Array.isArray(r.exclude) ? r.exclude : []).filter((g) => groups.includes(g)),
     daily: (Array.isArray(r.daily) ? r.daily : []).filter((k) => Object.keys(DAILY_CHECK).includes(k)),
-    kosher: r.kosher !== false, simplePrep: r.simplePrep !== false,
+    kosher: r.kosher === true, simplePrep: r.simplePrep !== false,
+    fishPerWeek: Math.max(0, Math.min(7, Number.isFinite(Number(r.fishPerWeek)) ? Number(r.fishPerWeek) : 2)),
     favorites: (Array.isArray(r.favorites) ? r.favorites : []).map(String).slice(0, 20),
   };
 }

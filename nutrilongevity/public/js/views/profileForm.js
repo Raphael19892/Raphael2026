@@ -66,6 +66,7 @@ export function sectionFood(p) {
   return h('div', { class: 'form-grid' },
     chips(p, 'diet', t('dietPref'), ['omnivore', 'pescatarian', 'vegetarian', 'vegan'].map((d) => [d, t(`diet_${d}`)]), { single: true }),
     chips(p, 'allergies', t('allergies'), ALLERGENS.map((a) => [a, t(`al_${a}`)])),
+    h('label', { class: 'consent' }, h('input', { type: 'checkbox', checked: p.kosher === true, onchange: (ev) => { p.kosher = ev.target.checked; } }), h('span', {}, t('kosherPref'))),
     select(p, 'budget', t('budget'), ['low', 'medium', 'high'].map((b) => [b, t(`budget_${b}`)])),
     select(p, 'cookingTime', t('cookingTime'), [15, 30, 45, 60].map((m) => [m, `≤ ${m} ${t('min')}`])),
     chips(p, 'frameworks', t('frameworksPref'), FRAMEWORKS.map((f) => [f, t(`fw_${f}`)])),

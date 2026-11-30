@@ -67,13 +67,21 @@ Claude plays the roles when it is available; otherwise rule-based versions run. 
 
 ## Weekly menu builder
 
-Screen: **More → Weekly menu builder** (also a card on Home and a button on "My menu"). Built from the weekly-menu-builder skill, in `shared/menuBuilder.js`, and runs fully offline:
+Screen: **More → Weekly menu builder** (also a card on Home and a button on "My plan"). It lives in `shared/menuBuilder.js` and runs fully offline. It works for anyone, and people can add their own rules:
 
-- **Fixed rules, editable and saved on the profile (`menuRules`):** Mediterranean/DASH; 30–45 g fibre/day; every day includes legumes, whole grains, vegetables, fruit, a handful of nuts and olive oil. It never includes fish, seafood, leafy greens, processed meat, white bread or processed breakfast cereals. Also kosher (no meat and dairy in one meal), simple preparation (≤25 min, assembled from shop-bought products), and favourite foods are preferred.
-- **Optional special requests** in free text (Shabbat, an event day, "without broccoli", "more tahini"). Read by the AI when a key is set, otherwise by rules (Hebrew and English). The menu is built without asking questions.
-- **Output:** 7 days × 4 meals with one alternative per meal, a daily fibre estimate calculated from the food database, the weekly plant count, and a shopping list by department.
-- **QA before showing:** no forbidden food, fibre in range every day, required groups every day, every shopping item used, and kosher. A failed check is shown, never hidden.
-- **"Use as my weekly plan"** imports it as the current plan (`POST /api/plan/import`), so the diary and dashboard use it.
+- **Defaults come from the profile (`menuRulesFor`):**
+  - Mediterranean/DASH pattern.
+  - Fibre range from the person's energy-based target (14 g/1000 kcal, at least 25 g), up to target + 25 g (max 70). There is no established upper limit for fibre; the cap is only for digestive comfort.
+  - Every day includes legumes, whole grains, vegetables, fruit and olive oil, plus nuts unless the person has a tree-nut allergy.
+  - Fish about twice a week for people who eat fish.
+  - Diet, allergies and medical conditions are always respected. Coeliac disease excludes gluten, and other conditions apply their own exclusions.
+  - Kosher (no meat and dairy in one meal) only if the person chose it in their profile.
+- **Personal rules are optional and saved on the profile (`menuRules`):** excluded food groups, daily groups, fibre range, kosher, simple preparation and favourite foods. The screen says which rules are in use and offers "Back to profile defaults". Menu rules are stored only when the user saves them.
+- **Optional special requests** in free text (Shabbat, an event day, "without broccoli", "more tahini"). Read by the AI when a key is set, otherwise by rules (Hebrew and English).
+- **Output:** 7 days × 4 meals with one alternative per meal, a daily fibre estimate from the food database, the weekly plant count, and a shopping list by department.
+- **QA before showing:** no excluded food, fibre in range every day, required groups every day, every shopping item used, and kosher when chosen. A failed check is shown, never hidden.
+- **Population tests (`test/population.test.js`):** 17 profiles cover sex, ages 30–75, small and large energy needs, omnivore, pescatarian, vegetarian and vegan, tree-nut, peanut, sesame, milk, egg and soy allergies, coeliac disease, pregnancy and kosher. No one is served an excluded food. At least 90% of menus (currently 136/136) pass every check.
+- **"Use as my weekly plan"** imports the menu as the current plan (`POST /api/plan/import`).
 - Quantities and fibre are estimates. The menu is a suggestion, not medical or dietetic advice.
 
 ## Product & Link Intelligence

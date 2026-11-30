@@ -5,12 +5,15 @@ import { createApp } from '../server/index.js';
 import { buildWeeklyMenu, DEFAULT_MENU_RULES, EXCLUDE_GROUPS, excludedIds, parseRequestsRules, normalizeRequests, MENU_MEALS } from '../shared/menuBuilder.js';
 import { FOOD_MAP } from '../shared/foods.js';
 
-const forbidden = new Set(DEFAULT_MENU_RULES.exclude.flatMap((g) => EXCLUDE_GROUPS[g] || []));
+// One user's saved personal rules (high fibre, no fish or leafy greens, kosher, favourites).
+const PERSONAL = { ...DEFAULT_MENU_RULES, fiberMin: 30, fiberMax: 45, exclude: ['fish', 'seafood', 'leafy', 'processedmeat', 'whitebread', 'cereals'], kosher: true,
+  favorites: ['overnight_oats', 'yogurt_bowl', 'eggs', 'lentils', 'hummus', 'avocado', 'sweet_potato', 'broccoli', 'rye_sourdough', 'oat_pancake'] };
+const forbidden = new Set(PERSONAL.exclude.flatMap((g) => EXCLUDE_GROUPS[g] || []));
 const MEAT = (id) => FOOD_MAP[id]?.group === 'protein' && /chicken|beef|turkey|lamb|meat|hot_dog/.test(id);
 
 test('weekly menu: 7 days × 4 meals, never an excluded food, alternative for every meal', () => {
   for (let seed = 1; seed <= 15; seed++) {
-    const r = buildWeeklyMenu({ kcalTarget: 2100, seed, startDate: '2026-11-29' });
+    const r = buildWeeklyMenu({ rules: PERSONAL, kcalTarget: 2100, seed, startDate: '2026-11-29' });
     assert.equal(r.days.length, 7);
     for (const d of r.days) {
       assert.equal(d.meals.length, 4);
@@ -28,7 +31,7 @@ test('weekly menu: 7 days × 4 meals, never an excluded food, alternative for ev
 test('weekly menu: fibre in range and daily groups present in nearly all builds at a typical energy target', () => {
   let ok = 0;
   for (let seed = 1; seed <= 20; seed++) {
-    const r = buildWeeklyMenu({ kcalTarget: 2100, seed });
+    const r = buildWeeklyMenu({ rules: PERSONAL, kcalTarget: 2100, seed });
     if (r.qa.find((q) => q.key === 'fiberRange').ok && r.qa.find((q) => q.key === 'dailyFoods').ok) ok++;
     // When a check fails, the build must say so (no silent pass).
     for (const d of r.days) assert.equal(d.fiberOk, d.fiber >= r.rules.fiberMin && d.fiber <= r.rules.fiberMax);
@@ -37,7 +40,7 @@ test('weekly menu: fibre in range and daily groups present in nearly all builds 
 });
 
 test('kosher: no meal combines meat and dairy; excluded meals list is honoured', () => {
-  const r = buildWeeklyMenu({ kcalTarget: 2100, seed: 7 });
+  const r = buildWeeklyMenu({ rules: PERSONAL, kcalTarget: 2100, seed: 7 });
   for (const d of r.days) for (const m of d.meals) {
     const meat = m.items.some((i) => MEAT(i.foodId));
     const dairy = m.items.some((i) => FOOD_MAP[i.foodId]?.group === 'dairy');
@@ -48,7 +51,7 @@ test('kosher: no meal combines meat and dairy; excluded meals list is honoured',
 });
 
 test('extra exclusions from rules (e.g. eggs) are applied', () => {
-  const rules = { ...DEFAULT_MENU_RULES, exclude: [...DEFAULT_MENU_RULES.exclude, 'eggs'] };
+  const rules = { ...PERSONAL, exclude: [...PERSONAL.exclude, 'eggs'] };
   const ex = excludedIds(rules);
   const r = buildWeeklyMenu({ rules, kcalTarget: 2100, seed: 3 });
   for (const d of r.days) for (const m of d.meals) for (const i of m.items) assert.ok(!ex.has(i.foodId), i.foodId);
@@ -59,7 +62,7 @@ test('special requests: Shabbat, an event day and "without broccoli" (Hebrew, ru
   assert.equal(q.shabbat, true);
   assert.deepEqual(q.skip.map((s) => [s.day, s.slot]), [[2, 'dinner']]);
   assert.ok(q.remove.includes('broccoli'));
-  const r = buildWeeklyMenu({ kcalTarget: 2100, seed: 5, requests: q, startDate: '2026-11-29' });
+  const r = buildWeeklyMenu({ rules: PERSONAL, kcalTarget: 2100, seed: 5, requests: q, startDate: '2026-11-29' });
   const tue = r.days.find((d) => d.dow === 2);
   assert.ok(tue.meals.find((m) => m.slot === 'dinner').skipped);
   for (const d of r.days) for (const m of d.meals) for (const i of m.items || []) assert.notEqual(i.foodId, 'broccoli');
@@ -89,7 +92,7 @@ test('API: requests parsing, import as weekly plan, menu rules saved on the prof
   assert.deepEqual(p.data.profile.menuRules.exclude, ['fish']);
   const rq = await req('POST', '/api/menu/requests', { text: 'שבת, בלי ברוקולי' });
   assert.equal(rq.status, 200); assert.equal(rq.data.shabbat, true); assert.ok(['rules', 'ai'].includes(rq.data.mode));
-  const r = buildWeeklyMenu({ kcalTarget: 2100, seed: 2, requests: rq.data });
+  const r = buildWeeklyMenu({ rules: PERSONAL, kcalTarget: 2100, seed: 2, requests: rq.data });
   const imp = await req('POST', '/api/plan/import', { plan: r.plan });
   assert.equal(imp.status, 200);
   assert.equal(imp.data.plan.kind, 'weekly-menu');

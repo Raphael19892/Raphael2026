@@ -4,7 +4,7 @@ import { t, lang, unitLabel } from '../i18n.js';
 import { api, state, loadPlan } from '../api.js';
 import { FOOD_MAP } from '/shared/foods.js';
 import { sumItems } from '/shared/nutrition.js';
-import { buildWeeklyMenu, DEFAULT_MENU_RULES, DAY_NAMES, nextSunday } from '/shared/menuBuilder.js';
+import { buildWeeklyMenu, menuRulesFor, DAY_NAMES, nextSunday } from '/shared/menuBuilder.js';
 import { mealArt, foodName } from './components.js';
 
 let last = null;
@@ -13,7 +13,8 @@ const DAILY = ['legume', 'wholegrain', 'vegetable', 'fruit', 'nuts', 'oliveoil']
 const FAVS = ['overnight_oats', 'yogurt_bowl', 'eggs', 'lentils', 'hummus', 'avocado', 'sweet_potato', 'broccoli', 'rye_sourdough', 'oat_pancake'];
 
 export async function render(view) {
-  const rules = structuredClone({ ...DEFAULT_MENU_RULES, ...(state.profile?.menuRules || {}) });
+  const saved = Boolean(state.profile?.menuRules);
+  const rules = structuredClone(menuRulesFor(state.profile || {}, state.targets || {}));
   const out = h('div');
   const req = h('textarea', { id: 'menu-req', rows: 2, maxlength: 1000, placeholder: t('menuReqPh'), 'aria-label': t('menuRequests') });
   const start = h('input', { type: 'date', id: 'menu-start', value: nextSunday(), 'aria-label': t('menuStart') });
@@ -26,9 +27,14 @@ export async function render(view) {
     } }, t(`${labelPrefix}${o}`))));
     draw(); return wrap;
   };
-  const saveRules = async () => {
-    try { const r = await api('/api/profile', { method: 'PUT', body: { profile: { ...state.profile, menuRules: rules } } }); state.set({ profile: r.profile, targets: r.targets }); toast(t('saved')); } catch (e) { toast(e.message, 'err'); }
+  const saveRules = async (menuRules = rules) => {
+    try { const r = await api('/api/profile', { method: 'PUT', body: { profile: { ...state.profile, menuRules } } }); state.set({ profile: r.profile, targets: r.targets }); last = null; toast(t('saved')); render(view); } catch (e) { toast(e.message, 'err'); }
   };
+  // What the menu is based on, in plain words.
+  const P = state.profile || {};
+  const basis = [t(`diet_${P.diet || 'omnivore'}`), ...(P.allergies || []).map((a) => `${t('noWord')} ${t(`al_${a}`)}`),
+    (P.conditions || []).includes('celiac') ? t('glutenFree') : null, rules.kosher ? t('menuKosherShort') : null,
+    `${t('fiberShort')} ${rules.fiberMin}–${rules.fiberMax} g`].filter(Boolean).join(' · ');
 
   const build = async (e, seed) => {
     e?.preventDefault(); go.disabled = true;
@@ -44,6 +50,8 @@ export async function render(view) {
   fill(view,
     h('div', { class: 'section-head' }, h('h1', {}, t('nav_weekmenu'))),
     h('p', { class: 'muted' }, t('menuIntro')),
+    h('div', { class: 'flag flag-basis' }, icon('info', 18), h('p', {}, saved ? t('menuSavedRules') : t('menuFromProfile'), ': ', h('strong', {}, basis),
+      saved ? h('button', { class: 'btn small', type: 'button', onclick: () => saveRules(null) }, t('menuResetRules')) : null)),
     h('form', { class: 'card', onsubmit: build },
       h('label', { class: 'field', for: 'menu-req' }, h('span', {}, t('menuRequests')), h('small', { class: 'muted' }, t('menuReqHint'))),
       req,
@@ -58,7 +66,7 @@ export async function render(view) {
       h('div', { class: 'field' }, h('span', {}, t('menuFavorites')), chipSet('favorites', FAVS, 'mfav_')),
       h('label', { class: 'consent' }, h('input', { type: 'checkbox', checked: rules.kosher, onchange: (ev) => { rules.kosher = ev.target.checked; } }), h('span', {}, t('menuKosher'))),
       h('label', { class: 'consent' }, h('input', { type: 'checkbox', checked: rules.simplePrep, onchange: (ev) => { rules.simplePrep = ev.target.checked; } }), h('span', {}, t('menuSimple'))),
-      h('button', { class: 'btn', type: 'button', onclick: saveRules }, t('saveRules'))),
+      h('button', { class: 'btn', type: 'button', onclick: () => saveRules() }, t('saveRules'))),
     out,
     h('p', { class: 'disclaimer' }, icon('info', 14), ' ', t('menuDisclaimer')));
   if (last) fill(out, result(last, () => build(null, Date.now())));

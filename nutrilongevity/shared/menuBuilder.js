@@ -5,15 +5,53 @@ import { FOOD_MAP, foodIsAllowed } from './foods.js';
 import { sumItems, indicators, roundGrams } from './nutrition.js';
 import { shoppingList, rng } from './planner.js';
 import { findFoods } from './mealParser.js';
+import { conditionFoodRules } from './engine.js';
 
-// Default rules = the user's weekly-menu-builder skill.
+// General defaults for anyone (Mediterranean/DASH). Diet, allergies and medical conditions come from the profile;
+// personal exclusions, kosher and favourites are the user's own saved choices (see menuRulesFor).
 export const DEFAULT_MENU_RULES = {
-  fiberMin: 30, fiberMax: 45,
-  exclude: ['fish', 'seafood', 'leafy', 'processedmeat', 'whitebread', 'cereals'],
+  fiberMin: 25, fiberMax: 40,
+  exclude: [],
   daily: ['legume', 'wholegrain', 'vegetable', 'fruit', 'nuts', 'oliveoil'],
-  kosher: true, simplePrep: true,
-  favorites: ['overnight_oats', 'yogurt_bowl', 'eggs', 'lentils', 'hummus', 'avocado', 'sweet_potato', 'broccoli', 'rye_sourdough', 'oat_pancake'],
+  kosher: false, simplePrep: true,
+  favorites: [],
+  fishPerWeek: 2, // Mediterranean pattern; only applies to people who eat fish
 };
+
+/**
+ * Rules for this person: the rules they saved, or defaults derived from their profile and targets
+ * (fibre range from the energy-based fibre target, kosher only if chosen, no daily nuts with a tree-nut allergy).
+ */
+export function menuRulesFor(profile = {}, targets = {}) {
+  const allergies = new Set(profile.allergies || []);
+  const noNuts = (daily) => daily.filter((k) => !(k === 'nuts' && allergies.has('tree_nuts')));
+  const maxMinutes = Math.min(25, Number(profile.cookingTime) || 30);
+  if (profile.menuRules && typeof profile.menuRules === 'object') {
+    // Saved personal rules, plus the profile's safety choices made after saving (kosher, allergies, cooking time).
+    const r = profile.menuRules;
+    return { ...r, kosher: r.kosher === true || profile.kosher === true, daily: noNuts(r.daily || []), maxMinutes: Math.min(r.maxMinutes || 25, maxMinutes) };
+  }
+  const fiberMin = Math.min(60, Math.round(Number(targets.fiber) || DEFAULT_MENU_RULES.fiberMin));
+  return {
+    ...DEFAULT_MENU_RULES,
+    // No established upper limit for fibre; the cap is for digestive comfort and never falls below min + 5.
+    fiberMin, fiberMax: Math.max(fiberMin + 5, Math.min(fiberMin + 25, 70)),
+    daily: noNuts(DEFAULT_MENU_RULES.daily),
+    kosher: profile.kosher === true,
+    simplePrep: (Number(profile.cookingTime) || 30) <= 30,
+    maxMinutes,
+  };
+}
+
+// Medical conditions narrow what can be served (e.g. coeliac disease: no gluten).
+function effectiveProfile(profile = {}) {
+  const conditions = profile.conditions || [];
+  const allergies = new Set(profile.allergies || []);
+  if (conditions.includes('celiac')) allergies.add('gluten');
+  return { ...profile, allergies: [...allergies], conditions };
+}
+const FISH = new Set(['salmon', 'sardines', 'tuna', 'cod']);
+const hasFish = (items) => items.some((i) => FISH.has(i.foodId));
 
 export const EXCLUDE_GROUPS = {
   fish: ['salmon', 'sardines', 'tuna', 'cod'], seafood: [],
@@ -35,7 +73,13 @@ export const MENU_MEALS = [
   M('mb_omelette_toast', 'breakfast', 'חביתה, אבוקדו וסלט עם לחם מחמצת מלא', 'Omelette, avocado & salad on wholemeal sourdough', '🥑', 110, [['eggs', 100], ['ww_bread', 64], ['avocado', 50], ['tomato', 100], ['cucumber', 100], ['evoo', 5]], 'חביתה במחבת עם מעט שמן זית; לצד לחם, אבוקדו וירקות חתוכים.', 'Omelette with a little olive oil; serve with bread, avocado and chopped vegetables.', 10, ['eggs', 'avocado', 'rye_sourdough']),
   M('mb_oat_pancake', 'breakfast', 'פנקייק שיבולת שועל עם יוגורט ותותים', 'Oat pancakes with yogurt & strawberries', '🥞', 30, [['oats', 50], ['eggs', 50], ['banana', 100], ['greek_yogurt', 100], ['strawberries', 100], ['walnuts', 10]], 'לטחון שיבולת שועל, ביצה ובננה; לאפות פנקייקים קטנים במחבת; להגיש עם יוגורט ותותים.', 'Blend oats, egg and banana; cook small pancakes; serve with yogurt and strawberries.', 15, ['oat_pancake']),
   M('mb_hummus_toast', 'breakfast', 'טוסט שיפון עם חומוס, אבוקדו ועגבנייה', 'Rye toast with hummus, avocado & tomato', '🍞', 90, [['rye_bread', 64], ['hummus', 40], ['avocado', 50], ['tomato', 100], ['pumpkin_seeds', 10]], 'למרוח חומוס ואבוקדו על טוסט, להוסיף עגבנייה וגרעיני דלעת.', 'Spread hummus and avocado on toast; top with tomato and pumpkin seeds.', 5, ['hummus', 'avocado', 'rye_sourdough']),
+  M('mb_spinach_omelette', 'breakfast', 'חביתת תרד ופטה עם לחם מלא וירקות', 'Spinach & feta omelette with wholemeal bread and vegetables', '🥬', 120, [['eggs', 100], ['spinach', 60], ['feta', 20], ['ww_bread', 64], ['tomato', 100], ['evoo', 5]], 'לטגן תרד דקה, להוסיף ביצים ופטה; להגיש עם לחם וירקות.', 'Wilt the spinach, add the eggs and feta; serve with bread and vegetables.', 10, ['eggs']),
+  M('mb_buckwheat_bowl', 'breakfast', 'כוסמת עם תפוח, צ׳יה וגרעיני דלעת', 'Buckwheat with apple, chia & pumpkin seeds', '🍎', 40, [['buckwheat', 180], ['apple', 140], ['chia', 10], ['pumpkin_seeds', 15], ['dates', 24]], 'לחמם כוסמת מבושלת, להוסיף תפוח קצוץ, צ׳יה, גרעינים ותמר.', 'Warm cooked buckwheat; top with chopped apple, chia, seeds and a date.', 5),
   // Lunch
+  M('mb_tuna_bean_salad', 'lunch', 'סלט טונה ושעועית לבנה עם פיתה מלאה', 'Tuna & white bean salad with wholemeal pita', '🐟', 200, [['tuna', 80], ['white_beans', 120], ['tomato', 100], ['cucumber', 100], ['onion', 20], ['evoo', 10], ['lemon_juice', 10], ['pita_ww', 64]], 'לערבב טונה מסוננת, שעועית, ירקות קצוצים, שמן זית ולימון.', 'Mix drained tuna, beans, chopped vegetables, olive oil and lemon.', 10, [], { cold: true }),
+  M('mb_sardine_rye', 'lunch', 'סרדינים על לחם שיפון עם רוקט וירקות', 'Sardines on rye with rocket and vegetables', '🐟', 190, [['sardines', 80], ['rye_bread', 64], ['arugula', 30], ['tomato', 100], ['cucumber', 80], ['chickpeas', 60], ['lemon_juice', 5]], 'להניח סרדינים על לחם, לצד רוקט, ירקות וגרגירים.', 'Serve sardines on bread with rocket, vegetables and chickpeas.', 5, [], { cold: true }),
+  M('mb_green_lentil_salad', 'lunch', 'סלט עדשים, קינואה ורוקט', 'Lentil, quinoa & rocket salad', '🥗', 110, [['lentils', 150], ['quinoa', 100], ['arugula', 40], ['tomato', 100], ['cucumber', 80], ['pumpkin_seeds', 15], ['evoo', 10], ['lemon_juice', 10]], 'לערבב עדשים וקינואה מוכנות עם רוקט, ירקות, גרעינים ורוטב לימון.', 'Toss ready lentils and quinoa with rocket, vegetables, seeds and a lemon dressing.', 10, ['lentils'], { cold: true }),
+  M('mb_potato_chickpea', 'lunch', 'תפוחי אדמה וגרגירי חומוס בתנור עם עגבניות', 'Roast potatoes & chickpeas with tomatoes', '🥔', 50, [['potato', 200], ['chickpeas', 120], ['tomato', 120], ['onion', 40], ['evoo', 10], ['parsley', 10]], 'לצלות תפוחי אדמה וגרגירים 25 דק׳; להוסיף עגבניות ופטרוזיליה.', 'Roast potatoes and chickpeas for 25 min; add tomatoes and parsley.', 25),
   M('mb_lentil_bowl', 'lunch', 'קערת עדשים, בורגול וירקות', 'Lentil, bulgur & vegetable bowl', '🥗', 95, [['lentils', 150], ['bulgur', 100], ['tomato', 100], ['cucumber', 100], ['red_pepper', 60], ['evoo', 10], ['lemon_juice', 10]], 'עדשים מבושלות (מוכנות/קופסה) עם בורגול וירקות קצוצים, שמן זית ולימון.', 'Ready-cooked lentils with bulgur, chopped vegetables, olive oil and lemon.', 10, ['lentils']),
   M('mb_hummus_plate', 'lunch', 'צלחת חומוס עם גרגירים, פיתה מלאה וירקות', 'Hummus plate with chickpeas, wholemeal pita & veg', '🥙', 300, [['hummus', 80], ['chickpeas', 60], ['pita_ww', 64], ['tomato', 100], ['cucumber', 100], ['carrot', 60], ['evoo', 5]], 'להרכיב: חומוס, גרגירים, ירקות חתוכים ופיתה מלאה.', 'Assemble: hummus, chickpeas, sliced vegetables and wholemeal pita.', 5, ['hummus']),
   M('mb_sweetpotato_bowl', 'lunch', 'בטטה עם שעועית שחורה, תירס ואבוקדו', 'Sweet potato with black beans, corn & avocado', '🍠', 280, [['sweet_potato', 200], ['black_beans', 120], ['corn', 60], ['avocado', 50], ['red_pepper', 60], ['evoo', 5], ['lemon_juice', 10]], 'בטטה במיקרוגל/תנור; למלא בשעועית מקופסה, תירס, פלפל ואבוקדו.', 'Microwave or bake the sweet potato; fill with canned beans, corn, pepper and avocado.', 15, ['sweet_potato', 'avocado']),
@@ -43,6 +87,9 @@ export const MENU_MEALS = [
   M('mb_bean_salad', 'lunch', 'סלט שעועית לבנה וירקות עם לחם שיפון', 'White bean salad with rye bread', '🫘', 60, [['white_beans', 150], ['tomato', 120], ['red_pepper', 60], ['onion', 30], ['evoo', 10], ['lemon_juice', 10], ['rye_bread', 32]], 'לערבב שעועית מקופסה עם ירקות קצוצים, שמן זית ולימון.', 'Toss canned beans with chopped vegetables, olive oil and lemon.', 5, ['rye_sourdough'], { cold: true }),
   M('mb_chickpea_salad', 'lunch', 'סלט גרגירי חומוס, בורגול ואבוקדו', 'Chickpea, bulgur & avocado salad', '🥗', 200, [['chickpeas', 150], ['bulgur', 100], ['avocado', 50], ['tomato', 100], ['cucumber', 100], ['evoo', 10], ['lemon_juice', 10]], 'להרכיב בקערה גרגירים, בורגול מוכן, ירקות ואבוקדו; לתבל.', 'Combine chickpeas, ready bulgur, vegetables and avocado; dress.', 5, ['hummus', 'avocado'], { cold: true }),
   // Dinner
+  M('mb_salmon_tray', 'dinner', 'סלמון, בטטה וברוקולי בתנור', 'Salmon, sweet potato & broccoli tray bake', '🐟', 15, [['salmon', 120], ['sweet_potato', 180], ['broccoli', 150], ['white_beans', 60], ['evoo', 8], ['lemon_juice', 5]], 'הכל על מגש אחד, 20 דק׳ ב-200 מעלות.', 'Everything on one tray, 20 min at 200 °C.', 25, ['sweet_potato', 'broccoli']),
+  M('mb_cod_potato', 'dinner', 'דג קוד עם תפוחי אדמה וקישואים', 'Cod with potatoes and courgettes', '🐟', 200, [['cod', 150], ['potato', 200], ['zucchini', 150], ['lentils', 80], ['evoo', 10], ['garlic', 5], ['parsley', 5]], 'לאפות דג וירקות 20 דק׳; להגיש עם עדשים מוכנות.', 'Bake the fish and vegetables for 20 min; serve with ready lentils.', 25),
+  M('mb_chickpea_spinach', 'dinner', 'תבשיל גרגירי חומוס ותרד עם אורז מלא', 'Chickpea & spinach stew with brown rice', '🍛', 100, [['chickpeas', 150], ['spinach', 100], ['tomato', 150], ['onion', 50], ['garlic', 5], ['evoo', 10], ['brown_rice', 150]], 'לבשל בצל, עגבניות וגרגירים 15 דק׳; להוסיף תרד בסוף.', 'Simmer onion, tomatoes and chickpeas for 15 min; stir in the spinach at the end.', 25),
   M('mb_lentil_soup', 'dinner', 'מרק עדשים פשוט עם לחם שיפון', 'Simple lentil soup with rye bread', '🍲', 35, [['lentils', 180], ['carrot', 80], ['onion', 50], ['tomato', 100], ['evoo', 10], ['rye_bread', 32]], 'לבשל 20 דק׳ עדשים עם גזר, בצל ועגבניות; לסיים בשמן זית.', 'Simmer lentils with carrot, onion and tomato for 20 min; finish with olive oil.', 25, ['lentils', 'rye_sourdough']),
   M('mb_shakshuka_beans', 'dinner', 'שקשוקה עם שעועית לבנה ופיתה מלאה', 'Bean shakshuka with wholemeal pita', '🍳', 20, [['eggs', 100], ['white_beans', 100], ['tomato', 200], ['onion', 40], ['red_pepper', 60], ['evoo', 10], ['pita_ww', 64]], 'כמו שקשוקה רגילה, עם שעועית מקופסה ברוטב.', 'Like regular shakshuka, with canned beans in the sauce.', 15, ['eggs']),
   M('mb_chicken_tray', 'dinner', 'מגש עוף, בטטה וברוקולי בתנור', 'Chicken, sweet potato & broccoli tray bake', '🍗', 330, [['chicken', 120], ['sweet_potato', 180], ['broccoli', 150], ['chickpeas', 60], ['evoo', 10]], 'הכול על מגש אחד עם שמן זית ותבלינים, 30 דק׳ ב-200 מעלות.', 'Everything on one tray with olive oil and spices, 30 min at 200 °C.', 10, ['sweet_potato', 'broccoli'], { meat: true }),
@@ -56,15 +103,25 @@ export const MENU_MEALS = [
   M('mb_kiwi_pistachio', 'snack', 'שני קיווי ופיסטוקים', 'Two kiwis & pistachios', '🥝', 90, [['kiwi', 140], ['pistachios', 25]], 'לחצות ולאכול בכפית.', 'Halve and scoop.', 2),
   M('mb_yogurt_fruit', 'snack', 'יוגורט עם תותים ושקדים', 'Yogurt with strawberries & almonds', '🍓', 345, [['yogurt_plain', 150], ['strawberries', 100], ['almonds', 20]], 'להרכיב בכוס.', 'Assemble in a cup.', 2),
   M('mb_veg_hummus', 'snack', 'מקלות גזר ומלפפון עם חומוס ואגוזים', 'Carrot & cucumber sticks with hummus and nuts', '🥕', 30, [['carrot', 100], ['cucumber', 100], ['hummus', 50], ['almonds', 20]], 'לחתוך ירקות למקלות.', 'Cut vegetables into sticks.', 5, ['hummus']),
+  // Nut-free snacks (tree-nut or peanut allergy)
+  M('mb_apple_seeds', 'snack', 'תפוח וגרעיני דלעת', 'Apple & pumpkin seeds', '🍏', 100, [['apple', 160], ['pumpkin_seeds', 20]], 'מוכן לאכילה.', 'Ready to eat.', 1),
+  M('mb_yogurt_berries_chia', 'snack', 'יוגורט עם תותים וצ׳יה', 'Yogurt with strawberries & chia', '🍓', 330, [['yogurt_plain', 150], ['strawberries', 100], ['chia', 10]], 'להרכיב בכוס.', 'Assemble in a cup.', 2),
+  M('mb_veg_hummus_plain', 'snack', 'מקלות ירקות עם חומוס', 'Vegetable sticks with hummus', '🥕', 20, [['carrot', 100], ['cucumber', 100], ['hummus', 60]], 'לחתוך ירקות ולטבול.', 'Cut the vegetables and dip.', 3),
+  M('mb_orange_edamame', 'snack', 'אדממה ותפוז', 'Edamame & an orange', '🫛', 120, [['edamame', 100], ['orange', 150]], 'אדממה מופשרת או מוכנה, עם תפוז.', 'Thawed or ready edamame with an orange.', 2),
   M('mb_orange_hazelnut', 'snack', 'תפוז ואגוזי לוז', 'Orange & hazelnuts', '🍊', 35, [['orange', 150], ['hazelnuts', 25]], 'לקלף וליהנות.', 'Peel and enjoy.', 2),
 ];
 
 const SLOTS = [['breakfast', 0.25], ['lunch', 0.32], ['dinner', 0.30], ['snack', 0.13]];
+const SLOT_NAMES = { he: { breakfast: 'ארוחת בוקר', lunch: 'ארוחת צהריים', dinner: 'ארוחת ערב', snack: 'ארוחת ביניים' }, en: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack' } };
 const DAY_NAMES = { he: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
 
-export function excludedIds(rules, requests = {}) {
+export function excludedIds(rules, requests = {}, profile = {}) {
   const out = new Set((requests.remove || []));
   for (const g of rules.exclude || []) for (const id of EXCLUDE_GROUPS[g] || []) out.add(id);
+  const cond = conditionFoodRules(profile.conditions || []);
+  for (const id of cond.exclude) out.add(id);
+  // Foods flagged for caution (e.g. tuna in pregnancy, leafy greens with warfarin) are not put into a generated menu.
+  for (const id of Object.keys(cond.caution || {})) out.add(id);
   return out;
 }
 const tags = (id) => FOOD_MAP[id]?.tags || [];
@@ -130,11 +187,12 @@ export function normalizeRequests(r = {}) {
  */
 export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcalTarget = 2000, requests = {}, startDate, seed = Date.now() } = {}) {
   const R = { ...DEFAULT_MENU_RULES, ...rules };
+  profile = { ...effectiveProfile(profile), menuKosher: R.kosher === true };
   const req = normalizeRequests(requests);
   const rand = rng(seed);
-  const excluded = excludedIds(R, req);
+  const excluded = excludedIds(R, req, profile);
   const start = startDate || nextSunday();
-  const allowed = MENU_MEALS.filter((m) => mealOk(m, excluded, profile) && (!R.kosher || kosherOk(m.items)) && (!R.simplePrep || m.minutes <= 25));
+  const allowed = MENU_MEALS.filter((m) => mealOk(m, excluded, profile) && (!R.kosher || kosherOk(m.items)) && (!R.simplePrep || m.minutes <= (R.maxMinutes || 25)));
   const notes = [];
   const used = {};
   const days = [];
@@ -156,9 +214,17 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
       const fiberPenalty = (m) => { const proj = soFar + fiberOf(m) + fracLeft * mid; return proj > R.fiberMax ? (proj - R.fiberMax) * 0.9 : proj < R.fiberMin ? (R.fiberMin - proj) * 0.5 : 0; };
       const score = (m) => -fiberPenalty(m) + (R.favorites || []).filter((f) => m.fav.includes(f)).length * 2
         + m.items.filter((i) => req.add.includes(i.foodId)).length * 4
-        - (used[m.id] || 0) * 3 - (days[d - 1]?.meals.some((x) => x.templateId === m.id) ? 8 : 0) + rand() * 2.5;
+        - (used[m.id] || 0) * 3 - (days[d - 1]?.meals.some((x) => x.templateId === m.id) ? 8 : 0) + rand() * 2.5
+        + (hasFish(m.items) ? fishBonus() : 0);
+      // Fish about twice a week (Mediterranean pattern), spread out, for people who eat it.
+      function fishBonus() {
+        const fishSoFar = days.flatMap((x) => x.meals).concat(meals).filter((x) => hasFish(x.items || [])).length;
+        const fishYesterday = days[d - 1]?.meals.some((x) => hasFish(x.items || []));
+        if (fishSoFar >= (R.fishPerWeek || 0)) return -4;
+        return fishYesterday ? 0 : 3 + (d >= 3 ? 4 : 0);
+      }
       const pick = pool.sort((a, b) => score(b) - score(a))[0];
-      if (!pick) { notes.push({ he: `לא נמצאה ארוחה מתאימה ל${slot} ביום ${DAY_NAMES.he[dow]}`, en: `No suitable ${slot} on ${DAY_NAMES.en[dow]}` }); continue; }
+      if (!pick) { notes.push({ he: `לא נמצאה ${SLOT_NAMES.he[slot]} מתאימה ביום ${DAY_NAMES.he[dow]}`, en: `No suitable ${SLOT_NAMES.en[slot]} on ${DAY_NAMES.en[dow]}` }); continue; }
       used[pick.id] = (used[pick.id] || 0) + 1;
       const meal = scale({ ...pick, id: `${pick.id}-${d}`, templateId: pick.id, adaptations: [] }, kcalTarget * frac);
       const altPick = pool.filter((m) => m.id !== pick.id).sort((a, b) => score(b) - score(a))[0];
@@ -229,7 +295,7 @@ function addTo(day, slot, foodId, grams, excluded, profile) {
   const meal = day.meals.find((m) => m.slot === slot && !m.skipped) || day.meals.find((m) => !m.skipped);
   if (!meal) return false;
   const next = [...meal.items, { foodId, grams }];
-  if (!kosherOk(next)) return false;
+  if (profile.menuKosher && !kosherOk(next)) return false;
   const ex = meal.items.find((i) => i.foodId === foodId);
   if (ex) ex.grams += grams; else meal.items.push({ foodId, grams });
   return true;

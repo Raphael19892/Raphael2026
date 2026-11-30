@@ -140,7 +140,7 @@ const D = {
 
   // Weekly menu builder (v1.4)
   nav_weekmenu: ['Weekly menu builder', 'בונה תפריט שבועי'], navsub_weekmenu: ['7 days × 4 meals + shopping list, by your rules', '7 ימים × 4 ארוחות + רשימת קניות, לפי הכללים שלך'],
-  menuIntro: ['Builds a weekly menu and shopping list by your fixed rules: Mediterranean/DASH, rich in fibre, simple to prepare, without the foods you exclude. Fibre is calculated from the food database.', 'בונה תפריט שבועי ורשימת קניות לפי הכללים הקבועים שלך: ים-תיכוני/DASH, עשיר בסיבים, הכנה פשוטה, בלי המזונות שאתה לא אוכל. הסיבים מחושבים ממאגר המזון.'],
+  menuIntro: ['Builds a Mediterranean/DASH weekly menu and shopping list: rich in fibre, fish about twice a week if you eat fish, simple to prepare. It follows your diet, allergies and health conditions; you can add your own rules. Fibre is calculated from the food database.', 'בונה תפריט שבועי ים-תיכוני/DASH ורשימת קניות: עשיר בסיבים, דגים בערך פעמיים בשבוע למי שאוכל דגים, והכנה פשוטה. התפריט מתחשב בתזונה, באלרגיות ובמצב הבריאותי שלך, ואפשר להוסיף כללים אישיים. הסיבים מחושבים ממאגר המזון.'],
   menuRequests: ['Special requests for this week (optional)', 'בקשות מיוחדות לשבוע הזה (אופציונלי)'], menuReqHint: ['e.g. Shabbat, an event on Tuesday evening, add tahini, without broccoli. Leave empty for a regular week.', 'למשל: שבת, אירוע ביום שלישי בערב, להוסיף טחינה, בלי ברוקולי. אפשר להשאיר ריק לשבוע רגיל.'],
   menuReqPh: ['Shabbat, event on Tuesday evening, without broccoli…', 'שבת, אירוע ביום שלישי בערב, בלי ברוקולי…'], menuStart: ['Week starts on', 'השבוע מתחיל ב-'],
   menuBuild: ['Build weekly menu', 'בניית תפריט שבועי'], menuBuilding: ['Building the menu and running the checks…', 'בונה את התפריט ומריץ בדיקות…'],
@@ -163,6 +163,8 @@ const D = {
   menuDisclaimer: ['The menu is a suggestion only, not medical or dietetic advice. Quantities and fibre are estimates.', 'התפריט הוא הצעה בלבד ואינו ייעוץ רפואי או דיאטטי. הכמויות והסיבים הם אומדן.'],
 
   navshort_menu: ['Plan', 'תפריט'], onboardingProgress: ['Setup progress', 'התקדמות ההגדרה'],
+  kosherPref: ['Kosher (no meat and dairy in the same meal)', 'כשרות (בלי בשר וחלב באותה ארוחה)'], menuKosherShort: ['kosher', 'כשר'], noWord: ['no', 'בלי'], glutenFree: ['gluten-free', 'ללא גלוטן'],
+  menuFromProfile: ['Built from your profile', 'נבנה לפי הפרופיל שלך'], menuSavedRules: ['Using the rules you saved', 'לפי הכללים ששמרת'], menuResetRules: ['Back to profile defaults', 'חזרה לברירת המחדל לפי הפרופיל'],
   // NOVA explanations (badges and hints)
   offNovaWhy: ['Their group is calculated automatically: a single listed ingredient (for example added milk protein) is enough for NOVA 4. The group shown above comes from this app\'s own check of the ingredient list.', 'הסיווג שלהם מחושב אוטומטית: מספיק רכיב אחד מהרשימה שלהם (למשל חלבון חלב מוסף) כדי לקבוע NOVA 4. הקבוצה שמוצגת למעלה היא מהבדיקה של האפליקציה עצמה לפי רשימת הרכיבים.'],
   novaTypicalLegend: ['NOVA* = typical group for this kind of food. NOVA 3–4? = depends on the specific product, so no group is assigned. Paste the ingredient list (Products tab) to check a product.', 'NOVA* = קבוצה טיפוסית לסוג המזון. NOVA 3–4? = תלוי במוצר הספציפי, ולכן לא נקבעת קבוצה. כדי לבדוק מוצר, הדביקו את רשימת הרכיבים (לשונית מוצרים).'],

@@ -642,3 +642,5 @@ input[type=url]:focus, input[type=date]:focus, input[type=tel]:focus { outline: 
 
 /* Toasts appear under the top bar, so they never cover the main action above the bottom navigation. */
 #toasts { bottom: auto; top: calc(var(--topbar-bottom, 64px) + 8px); }
+.flag.flag-basis { background: var(--surface-2); margin: 10px 0; }
+.flag.flag-basis .btn { margin-top: 8px; display: flex; }
