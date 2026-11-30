@@ -148,7 +148,10 @@ def main() -> None:
             print()
             break
         line = line.strip()
-        if not line:
+        # Forgive pasted examples: drop a copied "minidis>" prompt and our own banner lines.
+        while line.lower().startswith("minidis>"):
+            line = line[len("minidis>"):].strip()
+        if not line or line.lower().startswith(("minidis is running", "type help")):
             continue
         if not interactive:
             print(f"minidis> {line}")
