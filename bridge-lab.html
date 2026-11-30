@@ -248,7 +248,7 @@ function createSim(L, members, withVehicle) {
     const k = key(x, y);
     if (!pts.has(k)) {
       const fixed = isAnchor(L, x, y);
-      const p = { x, y, px: x, py: y, vx: 0, vy: 0, m: 0, w: 0, fixed };
+      const p = { x, y, x0: x, y0: y, px: x, py: y, vx: 0, vy: 0, m: 0, w: 0, fixed };
       pts.set(k, p); P.push(p);
     }
     return pts.get(k);
@@ -264,12 +264,10 @@ function createSim(L, members, withVehicle) {
   for (const p of P) { p.m += 4; p.w = p.fixed ? 0 : 1 / p.m; }
 
   // Static terrain edges the wheels can roll on.
-  const deep = L.water - 30;
   const sp = (x, y) => ({ x, y, px: x, py: y, w: 0 });
-  const statics = [
-    [sp(-80, 0), sp(0, 0)], [sp(0, 0), sp(0, deep)],
-    [sp(L.W, 0), sp(L.W + 80, 0)], [sp(L.W, deep), sp(L.W, 0)],
-  ];
+  const statics = [];
+  for (const r of solidsOf(L)) statics.push(
+    [sp(r.x0, r.y1), sp(r.x1, r.y1)], [sp(r.x0, r.y0), sp(r.x0, r.y1)], [sp(r.x1, r.y0), sp(r.x1, r.y1)]);
 
   const sim = { L, P, M, statics, t: 0, vehicle: null, done: false, outcome: null, broken: 0,
                 maxU: 0, fx: [], splashed: false, endT: 0 };
@@ -364,7 +362,7 @@ function stepSim(sim, dt, opts = {}) {
     // 4. wheel contacts with road deck + terrain (two-way coupled, with traction)
     if (vehicle) for (const wh of vehicle.wheels) {
       wh.contact = false;
-      for (const m of M) if (m.mat.road && !m.broken) contact(wh, m.a, m.b, speed, h, mu);
+      for (const m of M) if (m.mat.road && !m.broken && !m.debris) contact(wh, m.a, m.b, speed, h, mu);
       for (const [a, b] of sim.statics) contact(wh, a, b, speed, h, mu);
     }
 
@@ -435,7 +433,8 @@ function contact(wh, A, B, speed, h, mu) {
   B.x -= nx * lam * B.w * tb; B.y -= ny * lam * B.w * tb;
   wh.contact = true;
 
-  // traction / friction
+  // traction / friction — only on surfaces the wheel rests on, never on walls/undersides
+  if (ny < 0.4) return;
   let tx = ny, ty = -nx;
   if (tx < 0) { tx = -tx; ty = -ty; }
   const wd = (wh.x - wh.px) * tx + (wh.y - wh.py) * ty;
@@ -456,7 +455,9 @@ function breakMember(sim, m) {
   const a = m.a, b = m.b;
   const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
   const vx = (a.vx + b.vx) / 2, vy = (a.vy + b.vy) / 2;
-  const half = m.L0 / 2, pm = Math.max(4, m.mat.mass * m.L0 / 4);
+  // Each end gives a quarter of the member's mass to the new debris tip, so total mass is conserved.
+  const half = m.L0 / 2, quarter = m.mat.mass * m.L0 / 4, pm = Math.max(1, quarter);
+  for (const e of [a, b]) if (!e.fixed) { e.m = Math.max(1, e.m - quarter); e.w = 1 / e.m; }
   const mk = () => ({ x: mx, y: my, px: mx, py: my, vx, vy, m: pm, w: 1 / pm, fixed: false });
   const c1 = mk(), c2 = mk();
   const ux = (b.x - a.x) / (m.L0 || 1), uy = (b.y - a.y) / (m.L0 || 1);
@@ -577,7 +578,7 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   CW = r.width; CH = r.height;
   canvas.width = Math.round(CW * DPR); canvas.height = Math.round(CH * DPR);
-  fitCamera();
+  if (!cam.fitted) { fitCamera(); cam.fitted = true; }
 }
 const wx = px => (px - CW / 2) / cam.s + cam.x;
 const wy = py => cam.y - (py - CH / 2) / cam.s;
@@ -661,7 +662,7 @@ function draw(now) {
       ctx.save(); ctx.beginPath(); ctx.rect(r.x0, y0, r.x1 - r.x0, r.y1 - y0); ctx.clip();
       ctx.strokeStyle = 'rgba(79,195,247,.22)'; ctx.lineWidth = px(1);
       for (let k = Math.floor(r.x0 + y0) - 2; k < r.x1 + r.y1 + 2; k += 0.7) {
-        ctx.beginPath(); ctx.moveTo(k - y0 + y0, y0); ctx.lineTo(k - r.y1 + y0 - (y0 - r.y1), r.y1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(k, y0); ctx.lineTo(k + (r.y1 - y0), r.y1); ctx.stroke();
       }
       ctx.restore();
       ctx.strokeStyle = 'rgba(79,195,247,.8)'; ctx.lineWidth = px(1.5);
@@ -711,7 +712,7 @@ function draw(now) {
       ctx.setLineDash([]);
     }
   }
-  if (editing && hover.member && state.tool === 'erase') {
+  if (editing && hover.member && hover.member.p && state.tool === 'erase') {
     const d = hover.member;
     ctx.strokeStyle = 'rgba(239,83,80,.9)'; ctx.lineWidth = px(6);
     ctx.beginPath(); ctx.moveTo(d.p[0], d.p[1]); ctx.lineTo(d.q[0], d.q[1]); ctx.stroke();
@@ -909,10 +910,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   const pt = [Math.round(wx(x)), Math.round(wy(y))];
   if (nodeExists(pt[0], pt[1])) drag = { start: pt, cur: null };
-  else if (e.pointerType === 'mouse' || true) {
-    // Empty space: pan instead (handy on touch screens).
-    pan = { x, y, camx: cam.x, camy: cam.y, maybeHint: true };
-  }
+  else pan = { x, y, camx: cam.x, camy: cam.y, maybeHint: true };   // empty space → pan
 });
 canvas.addEventListener('pointermove', e => {
   const [x, y] = localXY(e);
@@ -1087,7 +1085,7 @@ function analyze() {
   state.analysis = new Map();
   let worst = 0, sag = 0;
   for (const m of sim.M) { state.analysis.set(m.design, m.u); worst = Math.max(worst, m.u); }
-  for (const p of sim.P) if (!p.fixed) sag = Math.max(sag, Math.hypot(p.x - Math.round(p.x), p.y - Math.round(p.y)));
+  for (const p of sim.P) if (!p.fixed) sag = Math.max(sag, Math.hypot(p.x - p.x0, p.y - p.y0));
   toast(worst > 1 ? `⚠ המבנה קורס תחת משקלו (ניצול ${Math.round(worst * 100)}%)`
                   : `משקל עצמי: ניצול מקסימלי ${Math.round(worst * 100)}%, שקיעה ${(sag * 100).toFixed(1)} ס״מ`);
   refreshUI();
@@ -1105,6 +1103,7 @@ function startSim() {
 function stopSim() {
   state.mode = 'edit';
   state.sim = null;
+  hover.member = null; showTip(null);
   document.getElementById('result').style.display = 'none';
   refreshUI();
 }
