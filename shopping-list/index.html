@@ -170,6 +170,19 @@
   .sform input { flex: 1; min-width: 0; height: 54px; border-radius: 14px; padding: 0 14px; border: 2px solid var(--line); background: var(--card); font-size: 19px; }
   .sform button { width: 80px; border-radius: 14px; background: var(--accent); color: var(--accent-text); font-weight: 800; }
   .addall { min-height: 54px; border-radius: 14px; background: var(--chip); font-weight: 700; }
+  .wa {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 58px; border-radius: 14px; background: #25d366; color: #06210f;
+    font-weight: 800; font-size: 20px; text-decoration: none;
+  }
+  .wa[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 16px; color: var(--muted); }
+  .field input, .field textarea {
+    min-height: 54px; border-radius: 14px; padding: 10px 14px; border: 2px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 19px; font-family: inherit;
+  }
+  .field textarea { min-height: 140px; resize: vertical; }
+  .divider { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 
   .toast {
     position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -197,7 +210,7 @@
     </div>
     <div class="actions">
       <button id="btnStaples">⭐ קבועים</button>
-      <button id="btnCopy">📋 העתק רשימה</button>
+      <button id="btnCopy">📤 שלח / קבל</button>
       <button id="btnClear">🧹 נקה את מה שנקנה</button>
     </div>
   </div>
@@ -226,6 +239,25 @@
       <input id="stapleInput" type="text" placeholder="מוצר קבוע חדש (למשל: ביצים 12)" aria-label="מוצר קבוע חדש">
       <button type="submit">שמור</button>
     </form>
+  </div>
+</dialog>
+
+<dialog id="shareDlg">
+  <div class="sheet" style="overflow-y:auto">
+    <div class="sheet-head">
+      <h2>📤 שלח / קבל רשימה</h2>
+      <button class="icon-btn" id="shareClose" aria-label="סגור">✕</button>
+    </div>
+    <a class="wa" id="waLink" href="#" target="_blank" rel="noopener">שלח בוואטסאפ</a>
+    <label class="field">מספר לשליחה (לא חובה, למשל של בן/בת הזוג)
+      <input id="waPhone" type="tel" inputmode="tel" placeholder="050-1234567" autocomplete="off">
+    </label>
+    <button class="addall" id="btnCopyText">📋 העתק כטקסט</button>
+    <hr class="divider">
+    <label class="field">קיבלת רשימה בוואטסאפ? הדבק אותה כאן
+      <textarea id="importText" placeholder="מדביקים את ההודעה כמו שהיא, והפריטים יתווספו"></textarea>
+    </label>
+    <button class="addall" id="btnImport">➕ הוסף לרשימה שלי</button>
   </div>
 </dialog>
 
@@ -468,6 +500,42 @@
     toast('הרשימה הועתקה ✓');
   }
 
+  // ---------- וואטסאפ ----------
+  function waNumber(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('0')) d = '972' + d.slice(1);
+    return d.length >= 9 ? d : '';
+  }
+  function updateWaLink() {
+    const a = document.getElementById('waLink');
+    const text = buildText();
+    const num = waNumber(state.waPhone);
+    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(text);
+    a.setAttribute('aria-disabled', text ? 'false' : 'true');
+    a.textContent = text ? 'שלח בוואטסאפ' + (num ? ' למספר השמור' : '') : 'הרשימה ריקה';
+  }
+
+  // ---------- ייבוא רשימה מטקסט ----------
+  function importText(text) {
+    const catNames = new Set(CATS.map(c => norm(c.label)));
+    let n = 0;
+    for (let line of String(text).split(/\r?\n/)) {
+      // מורידים אימוג'י, תבליטים ומספור בתחילת השורה
+      line = line.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{200E}\u{200F}]/gu, '')
+                 .replace(/^[\s•·▪◦\-\*–—✓✔☐☑]+/, '').replace(/^\d+[.)]\s+/, '').replace(/[*_~]/g, '').trim();
+      if (!line || line.endsWith(':')) continue;
+      const k = norm(line);
+      if (catNames.has(k) || k === 'רשימת קניות' || k === 'נקנו') continue;
+      const p = parseEntry(line);
+      if (!p || !p.name) continue;
+      const ex = state.items.find(i => !i.done && norm(i.name) === norm(p.name));
+      if (ex) { if (p.qty) ex.qty = p.qty; continue; } // כבר ברשימה — לא מכפילים
+      addItem(p.name, p.qty); n++;
+    }
+    return n;
+  }
+
   // ---------- תצוגה ----------
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
@@ -506,7 +574,6 @@
     }
     document.getElementById('list').innerHTML = html;
     document.getElementById('btnClear').disabled = !done.length;
-    document.getElementById('btnCopy').disabled = !open.length;
     renderStaples();
     renderSuggest();
   }
@@ -568,7 +635,23 @@
     addInput.value = '';
     renderSuggest();
   });
-  document.getElementById('btnCopy').addEventListener('click', copyList);
+  const shareDlg = document.getElementById('shareDlg');
+  document.getElementById('btnCopy').addEventListener('click', () => {
+    document.getElementById('waPhone').value = state.waPhone || '';
+    updateWaLink(); shareDlg.showModal();
+  });
+  document.getElementById('shareClose').addEventListener('click', () => shareDlg.close());
+  shareDlg.addEventListener('click', e => { if (e.target === shareDlg) shareDlg.close(); });
+  document.getElementById('waPhone').addEventListener('input', e => { state.waPhone = e.target.value; save(); updateWaLink(); });
+  document.getElementById('btnCopyText').addEventListener('click', copyList);
+  document.getElementById('btnImport').addEventListener('click', () => {
+    const ta = document.getElementById('importText');
+    const n = importText(ta.value);
+    save(); render();
+    if (!n) { toast('אין פריטים חדשים להוסיף'); return; }
+    ta.value = ''; shareDlg.close();
+    toast('נוספו ' + n + ' פריטים');
+  });
   document.getElementById('btnClear').addEventListener('click', clearBought);
   document.getElementById('btnStaples').addEventListener('click', () => { renderStaples(); dlg.showModal(); });
   document.getElementById('stapleClose').addEventListener('click', () => dlg.close());
