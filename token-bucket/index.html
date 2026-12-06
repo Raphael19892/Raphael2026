@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Bucket Anatomy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* VOICE work: a technical explainer, precise and calm
+   IDEA a control-room panel for a gate: one big live readout of the bucket, thin instrument strips beside it
+   PICTURE the bucket itself, working: a tap drips tokens in, requests run along a lane and each takes a coin or is turned away red
+   COLOUR steel panel, black ink, white instruments, alarm red only for rejected requests; night #16191c
+   TYPE Inter Tight 600 for figures and titles + Inter for text
+   LAYOUT laptop: bucket 58% left, readouts and controls stacked right; phone: title, bucket, readouts, controls */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#21262a);--ink:light-dark(#0c0d0e,#eef1f3);--mute:light-dark(#4f5961,#9aa5ad);--line:light-dark(#b3bcc3,#353c42);--red:light-dark(#e8251a,#ff4b3e);--coin:light-dark(#0c0d0e,#eef1f3);--soft:light-dark(#eef1f3,#1b1f22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:700}
+h2{font-size:28px;line-height:1.1;margin:0 0 12px;font-weight:600;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px;font-weight:600}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(24px,3.4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);font-size:17px;margin-bottom:20px}
+.top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.fig{position:relative;min-height:440px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.side{display:grid;gap:12px;align-content:start}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.read div{background:var(--panel);padding:12px 14px}
+.read b{display:block;font:600 clamp(26px,3vw,36px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read span{font-size:13px;color:var(--mute)}
+.read .bad b{color:var(--red)}
+.strip{position:relative;height:120px}
+.strip>canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctl{padding:14px 16px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.6em;align-items:center;gap:10px}
+.row label{font-size:14px;font-weight:500}
+.row output{font:600 15px "Inter Tight",sans-serif;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--ink);margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{background:var(--soft)}
+button:active{transform:translateY(1px)}
+button.main{background:var(--ink);color:var(--panel)}
+button[aria-pressed=true]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--ink)}
+.small{font-size:13px;color:var(--mute);margin:0}
+.law{padding:12px 16px;font-size:15px}
+.law b{font-family:"Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+.step{padding:16px}
+.step svg{width:100%;height:96px;display:block;margin-bottom:10px}
+.step p{font-size:15px;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+pre{overflow-x:auto;margin:0;padding:16px;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.codehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sum{padding:16px;font-size:15px}
+.sum table{width:100%;border-collapse:collapse;margin-top:8px}
+.sum td{padding:6px 0;border-top:1px solid var(--line)}
+.sum td:last-child{text-align:right;font-family:"Inter Tight",sans-serif;font-weight:600;white-space:nowrap}
+.scroll{overflow-x:auto}
+.cmp{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+.cmp th{font-weight:600;background:var(--soft)}
+.cmp tr.hi td{box-shadow:inset 3px 0 0 transparent}
+.cmp tr.hi td:first-child{font-weight:600}
+.uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.uses div{padding:16px}
+.uses p{font-size:15px;margin:0}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{min-height:340px}.steps,.uses{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:7em minmax(0,1fr) 4.2em}.read b{font-size:24px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.8em;color:var(--mute);font-weight:500}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>How a token bucket rate limiter works</h1>
+<p class="lede">A bucket holds up to <i>capacity</i> tokens and is refilled at a steady <i>rate</i>. Every request must take one token to pass. No token, no entry: the request is rejected (HTTP 429). Change the numbers and watch the gate.</p>
+<div class="top">
+  <div class="card fig" id="figbox"><canvas id="cv" aria-label="Live simulation: tokens drip into a bucket, requests travel along a lane and each takes a token or is rejected"></canvas></div>
+  <div class="side">
+    <div class="read" aria-live="off">
+      <div><b id="rTok">10.0</b><span id="rCap">tokens of 10</span></div>
+      <div><b id="rOk">0</b><span>accepted</span></div>
+      <div class="bad"><b id="rNo">0</b><span>rejected</span></div>
+    </div>
+    <div class="card strip"><canvas id="st" aria-label="Last 20 seconds: token level and each request, black accepted, red rejected"></canvas></div>
+    <div class="card ctl">
+      <div class="row"><label for="cap">Capacity</label><input type="range" id="cap" min="1" max="30" step="1" value="10"><output id="oCap">10</output></div>
+      <div class="row"><label for="rate">Refill rate</label><input type="range" id="rate" min="0.5" max="10" step="0.5" value="2"><output id="oRate">2 /s</output></div>
+      <div class="row"><label for="lam">Incoming traffic</label><input type="range" id="lam" min="0" max="12" step="0.5" value="3"><output id="oLam">3 /s</output></div>
+      <div class="btns">
+        <button class="main" id="burst">Burst of 10</button>
+        <button id="one">Send 1</button>
+        <button id="pause" aria-pressed="false">Pause</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="btns" role="group" aria-label="Presets">
+        <button data-p="api">Public API</button>
+        <button data-p="strict">No bursts</button>
+        <button data-p="spiky">Quiet then spiky</button>
+      </div>
+    </div>
+    <div class="card law" id="law"></div>
+  </div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Four rules make the whole algorithm</h2>
+<p>Everything you saw above follows from these. There is no queue and no timer: just one number that grows with time and shrinks with use.</p>
+<div class="steps">
+  <div class="card step"><svg viewBox="0 0 160 96" aria-hidden="true"><path d="M70 8h40v10H80v10H70z" fill="var(--mute)"/><circle cx="75" cy="44" r="7" fill="var(--coin)"/><path d="M40 56h80l-6 34H46z" fill="none" stroke="var(--ink)" stroke-width="3"/><circle cx="64" cy="80" r="7" fill="var(--coin)"/><circle cx="80" cy="80" r="7" fill="var(--coin)"/></svg><h3>1. Refill steadily</h3><p>Tokens are added at <i>r</i> per second, forever. Half a second at 2/s is exactly one token.</p></div>
+  <div class="card step"><svg viewBox="0 0 160 96" aria-hidden="true"><path d="M40 20h80l-6 70H46z" fill="none" stroke="var(--ink)" stroke-width="3"/><path d="M36 24h88" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/><g fill="var(--coin)"><circle cx="64" cy="78" r="7"/><circle cx="80" cy="78" r="7"/><circle cx="96" cy="78" r="7"/><circle cx="64" cy="61" r="7"/><circle cx="80" cy="61" r="7"/><circle cx="96" cy="61" r="7"/><circle cx="64" cy="44" r="7"/><circle cx="80" cy="44" r="7"/><circle cx="96" cy="44" r="7"/></g><circle cx="126" cy="12" r="7" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="3 3"/></svg><h3>2. Cap at capacity</h3><p>A full bucket stays full. Tokens that would overflow are thrown away, so idle time can't be saved up without limit.</p></div>
+  <div class="card step"><svg viewBox="0 0 160 96" aria-hidden="true"><path d="M50 10h60l-5 40H55z" fill="none" stroke="var(--ink)" stroke-width="3"/><circle cx="80" cy="38" r="7" fill="var(--coin)"/><path d="M8 76h144" stroke="var(--line)" stroke-width="2"/><rect x="66" y="66" width="28" height="20" rx="4" fill="var(--ink)"/><circle cx="80" cy="58" r="5" fill="var(--coin)"/><path d="M110 76h30m-8-6 8 6-8 6" fill="none" stroke="var(--ink)" stroke-width="3"/></svg><h3>3. Spend one per request</h3><p>If at least one token is there, take it and let the request through. Costlier calls can take more than one.</p></div>
+  <div class="card step"><svg viewBox="0 0 160 96" aria-hidden="true"><path d="M50 10h60l-5 40H55z" fill="none" stroke="var(--ink)" stroke-width="3"/><path d="M8 76h144" stroke="var(--line)" stroke-width="2"/><rect x="66" y="66" width="28" height="20" rx="4" fill="var(--red)"/><text x="80" y="60" text-anchor="middle" font-size="14" font-weight="700" fill="var(--red)" font-family="Inter Tight,sans-serif">429</text></svg><h3>4. Empty means no</h3><p>With fewer tokens than the cost, reject at once (or make the caller wait). The bucket is not changed.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div>
+<h2>No timer needed: refill lazily</h2>
+<p>Real limiters don't run a clock that adds tokens. They store two values, the token count and the time it was last updated, and catch up the refill whenever a request arrives. That makes each check a few arithmetic steps, and a million idle clients cost nothing.</p>
+<p>In a shared store such as Redis, the read, refill and spend must happen as one atomic step (a Lua script or a transaction), otherwise two servers can spend the same token.</p>
+<div class="card sum">
+  <h3>What the two numbers promise</h3>
+  <p class="small">For capacity <i>b</i> and rate <i>r</i>, over any window of <i>T</i> seconds:</p>
+  <table><tbody id="sumT"></tbody></table>
+</div>
+</div>
+<div>
+<div class="codehead"><h3>The whole limiter</h3><button id="copy">Copy</button></div>
+<pre id="code">class TokenBucket {
+  constructor(capacity, ratePerSec) {
+    this.capacity = capacity;
+    this.rate = ratePerSec;
+    this.tokens = capacity;        // start full
+    this.last = Date.now() / 1000; // seconds
+  }
+
+  tryTake(cost = 1) {
+    const now = Date.now() / 1000;
+    // 1 + 2: refill for the time that passed, capped
+    this.tokens = Math.min(
+      this.capacity,
+      this.tokens + (now - this.last) * this.rate
+    );
+    this.last = now;
+    // 3: enough tokens, spend and allow
+    if (this.tokens >= cost) {
+      this.tokens -= cost;
+      return { allowed: true };
+    }
+    // 4: not enough, reject and say when to retry
+    const wait = (cost - this.tokens) / this.rate;
+    return { allowed: false, retryAfter: wait };
+  }
+}
+
+// one bucket per client key, e.g. API key or IP
+const buckets = new Map();
+function allow(key) {
+  if (!buckets.has(key)) buckets.set(key, new TokenBucket(10, 2));
+  return buckets.get(key).tryTake();
+}</pre>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Token bucket allows bursts; the others mostly don't</h2>
+<p>All four limit the average. They differ in what happens at the edges and how much memory they need per client.</p>
+<div class="scroll"><table class="cmp stack">
+<thead><tr><th>Algorithm</th><th>Bursts</th><th>Weak spot</th><th>State per client</th></tr></thead>
+<tbody>
+<tr class="hi"><td>Token bucket</td><td>Yes, up to capacity, then smooth at the rate</td><td>A full bucket lets a burst through at once; size capacity with care</td><td>2 numbers</td></tr>
+<tr><td>Leaky bucket (as a queue)</td><td>No, output leaves at a fixed pace</td><td>Requests wait in the queue; adds latency and the queue can fill</td><td>A queue</td></tr>
+<tr><td>Fixed window counter</td><td>Up to 2× the limit around a window edge</td><td>Limit 100 a minute allows 100 at 0:59 and 100 at 1:00</td><td>1 counter</td></tr>
+<tr><td>Sliding window log</td><td>No, exact over any window</td><td>Stores a timestamp for every request in the window</td><td>Up to limit timestamps</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Where you'll meet it</h2>
+<div class="uses">
+  <div class="card"><h3>API gateways</h3><p>AWS API Gateway documents its throttling as a token bucket: a steady-state rate plus a burst limit, which are exactly <i>r</i> and <i>b</i>.</p></div>
+  <div class="card"><h3>Network traffic shaping</h3><p>Linux's <code>tc tbf</code> queueing discipline is the Token Bucket Filter: bytes stand in for requests, with a rate and a burst size.</p></div>
+  <div class="card"><h3>In-process libraries</h3><p>Guava's <code>RateLimiter</code> hands out permits at a set rate and lets unused time bank up as stored permits, a token bucket by another name.</p></div>
+</div>
+<p class="small" style="margin-top:16px">The simulation uses random (Poisson) arrivals at the incoming-traffic rate; counts reset when you change presets or press Reset.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),st=$('st'),sx=st.getContext('2d');
+const S={cap:10,rate:2,lam:3,tok:10,t:0,next:0.4,ok:0,no:0,pk:[],hist:[],ev:[],paused:false,drops:[],queue:0,lastInt:10};
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+let C={};
+const col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const pal=()=>{C={ink:col('--ink'),mute:col('--mute'),line:col('--line'),red:col('--red'),coin:col('--coin'),panel:col('--panel'),soft:col('--soft')}};
+pal();
+new MutationObserver(pal).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const mq=matchMedia('(prefers-color-scheme: dark)');mq.addEventListener?.('change',pal);
+const fmt=n=>(Math.round(n*10)/10).toString();
+const expo=l=>-Math.log(1-Math.random())/l;
+
+function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return[r.width,r.height]}
+let W=0,H=0,SW=0,SH=0;
+const roA=new ResizeObserver(()=>{[W,H]=size(cv)});roA.observe(cv);
+const roB=new ResizeObserver(()=>{[SW,SH]=size(st)});roB.observe(st);
+
+function geo(){
+  const cols=Math.max(2,Math.ceil(Math.sqrt(S.cap*1.1))),rows=Math.ceil(S.cap/cols);
+  const maxW=Math.min(W*0.55,380),maxH=Math.max(60,H-46-56-110);
+  const cell=Math.min(maxW/cols,maxH/rows,64);
+  const bw=cols*cell+20,bh=rows*cell+16;
+  const lane=H-46,bx=W*0.5-bw/2,by=Math.min(lane-56-bh,Math.max(90,(lane-bh)/2+20));
+  return{cols,rows,cell,bw,bh,bx,by,lane,gate:W*0.5};
+}
+function send(n){for(let i=0;i<n;i++)S.pk.push({x:-14-i*22,st:0,t:0})}
+
+function step(dt){
+  S.t+=dt;
+  const before=S.tok;
+  S.tok=Math.min(S.cap,S.tok+S.rate*dt);
+  if(Math.floor(S.tok+1e-9)>Math.floor(before+1e-9))S.drops.push({y:0,k:Math.floor(S.tok)-1});
+  if(S.lam>0){S.next-=dt;while(S.next<=0){send(1);S.next+=expo(S.lam)}}
+  const g=geo(),sp=Math.max(160,W*0.4);
+  for(const p of S.pk){
+    if(p.st===0){p.x+=sp*dt;if(p.x>=g.gate){p.x=g.gate;
+      if(S.tok>=1){S.tok-=1;p.st=1;S.ok++;S.ev.push({t:S.t,ok:1})}else{p.st=2;S.no++;S.ev.push({t:S.t,ok:0})}}}
+    else if(p.st===1){p.x+=sp*dt;p.t+=dt}
+    else{p.t+=dt}
+  }
+  S.pk=S.pk.filter(p=>p.st===1?p.x<W+20:p.st===2?p.t<0.9:true);
+  for(const d of S.drops)d.y+=dt*3.2;
+  S.drops=S.drops.filter(d=>d.y<1);
+  S.hist.push([S.t,S.tok]);
+  while(S.hist.length&&S.hist[0][0]<S.t-20)S.hist.shift();
+  while(S.ev.length&&S.ev[0].t<S.t-20)S.ev.shift();
+}
+
+function coin(x,y,r,f,a){ctx.globalAlpha=a??1;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=f;ctx.fill();ctx.globalAlpha=1}
+
+function draw(){
+  if(!W)return;const g=geo();ctx.clearRect(0,0,W,H);
+  ctx.font='500 13px Inter,sans-serif';ctx.textBaseline='middle';
+  // tap
+  const tx=g.gate,ty=Math.max(26,g.by-60);
+  ctx.fillStyle=C.mute;ctx.fillRect(tx-40,ty-14,52,12);ctx.fillRect(tx,ty-14,12,20);
+  const frac=S.tok>=S.cap?1:S.tok%1, full=S.tok>=S.cap-1e-6;
+  const r=g.cell*0.4;
+  coin(tx+6,ty+10+r,Math.max(2,r*(full?1:frac)),full?C.line:C.coin,full?1:0.35+0.65*frac);
+  ctx.fillStyle=full?C.red:C.mute;ctx.textAlign='left';
+  ctx.fillText(full?'Full: refill spills over':`+${fmt(S.rate)} tokens/s`,tx+22+r,ty-8);
+  // falling drops
+  for(const d of S.drops){const k=d.k,cx=g.bx+10+(k%g.cols+0.5)*g.cell,cy=g.by+g.bh-8-(Math.floor(k/g.cols)+0.5)*g.cell;
+    const y0=ty+10+r;coin(tx+6+(cx-tx-6)*d.y,y0+(cy-y0)*d.y,r,C.coin,1-d.y*0.6)}
+  // bucket shadow + body
+  ctx.fillStyle=C.soft;ctx.beginPath();ctx.ellipse(g.gate,g.by+g.bh+6,g.bw*0.6,7,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=C.ink;ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(g.bx-6,g.by);ctx.lineTo(g.bx,g.by+g.bh);ctx.lineTo(g.bx+g.bw,g.by+g.bh);ctx.lineTo(g.bx+g.bw+6,g.by);ctx.stroke();
+  ctx.setLineDash([5,4]);ctx.strokeStyle=C.red;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(g.bx-14,g.by+4);ctx.lineTo(g.bx+g.bw+14,g.by+4);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=C.mute;ctx.textAlign='right';ctx.fillText(`capacity ${S.cap}`,g.bx-20,g.by+4);
+  const whole=Math.floor(S.tok+1e-9);
+  for(let k=0;k<S.cap;k++){const cx=g.bx+10+(k%g.cols+0.5)*g.cell,cy=g.by+g.bh-8-(Math.floor(k/g.cols)+0.5)*g.cell;
+    if(k<whole&&!S.drops.some(d=>d.k===k))coin(cx,cy,r,C.coin);else{ctx.strokeStyle=C.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke()}}
+  // spout to gate
+  ctx.strokeStyle=C.line;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.gate,g.by+g.bh+2);ctx.lineTo(g.gate,g.lane-16);ctx.stroke();
+  // lane
+  ctx.fillStyle=C.line;ctx.fillRect(0,g.lane+13,W,2);
+  ctx.fillStyle=C.mute;ctx.textAlign='left';ctx.fillText('Requests in',16,g.lane+34);
+  ctx.textAlign='right';ctx.fillText('To your server',W-16,g.lane+34);
+  ctx.textAlign='center';ctx.fillText('Gate: take 1 token',g.gate,g.lane+34);
+  for(const p of S.pk){
+    const y=p.st===2?g.lane+p.t*40:g.lane, a=p.st===2?Math.max(0,1-p.t/0.9):1;
+    ctx.globalAlpha=a;ctx.fillStyle=p.st===2?C.red:C.ink;
+    ctx.beginPath();ctx.roundRect?ctx.roundRect(p.x-12,y-9,24,18,4):ctx.rect(p.x-12,y-9,24,18);ctx.fill();
+    if(p.st===1){coin(p.x,y-16,5,C.coin)}
+    if(p.st===2){ctx.fillStyle=C.red;ctx.font='700 14px "Inter Tight",sans-serif';ctx.fillText('429',p.x+30,y-14);ctx.font='500 13px Inter,sans-serif'}
+    ctx.globalAlpha=1;
+  }
+}
+
+function drawStrip(){
+  if(!SW)return;sx.clearRect(0,0,SW,SH);
+  const L=8,R=8,T=22,B=26,w=SW-L-R,h=SH-T-B,x=t=>L+w*(1-(S.t-t)/20),y=v=>T+h*(1-v/S.cap);
+  sx.font='500 13px Inter,sans-serif';sx.fillStyle=C.mute;sx.textBaseline='middle';sx.textAlign='left';
+  sx.fillText('Tokens, last 20 s',L+4,11);
+  sx.strokeStyle=C.line;sx.setLineDash([4,4]);sx.beginPath();sx.moveTo(L,y(S.cap));sx.lineTo(L+w,y(S.cap));sx.stroke();sx.setLineDash([]);
+  if(S.hist.length>1){sx.beginPath();sx.moveTo(x(S.hist[0][0]),T+h);for(const[t,v]of S.hist)sx.lineTo(x(t),y(v));sx.lineTo(x(S.hist[S.hist.length-1][0]),T+h);sx.closePath();
+    sx.fillStyle=C.soft;sx.fill();sx.beginPath();S.hist.forEach(([t,v],i)=>i?sx.lineTo(x(t),y(v)):sx.moveTo(x(t),y(v)));sx.strokeStyle=C.ink;sx.lineWidth=2;sx.stroke()}
+  for(const e of S.ev){sx.fillStyle=e.ok?C.ink:C.red;sx.fillRect(x(e.t)-1,SH-B+6+(e.ok?0:9),2,8)}
+  sx.textAlign='right';sx.fillStyle=C.mute;sx.fillText('now',SW-R,11);
+}
+
+function law(){
+  $('law').innerHTML=`Long-run limit: <b>${fmt(S.rate)} req/s</b>. Largest burst: <b>${S.cap} at once</b>. Traffic is ${S.lam>S.rate?`<b style="color:var(--red)">${fmt(S.lam/S.rate)}× the rate</b>, so about ${Math.round((1-S.rate/S.lam)*100)}% will be rejected once the bucket drains.`:`<b>within the rate</b>, so only bursts bigger than the bucket get rejected.`}`;
+  const T=10;
+  $('sumT').innerHTML=[[`Most requests in ${T} s (b + r × T)`,`${fmt(S.cap+S.rate*T)}`],['Most requests in one instant (b)',`${S.cap}`],['Average over a long run (r)',`${fmt(S.rate)}/s`],['Time to refill from empty (b ÷ r)',`${fmt(S.cap/S.rate)} s`]].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+}
+function ui(){
+  $('oCap').textContent=S.cap;$('oRate').textContent=fmt(S.rate)+' /s';$('oLam').textContent=fmt(S.lam)+' /s';
+  $('cap').value=S.cap;$('rate').value=S.rate;$('lam').value=S.lam;law();
+}
+function readouts(){$('rTok').textContent=fmt(Math.floor(S.tok*10)/10);$('rCap').textContent=`tokens of ${S.cap}`;$('rOk').textContent=S.ok;$('rNo').textContent=S.no}
+function reset(){Object.assign(S,{tok:S.cap,ok:0,no:0,pk:[],hist:[],ev:[],drops:[],next:S.lam?expo(S.lam):0})}
+
+$('cap').addEventListener('input',e=>{S.cap=+e.target.value;S.tok=Math.min(S.tok,S.cap);S.drops=[];ui()});
+$('rate').addEventListener('input',e=>{S.rate=+e.target.value;ui()});
+$('lam').addEventListener('input',e=>{S.lam=+e.target.value;S.next=S.lam?expo(S.lam):0;ui()});
+$('burst').addEventListener('click',()=>send(10));
+$('one').addEventListener('click',()=>send(1));
+$('pause').addEventListener('click',e=>{S.paused=!S.paused;e.target.textContent=S.paused?'Resume':'Pause';e.target.setAttribute('aria-pressed',S.paused)});
+$('reset').addEventListener('click',()=>{reset();readouts()});
+const P={api:{cap:20,rate:5,lam:4},strict:{cap:1,rate:2,lam:4},spiky:{cap:10,rate:2,lam:0.5}};
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{Object.assign(S,P[b.dataset.p]);reset();ui();readouts();if(b.dataset.p==='spiky')setTimeout(()=>send(12),1500)}));
+$('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('code').textContent);e.target.textContent='Copied'}catch{e.target.textContent='Select and copy'}setTimeout(()=>e.target.textContent='Copy',1600)});
+
+let prev=performance.now(),acc=0;
+function loop(now){
+  const dt=Math.min(0.1,(now-prev)/1000);prev=now;
+  if(!S.paused)step(dt);
+  draw();drawStrip();
+  if((acc+=dt)>0.1){acc=0;readouts()}
+  requestAnimationFrame(loop);
+}
+ui();readouts();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
