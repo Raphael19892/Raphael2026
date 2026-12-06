@@ -337,7 +337,7 @@ const needleAt = ${needleAt.toString().replace("k.lineOnTop", "lineOnTop")};
 const post = (x, z0, z1) => (z1 - z0 > 0.05 ? solidSvg(cylinder(x, 0, POST_R, z0, z1 - z0, P, 18), { tone: "mid", crease: "none" }) : "");
 
 const filled = new Array(N).fill(false);
-let y = rowY(0), row = 0, parked = false, issues = 0, shownIssues = 0;
+let y = rowY(0), row = 0, pressRow = 0, queuedRow = -1, parked = false, issues = 0, shownIssues = 0;
 let press = 0, pressT = -1, stamped = false, pending = false;
 let touring = !still.matches, waitUntil = 0, idleTimer = 0;
 let frame = 0, last = 0, clock = 0, visible = false;
@@ -356,7 +356,7 @@ function say() {
   const px = filled.filter(Boolean).length * N;
   const text = (parked ? "parked" : "row " + (row + 1) + " of " + N) + " · " + px + " / " + N * N + " px · " + issues + (issues === 1 ? " stroke" : " strokes") + " (1 lane: " + px + ")";
   if (readout.textContent !== text) readout.textContent = text;
-  stage.setAttribute("aria-valuenow", String(row + 1));
+  if (!parked) stage.setAttribute("aria-valuenow", String(row + 1));
   stage.setAttribute("aria-valuetext", text);
 }
 function draw() {
@@ -387,13 +387,13 @@ function tick(now) {
   const target = parked ? PARK_Y : rowY(row);
   y = calm ? target : y + (target - y) * (1 - Math.exp(-dt / 0.22));
   if (Math.abs(target - y) < 0.02) y = target;
-  if (pending && Math.abs(y - target) < 0.4 && pressT < 0) { pending = false; pressT = 0; stamped = false; }
+  if (pending && Math.abs(y - target) < 0.4 && pressT < 0) { pending = false; pressT = 0; stamped = false; pressRow = row; }
   if (pressT >= 0) {
     pressT += calm ? DOWN + HOLD + UP : dt;
     const t = pressT;
     press = t < DOWN ? ease(t / DOWN) : t < DOWN + HOLD ? 1 : t < DOWN + HOLD + UP ? 1 - ease((t - DOWN - HOLD) / UP) : 0;
-    if (!stamped && t >= DOWN) { stamped = true; issues += 1; stamp(row); }
-    if (t >= DOWN + HOLD + UP) { pressT = -1; press = 0; if (touring) waitUntil = clock + 0.25; }
+    if (!stamped && t >= DOWN) { stamped = true; issues += 1; stamp(pressRow); }
+    if (t >= DOWN + HOLD + UP) { pressT = -1; press = 0; if (queuedRow >= 0) { row = queuedRow; queuedRow = -1; } if (touring) waitUntil = clock + 0.25; }
   }
   shownIssues = calm ? issues : shownIssues + (issues - shownIssues) * (1 - Math.exp(-dt / 0.18));
   if (Math.abs(issues - shownIssues) < 0.001) shownIssues = issues;
@@ -408,29 +408,41 @@ const hold = () => {
   idleTimer = setTimeout(() => { if (!still.matches) { touring = true; waitUntil = clock + 0.3; run(); } }, 4200);
   run();
 };
-const goRow = (j) => { parked = false; row = clamp(j, 0, N - 1); hold(); };
-const issue = () => { if (parked) { parked = false; } if (pressT < 0) pending = true; hold(); };
+const goRow = (j) => {
+  const to = clamp(j, 0, N - 1);
+  parked = false;
+  if (pressT >= 0) queuedRow = to; // the gantry stays put until the stroke is over
+  else row = to;
+  hold();
+};
+const issue = () => { parked = false; pending = true; hold(); }; // a strike asked for mid-stroke waits for the stroke to end
 new IntersectionObserver((entries) => { visible = entries[entries.length - 1].isIntersecting; if (visible) run(); }, { rootMargin: "120px 0px" }).observe(stage);
-// The pointer picks a row: its offset from the tray centre, measured along the screen direction of +y.
-const ay = axisVector(P, [0, 1, 0]);
+// The pointer picks a row: the point on the tray's top under the pointer, solved for world x and y
+// (the screen directions of x and y are not at right angles, so both are needed).
+const ax = axisVector(P, [1, 0, 0]), ay = axisVector(P, [0, 1, 0]);
 const centre = iso([0, 0, ${TRAY_TOP}], P);
-stage.addEventListener("pointermove", (event) => {
+const det = ax[0] * ay[1] - ax[1] * ay[0];
+function rowAt(event) {
   const box = svg.getBoundingClientRect();
   const vb = svg.viewBox.baseVal;
-  const sx = vb.x + ((event.clientX - box.left) / box.width) * vb.width;
-  const sy = vb.y + ((event.clientY - box.top) / box.height) * vb.height;
-  const along = ((sx - centre[0]) * ay[0] + (sy - centre[1]) * ay[1]) / (ay[0] * ay[0] + ay[1] * ay[1]);
-  const j = Math.round((along - AT0) / PITCH);
-  if (clamp(j, 0, N - 1) !== row || touring || parked) goRow(j);
+  const dx = vb.x + ((event.clientX - box.left) / box.width) * vb.width - centre[0];
+  const dy = vb.y + ((event.clientY - box.top) / box.height) * vb.height - centre[1];
+  const worldY = (ax[0] * dy - ax[1] * dx) / det;
+  return clamp(Math.round((worldY - AT0) / PITCH), 0, N - 1);
+}
+stage.addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse") return; // touch and pen pick with a tap
+  const j = rowAt(event);
+  if (j !== row || touring || parked) goRow(j);
 });
-stage.addEventListener("click", () => issue());
+stage.addEventListener("click", (event) => { goRow(rowAt(event)); issue(); });
 stage.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown" || event.key === "ArrowRight") goRow(row + 1);
   else if (event.key === "ArrowUp" || event.key === "ArrowLeft") goRow(row - 1);
   else if (event.key === "Home") goRow(0);
   else if (event.key === "End") goRow(N - 1);
   else if (event.key === " " || event.key === "Enter") issue();
-  else if (event.key === "Escape" || event.key === "c") { clearTray(); hold(); draw(); }
+  else if (event.key === "Escape" || event.key === "c") { pressT = -1; press = 0; pending = false; queuedRow = -1; clearTray(); hold(); draw(); }
   else return;
   event.preventDefault();
 });
@@ -441,7 +453,7 @@ draw();
 const body = k.plateHtml({
   fig: "Fig 1",
   title: "How a GPU works",
-  hint: "Hover to pick a row · click to strike",
+  hint: "Click or tap a row to strike it",
   readout: `row 1 of ${N} · 0 / ${N * N} px · 0 strokes (1 lane: 0)`,
   keys: [
     { mark: "lit", label: "Press bar and 8 plungers: one instruction, 8 lanes" },
