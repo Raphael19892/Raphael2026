@@ -77,7 +77,7 @@ footer.band{border-top:1px solid var(--line);color:var(--muted);font-size:15px;p
   <svg class="trace" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#e9b98f" stroke-width="3"><path d="M0 40H260l40 40h300l30-30h570"/><path d="M0 120h140l30 30h420l40-40h570"/><path d="M0 190h420l30-30h320l30 30h400"/></g><g fill="#e9b98f"><circle cx="260" cy="40" r="7"/><circle cx="600" cy="80" r="7"/><circle cx="170" cy="150" r="7"/><circle cx="630" cy="110" r="7"/><circle cx="450" cy="160" r="7"/><circle cx="800" cy="190" r="7"/></g></svg>
   <div class="wrap">
     <h1>בתוך ה-GPU</h1>
-    <p>איך כרטיס מסך עובד מבפנים, לפרטי פרטים: מהטרנזיסטור, דרך יחידות החישוב והזיכרון, ועד התמונה על המסך. 11 שיעורים, ובכל אחד סרטון מונפש שאפשר לעצור, להריץ קדימה ואחורה ולנסות בעצמך.</p>
+    <p>איך כרטיס מסך עובד מבפנים, לפרטי פרטים: מהטרנזיסטור, דרך יחידות החישוב והזיכרון, ועד התמונה על המסך. 12 שיעורים, ובכל אחד סרטון מונפש שאפשר לעצור, להריץ קדימה ואחורה ולנסות בעצמך.</p>
     <nav class="chips" id="chips" aria-label="שיעורים"></nav>
   </div>
 </header>
@@ -524,6 +524,102 @@ draw(t){
   const fx=560,fy=180;s+=Ci(fx,fy,62,"#1d2220",{st:"#56615c"});for(let k=0;k<7;k++){const a=k/7*Math.PI*2+fan;s+=Ln(fx+Math.cos(a)*12,fy+Math.sin(a)*12,fx+Math.cos(a+.6)*56,fy+Math.sin(a+.6)*56,"#7f958b",7)}s+=Ci(fx,fy,12,"#2a302e",{st:"#56615c"});
   s+=T(560,272,"מאוורר",{size:12,fill:C.mute});
   if(t>=9)s+=T(390,316,Math.round(450*heat)+" W הופכים לחום",{size:14,w:700,fill:"#ff9a5a"});
+  return s}});
+
+// 12 · gaming card vs AI server chip
+const VS={game:{name:"RTX 5090",sub:"הכרטיס החזק למשחקים",mem:32,bw:1.79,wires:"512 חוטים",bwT:"1.8 TB/s",link:"PCIe · 64 GB/s",watt:575,acc:C.cu,accS:C.cuS},
+          ai:{name:"B300",sub:"שבב בשרתי AI",mem:288,bw:8,wires:"8,192 חוטים",bwT:"8 TB/s",link:"NVLink · 1,800 GB/s",watt:1200,acc:"#8a6fe0",accS:"#c9b6ff"}};
+const fitTxt=(k,gb)=>{const s=VS[k],n=Math.ceil(gb/(s.mem*.9));return n<=1?{ok:true,n:1,tps:Math.round(s.bw*1000/gb)}:{ok:false,n}};
+L.push({key:"versus",chip:"משחקים מול AI",title:"כרטיס משחקים מול השבב של Claude ו-ChatGPT",
+body:`<p>מימין: <strong>RTX 5090</strong>, הכרטיס החזק ביותר למשחקים. משמאל: שבב לשרתי AI ממשפחת <strong>NVIDIA Blackwell</strong> (B200/B300), מהסוג ש-ChatGPT רץ עליו. Claude רץ על שילוב של שבבי NVIDIA, <strong>TPU</strong> של Google ו-<strong>Trainium</strong> של Amazon, שבנויים באותו רעיון. שני השבבים בסרטון מאותו דור ובאותה טכנולוגיה, אבל נבנו למטרות שונות.</p><p><strong>הזיכרון הוא ההבדל הגדול.</strong> בכרטיס המשחקים, 16 שבבי GDDR7 יושבים על הלוח מסביב לשבב ומחוברים ב-512 חוטים. בשבב ה-AI, זיכרון <strong>HBM</strong> בנוי כערימות של שבבי זיכרון אחד על השני, צמודות לשבב באותה אריזה, על שכבת סיליקון דקה שמאפשרת כ-8,000 חוטים. כל מילה שמודל כותב דורשת לקרוא את כל המשקלים שלו מהזיכרון, ולכן המהירות תלויה בעיקר ברוחב הזה.</p><p><strong>מודל גדול לא נכנס לשבב אחד.</strong> לכן מחברים 72 שבבים בארון אחד ב-<strong>NVLink</strong>, מהיר פי 28 מ-PCIe, והם עובדים כמו שבב אחד ענק. לכרטיס המשחקים אין חיבור כזה.</p><p><strong>חשמל וחום:</strong> 575 וואט אפשר לקרר באוויר. שבב AI צורך כ-1,000 עד 1,400 וואט, וארון שלם כ-120 קילוואט, ולכן מקררים אותו במים שזורמים על השבב.</p><p class="note">המספרים מעוגלים. החברות לא מפרסמות על איזה שבב רצה כל שיחה או כמה גדולים המודלים שלהן; גודלי המודלים בניסוי הם דוגמה, במשקל של בייט אחד לכל פרמטר (FP8).</p>`,
+facts:[["32 GB מול 288 GB","זיכרון על השבב"],["1.8 מול 8 TB/s","מהירות הזיכרון"],["575 W מול ~1,200 W","חשמל לשבב אחד"],["72","שבבים בארון שעובדים יחד"]],
+dur:26,state:{model:70},
+caps:[[0,"מימין כרטיס המשחקים, משמאל שבב השרתים. שניהם מאותו דור, Blackwell."],[3,"בכרטיס המשחקים 16 שבבי זיכרון מסביב. בשבב ה-AI שני שבבי חישוב ושמונה ערימות HBM צמודות."],[6,"הנתונים זורמים מהזיכרון. בשבב ה-AI הנתיב רחב בערך פי 16, והזרימה מהירה פי 4.5."],[11,"מודל שפה צריך להיכנס לזיכרון. בכרטיס המשחקים יש \u206632 GB\u2069, ובשבב ה-AI עד \u2066288 GB\u2069."],[16,"שבבי AI מחוברים זה לזה ב-NVLink ועובדים יחד, 72 בארון. כרטיס המשחקים מדבר רק עם המעבד, דרך PCIe."],[21,"575 וואט מקוררים באוויר. שבב AI צורך יותר מפי 2, ומקררים אותו במים."]],
+jumps:[["זיכרון",3.5],["זרימה",7],["מודל",12],["חיבורים",17],["חשמל",22]],
+controls(st){return `<span class="lbl">גודל מודל:</span>`+[[8,"8B"],[70,"70B"],[400,"400B"]].map(([v,n])=>`<button id="vs-${v}" aria-pressed="${st.model===v}" dir="ltr">${n}</button>`).join("")+`<span class="lbl" style="margin-inline-start:8px">קפוץ אל:</span>`+this.jumps.map(([n],i)=>`<button data-j="${i}">${n}</button>`).join("")},
+bind(st){[8,70,400].forEach(v=>{const b=document.getElementById("vs-"+v);b.onclick=()=>{st.model=v;[8,70,400].forEach(w=>document.getElementById("vs-"+w).setAttribute("aria-pressed",String(w===v)));const j=document.querySelector('#try [data-j="2"]');if(j)j.click()}})},
+draw(t,st){
+  let s=grid();
+  const ph=[seg(t,0,1),seg(t,6,6.6)*(1-seg(t,11,11.5)),seg(t,11,11.6)*(1-seg(t,16,16.5)),seg(t,16,16.6)*(1-seg(t,21,21.5)),seg(t,21,21.6)];
+  const pkgOp=1-.92*cl(ph[2]+ph[3]+ph[4]);
+  const side=(x0,k)=>{
+    const S=VS[k],cx=x0+150,o0=ez(ph[0]);let g="";
+    g+=R(x0,8,300,344,k==="ai"?"#141d29":C.panel,{rx:10,st:k==="ai"?"#4a3a6a":C.dim});
+    g+=T(cx,32,S.name,{size:17,w:700,fill:S.accS,dir:"ltr"})+T(cx,50,S.sub,{size:11,fill:C.mute});
+    // ---- package drawing (top) ----
+    let p="";const ux=x0+40,uy=62;
+    if(k==="game"){
+      p+=R(ux,uy,220,124,"#164a35",{rx:6,st:"#1f6b4b"});
+      const dx=cx-32,dy=uy+30;
+      const chipsG=[];for(let i=0;i<5;i++){chipsG.push([ux+22+i*38,uy+6]);chipsG.push([ux+22+i*38,uy+100])}for(let i=0;i<3;i++){chipsG.push([ux+6,uy+30+i*22]);chipsG.push([ux+192,uy+30+i*22])}
+      const fl=seg(t,6,7);
+      chipsG.forEach(([x,y],i)=>{p+=Ln(x+11,y+9,cx,dy+32,C.cu,1,{op:.25+.5*fl});p+=R(x,y,22,18,"#1d2220",{rx:2,st:"#e8b880",sw:1})});
+      p+=R(dx,dy,64,64,"#3d4a45",{rx:4})+R(dx+8,dy+8,48,48,"#7e8f88",{rx:2})+T(cx,dy+37,"GB202",{size:10,w:700,fill:"#10130f",dir:"ltr"});
+      if(fl>0)chipsG.forEach(([x,y],i)=>{const u=((t*1.1+i*.13)%1);p+=Ci(x+11+(cx-x-11)*u,y+9+(dy+32-y-9)*u,2.4,S.accS,{op:fl})});
+      p+=T(cx,uy+142,"GDDR7 על הלוח, מסביב לשבב",{size:11,fill:C.mute});
+    }else{
+      p+=R(ux,uy,220,124,"#2a2f3a",{rx:6,st:"#4c5566"})+R(ux+14,uy+10,192,104,"#3a4152",{rx:4});
+      const dies=[cx-54,cx+2];
+      dies.forEach((x,i)=>{p+=R(x,uy+36,52,52,"#55606f",{rx:3})+R(x+5,uy+41,42,42,"#8a95a6",{rx:2})});
+      p+=R(cx-3,uy+52,6,20,S.accS,{rx:1,op:.9});
+      const hb=[];dies.forEach(x=>{hb.push([x+2,uy+14]);hb.push([x+28,uy+14]);hb.push([x+2,uy+92]);hb.push([x+28,uy+92])});
+      const fl=seg(t,6,7);
+      hb.forEach(([x,y])=>{for(let l=0;l<4;l++)p+=R(x,y+l*4.5,22,4,l%2?"#6b5aa8":"#8a6fe0",{rx:1});const ty=y<uy+50?y+18:y;const dy2=y<uy+50?uy+36:uy+88;for(let w=0;w<5;w++)p+=Ln(x+3+w*4,ty,x+3+w*4,dy2,S.accS,1,{op:.25+.5*fl})});
+      if(fl>0)hb.forEach(([x,y],i)=>{for(let w=0;w<3;w++){const u=((t*4.9+i*.17+w*.33)%1);const top=y<uy+50,ya=top?y+18:y,yb=top?uy+36:uy+88;p+=Ci(x+5+w*6,ya+(yb-ya)*u,2,"#fff",{op:fl})}});
+      p+=T(cx,uy+142,"HBM: ערימות זיכרון באותה אריזה",{size:11,fill:C.mute});
+    }
+    g+=`<g opacity="${o0*pkgOp}">${p}</g>`;
+    // ---- lower area: one panel per phase ----
+    const ly=226;
+    if(ph[1]>0){const o=ez(ph[1]);
+      g+=T(cx,ly+4,S.wires+" לזיכרון",{size:13,w:700,fill:C.ink,op:o});
+      g+=R(x0+30,ly+18,240,k==="ai"?44:12,C.grid,{rx:k==="ai"?8:6,op:o,st:S.acc});
+      const n=k==="ai"?36:8,sp=k==="ai"?.45:.1;for(let i=0;i<n;i++){const u=((t*sp+i/n)%1),row=k==="ai"?i%6:0;g+=Ci(x0+34+u*232,ly+(k==="ai"?24+row*6.5:24),k==="ai"?2.2:2.6,S.accS,{op:o})}
+      g+=T(cx,ly+(k==="ai"?92:62),S.bwT,{size:24,w:700,fill:S.accS,dir:"ltr",op:o});
+    }
+    if(ph[2]>0){const o=ez(ph[2]),gb=st.model,f=fitTxt(k,gb),W=240,sc=W/Math.max(S.mem,gb),cw=S.mem*sc,mw=gb*sc,X=x0+30,Y=ly-20;
+      const grow=ez(seg(t,12,14));
+      g+=T(x0+270,Y-14,"זיכרון השבב",{size:13,w:700,fill:C.ink,a:"start",op:o})+T(X,Y-14,S.mem+" GB",{size:13,w:700,fill:S.accS,a:"start",dir:"ltr",op:o});
+      g+=R(X,Y,W,34,"#0e1612",{rx:5,op:o});
+      g+=R(X,Y,cw,34,"#1d2a24",{rx:5,st:S.acc,sw:2,op:o});
+      const fill=mw*grow,inW=Math.min(fill,cw);
+      g+=R(X+3,Y+6,Math.max(2,inW-6),22,C.green,{rx:3,op:o*.9});
+      if(fill>cw)g+=R(X+cw,Y+6,fill-cw-3,22,"#e06b6b",{rx:3,op:o*.9});
+      g+=T(x0+270,Y+54,"המודל",{size:12,fill:C.mute,a:"start",op:o})+T(X,Y+54,gb+" GB",{size:12,w:700,fill:C.ink,a:"start",dir:"ltr",op:o});
+      const r=seg(t,14,14.6)*o;
+      if(f.ok){g+=T(cx,ly+70,"נכנס לשבב אחד",{size:17,w:700,fill:C.green,op:r})+T(cx,ly+94,"עד כ-"+f.tps+" מילים בשנייה למשתמש אחד",{size:12,fill:C.ink,op:r})}
+      else{g+=T(cx,ly+70,"לא נכנס",{size:17,w:700,fill:"#e06b6b",op:r})+T(cx,ly+94,"צריך לפחות "+f.n+(k==="ai"?" שבבים":" כרטיסים"),{size:12,fill:C.ink,op:r})}
+    }
+    if(ph[3]>0){const o=ez(ph[3]);
+      if(k==="game"){
+        g+=R(cx-30,ly-40,60,40,"#164a35",{rx:4,st:"#1f6b4b",op:o})+T(cx,ly-15,"GPU",{size:12,w:700,fill:C.ink,dir:"ltr",op:o});
+        g+=R(cx-30,ly+50,60,36,C.panel,{rx:4,st:C.mute,op:o})+T(cx,ly+73,"CPU",{size:12,w:700,fill:C.ink,dir:"ltr",op:o});
+        g+=Ln(cx,ly,cx,ly+50,C.cu,2,{op:o});const u=(t*.6)%1;g+=Ci(cx,ly+u*50,3,C.cuS,{op:o});
+        g+=T(cx,ly+108,S.link,{size:13,w:700,fill:S.accS,dir:"ltr",op:o})+T(cx,ly+124,"אין חיבור ישיר לכרטיס נוסף",{size:11,fill:C.mute,op:o});
+      }else{
+        const hy=ly+25,N=8,rr=56;
+        for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,x=cx+Math.cos(a)*rr*1.7,y=hy+Math.sin(a)*rr*.78;g+=Ln(cx,hy,x,y,S.acc,4,{op:o*.8});const u=((t*1.6+i*.21)%1);g+=Ci(cx+(x-cx)*u,hy+(y-hy)*u,2.6,"#fff",{op:o})}
+        for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,x=cx+Math.cos(a)*rr*1.7,y=hy+Math.sin(a)*rr*.78;g+=R(x-12,y-9,24,18,"#55606f",{rx:3,st:S.accS,sw:1,op:o})}
+        g+=R(cx-26,hy-14,52,28,"#2a2f3a",{rx:4,st:S.accS,op:o})+T(cx,hy+5,"NVSwitch",{size:9,w:700,fill:S.accS,dir:"ltr",op:o});
+        g+=T(cx,ly+108,S.link,{size:13,w:700,fill:S.accS,dir:"ltr",op:o})+T(cx,ly+124,"72 שבבים בארון עובדים כמו שבב אחד",{size:11,fill:C.mute,op:o});
+      }
+    }
+    if(ph[4]>0){const o=ez(ph[4]),w=Math.round(S.watt*ez(seg(t,21.5,23.5)));
+      if(k==="game"){
+        const fx=cx,fy=ly+18,a0=(t-21)*12;g+=Ci(fx,fy,40,"#1d2220",{st:"#56615c",op:o});for(let i=0;i<7;i++){const a=i/7*Math.PI*2+a0;g+=Ln(fx+Math.cos(a)*8,fy+Math.sin(a)*8,fx+Math.cos(a+.6)*36,fy+Math.sin(a+.6)*36,"#7f958b",5,{op:o})}
+        g+=T(cx,ly+80,"קירור אוויר: מאוורר וצלעות",{size:12,fill:C.mute,op:o});
+      }else{
+        g+=R(cx-50,ly-10,100,52,"#8a95a6",{rx:5,op:o})+R(cx-42,ly-2,84,36,"#6c7686",{rx:3,op:o});
+        const pts=[[cx-110,ly+60],[cx-110,ly+4],[cx-50,ly+4]],pts2=[[cx+50,ly+28],[cx+110,ly+28],[cx+110,ly+60]];
+        g+=poly(pts,"#2f6fb5",8,{op:o})+poly(pts2,"#c2553a",8,{op:o});
+        for(let i=0;i<4;i++){const u=((t*.5+i/4)%1);const [a,b]=along(pts,u),[c2,d]=along(pts2,u);g+=Ci(a,b,3,"#bfe0ff",{op:o})+Ci(c2,d,3,"#ffd0bf",{op:o})}
+        g+=T(cx,ly+20,"לוח קירור",{size:11,w:700,fill:"#14181f",op:o});
+        g+=T(cx,ly+80,"קירור מים, ~120 קילוואט לארון",{size:12,fill:C.mute,op:o});
+      }
+      g+=T(cx,ly+112,w.toLocaleString("en-US")+" W",{size:24,w:700,fill:S.accS,dir:"ltr",op:o});
+    }
+    return g};
+  s+=side(330,"game")+side(10,"ai");
   return s}});
 
 // ---------- player ----------
