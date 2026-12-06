@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load Balancer Anatomy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer, exact and calm
+   IDEA a survey map of traffic: clients on one shore, servers on the other, the balancer as the junction
+   PICTURE a live route map where every request is a token that the balancer sends down one road
+   COLOUR sea band, land panel, contour brown, ink, route magenta; coral for failures
+   TYPE Overpass 800 for titles, Overpass for text
+   LAYOUT laptop: title across top, map 64% left with controls and server ledger right; phone: title, map, controls, ledger */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#10303b);--land:light-dark(#ffffff,#132a33);--ink:light-dark(#13242e,#e4eef1);--mute:light-dark(#4d6470,#9cb3bd);--rule:light-dark(#d5dfe2,#24414c);--brown:light-dark(#a8551b,#e0955c);--mag:light-dark(#d6127e,#ff5cb0);--blue:light-dark(#1f6f8b,#5cc3e6);--err:light-dark(#d93a1e,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sea);padding-bottom:clamp(20px,3vw,40px)}
+.lede{font-size:17px;margin-top:12px;max-width:62ch}
+.stage{background:var(--sea);padding-top:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.panel{background:var(--land);border:1px solid var(--rule);border-radius:10px;padding:16px}
+.fig{position:relative;min-height:440px;padding:0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Overpass,system-ui,sans-serif;paint-order:stroke;stroke:var(--land);stroke-width:4px}
+svg text.ns{stroke:none}
+.side{display:flex;flex-direction:column;gap:14px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+button{font:600 15px/1.2 Overpass,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--land);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.desc{font-size:15px;color:var(--mute);margin:10px 0 0}
+label{font-weight:600;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--mag);height:44px;margin:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--rule);padding:6px 4px}
+td{border-bottom:1px solid var(--rule);padding:6px 4px;vertical-align:middle}
+td.r,th.r{text-align:right}
+.bar{height:8px;background:var(--rule);border-radius:4px;overflow:hidden;min-width:50px}
+.bar i{display:block;height:100%;background:var(--mag)}
+.st{min-height:36px;padding:4px 8px;font-size:13px;white-space:nowrap}
+.st.down{background:var(--err);color:#fff;border-color:var(--err)}
+.tot{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+.tot b{font-size:22px;color:var(--ink);display:block;line-height:1.1}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{padding:5px 0;border-bottom:1px solid var(--rule)}
+.log li:first-child{font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;counter-reset:s;margin-top:8px}
+.steps div{border-top:3px solid var(--brown);padding-top:10px}
+.steps p{font-size:15px}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.scroll{overflow-x:auto}
+code{font-size:14px;background:var(--sea);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{min-height:520px}.steps{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 3px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-weight:600;color:var(--mute);font-size:12px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>How a load balancer spreads requests across servers</h1>
+<p class="lede">Every request lands on the balancer first. It drops servers that fail their health check, picks one of the rest using its algorithm, and proxies the request there. Switch the algorithm or take a server down and watch where the traffic goes.</p>
+</div></header>
+
+<main>
+<section class="band stage"><div class="wrap grid">
+  <figure class="panel fig" id="fig" style="margin:0">
+    <svg id="map" role="img" aria-label="Three clients send requests to one load balancer, which forwards each to one of four web servers and relays the response back."></svg>
+  </figure>
+  <div class="side">
+    <div class="panel">
+      <label id="alg-l">Algorithm</label>
+      <div class="seg" role="group" aria-labelledby="alg-l" id="algs"></div>
+      <p class="desc" id="adesc"></p>
+    </div>
+    <div class="panel">
+      <label for="rate">Traffic: <span class="num" id="ratev"></span></label>
+      <input type="range" id="rate" min="1" max="14" value="5">
+      <div class="row">
+        <button id="play" aria-pressed="true">Pause</button>
+        <button id="one">Send one request</button>
+        <button id="reset">Reset</button>
+      </div>
+    </div>
+    <div class="panel">
+      <label>Last decisions</label>
+      <ul class="log" id="log"><li>Waiting for the first request…</li></ul>
+    </div>
+  </div>
+</div>
+<div class="wrap" style="margin-top:20px"><div class="panel">
+  <div class="scroll"><table class="stack" id="tbl">
+    <thead><tr><th>Server</th><th class="r">Weight</th><th>Status</th><th class="r">Open</th><th class="r">Served</th><th>Share of traffic</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <div class="tot"><span><b class="num" id="t-served">0</b>served</span><span><b class="num" id="t-err">0</b>failed</span><span><b class="num" id="t-open">0</b>in flight</span></div>
+  <p class="note">web-3 is an older box: it takes about twice as long per request and has the lowest weight. Click a status to fail or restore a server; the balancer only notices at its next health check, every 2 seconds.</p>
+</div></div>
+</section>
+
+<section class="band"><div class="wrap">
+<h2>What happens to one request</h2>
+<div class="steps">
+  <div><h3>1. Arrive at one address</h3><p>DNS points clients at the balancer's address, never at a server. Clients don't know how many servers exist.</p></div>
+  <div><h3>2. Filter the pool</h3><p>Servers that failed recent health checks are skipped. Requests sent in the gap before a check catches a failure will error.</p></div>
+  <div><h3>3. Pick a server</h3><p>The algorithm chooses one healthy server. This is the only step the algorithm controls.</p></div>
+  <div><h3>4. Proxy the request</h3><p>The balancer opens (or reuses) a connection to that server and forwards the request, often adding <code>X-Forwarded-For</code> with the client's IP.</p></div>
+  <div><h3>5. Relay the response</h3><p>The server's reply goes back through the balancer to the client, which sees one consistent endpoint.</p></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>The four algorithms in the map</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Algorithm</th><th>How it picks</th><th>Works well when</th><th>Weak spot</th></tr></thead>
+<tbody>
+<tr><td data-l="Algorithm"><b>Round robin</b></td><td data-l="How it picks">Next server in a fixed rotation</td><td data-l="Works well when">Servers are identical and requests cost about the same</td><td data-l="Weak spot">Keeps feeding a slow server its full share, so its queue grows</td></tr>
+<tr><td data-l="Algorithm"><b>Weighted round robin</b></td><td data-l="How it picks">Rotation where a weight-3 server gets 3 turns for every 1 of a weight-1 server</td><td data-l="Works well when">Capacity differs and is known in advance</td><td data-l="Weak spot">Weights are static and don't react to a server that slows down</td></tr>
+<tr><td data-l="Algorithm"><b>Least connections</b></td><td data-l="How it picks">Server with the fewest open requests right now</td><td data-l="Works well when">Request durations vary, or one server is slower</td><td data-l="Weak spot">Needs the balancer to track connection counts; a fresh server can be flooded</td></tr>
+<tr><td data-l="Algorithm"><b>IP hash</b></td><td data-l="How it picks">Hash of the client IP, modulo the number of healthy servers</td><td data-l="Works well when">A client must keep reaching the same server (session or cache affinity)</td><td data-l="Weak spot">Uneven with few clients; when the pool changes, most clients move. Consistent hashing limits that</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+<div><h3>Health checks</h3><p>The balancer polls each server, for example <code>GET /healthz</code> every 2 s. After a set number of failures it removes the server; after a number of passes it puts it back. Between a crash and the next check, requests still go to the dead server.</p></div>
+<div><h3>Layer 4 or layer 7</h3><p>A layer 4 balancer routes TCP or UDP connections by IP and port without reading the payload, which is fast. A layer 7 balancer reads HTTP, so it can route by path, host or cookie, terminate TLS and retry failed requests.</p></div>
+<div><h3>Sticky sessions</h3><p>When session state lives in server memory, the balancer pins a client to one server by IP hash or a cookie. Storing sessions in a shared store such as Redis removes the need and lets any server take any request.</p></div>
+</div></section>
+</main>
+
+<script>
+{
+const ALG={
+  rr:{n:'Round robin',d:'Each request goes to the next server in turn: web-1, web-2, web-3, web-4, repeat. Watch web-3 pile up open requests, because it gets the same share but works slower.'},
+  wrr:{n:'Weighted',d:'Each server gets turns in proportion to its weight (3 : 2 : 1 : 2). web-1 takes 3 of every 8 requests; slow web-3 only 1.'},
+  lc:{n:'Least connections',d:'Each request goes to the server with the fewest requests open at that moment, so slow web-3 is naturally given less.'},
+  ip:{n:'IP hash',d:'The client IP is hashed to pick a server, so each colour of client always lands on the same server. Take a server down and watch clients get remapped.'}
+};
+const CL=[{ip:'203.0.113.7',c:'var(--mag)'},{ip:'198.51.100.24',c:'var(--blue)'},{ip:'192.0.2.81',c:'var(--brown)'}];
+const SV=[{id:'web-1',w:3,f:1},{id:'web-2',w:2,f:1},{id:'web-3',w:1,f:2.2},{id:'web-4',w:2,f:1}];
+const HC=2000,D_IN=520,D_FWD=480,D_BACK=760;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S={algo:'rr',rate:5,play:!reduce,t:0,rr:0,toks:[],served:0,errs:0,next:0,nextHC:HC,hcAt:-9999,log:[]};
+const $=id=>document.getElementById(id);
+const svg=$('map'),fig=$('fig');
+function resetAll(){
+  SV.forEach(s=>Object.assign(s,{up:true,ok:true,act:0,n:0,cw:0}));
+  Object.assign(S,{t:0,rr:0,toks:[],served:0,errs:0,next:0,nextHC:HC,hcAt:-9999,log:[]});
+  renderLog();renderTable();
+}
+function hash(s){let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))%100003;return h}
+function pick(tok){
+  const pool=SV.filter(s=>s.ok);
+  if(!pool.length)return[null,'no healthy servers, returns 503'];
+  const ip=CL[tok.c].ip;
+  if(S.algo==='rr'){const s=pool[S.rr++%pool.length];return[s,'next in rotation']}
+  if(S.algo==='wrr'){const tw=pool.reduce((a,s)=>a+s.w,0);pool.forEach(s=>s.cw+=s.w);let b=pool[0];pool.forEach(s=>{if(s.cw>b.cw)b=s});b.cw-=tw;return[b,'weight '+b.w+' of '+tw]}
+  if(S.algo==='lc'){let b=pool[0];pool.forEach(s=>{if(s.act<b.act)b=s});return[b,'had '+b.act+' open, the fewest']}
+  const h=hash(ip),i=h%pool.length;return[pool[i],'hash '+h+' mod '+pool.length+' = '+i];
+}
+function note(t){S.log.unshift(t);S.log.length=Math.min(S.log.length,5);renderLog()}
+function renderLog(){$('log').innerHTML=S.log.length?S.log.map(t=>'<li>'+t+'</li>').join(''):'<li>Waiting for the first request…</li>'}
+function spawn(){S.toks.push({c:Math.floor(Math.random()*3),ph:'in',t0:S.t,s:null,err:false})}
+function step(dt){
+  S.t+=dt;
+  while(S.t>=S.next){spawn();S.next+=(1000/S.rate)*(0.4+Math.random()*1.2)}
+  if(S.t>=S.nextHC){SV.forEach(s=>{if(s.ok!==s.up)note(s.id+' marked '+(s.up?'healthy again':'down')+' by health check');s.ok=s.up});S.hcAt=S.t;S.nextHC+=HC;renderTable()}
+  advance();
+}
+function advance(){
+  let changed=false;
+  for(const k of S.toks){
+    const e=S.t-k.t0;
+    if(k.ph==='in'&&e>=D_IN){
+      const[s,why]=pick(k);const ip=CL[k.c].ip;
+      if(!s){k.err=true;k.ph='back';k.from='lb';k.t0=S.t;S.errs++;note(ip+' → 503 · '+why)}
+      else{k.s=s;s.act++;k.ph='fwd';k.t0=S.t;note(ip+' → '+s.id+' · '+why)}
+      changed=true;
+    }else if(k.ph==='fwd'&&e>=D_FWD){
+      if(!k.s.up){k.s.act--;k.err=true;k.ph='back';k.from='sv';k.t0=S.t;S.errs++;note(CL[k.c].ip+' → '+k.s.id+' failed: server is down but not yet detected')}
+      else{k.ph='work';k.t0=S.t;k.until=S.t+900*k.s.f*(0.6+Math.random()*0.8)}
+      changed=true;
+    }else if(k.ph==='work'&&S.t>=k.until){k.s.act--;k.s.n++;S.served++;k.ph='back';k.from='sv';k.t0=S.t;changed=true}
+    else if(k.ph==='back'&&e>=D_BACK){k.done=true;changed=true}
+  }
+  if(changed){S.toks=S.toks.filter(k=>!k.done);renderTable()}
+}
+function renderTable(){
+  const tot=SV.reduce((a,s)=>a+s.n,0)||1;
+  $('tb').innerHTML=SV.map((s,i)=>{
+    const st=!s.up?(s.ok?'Down, undetected':'Down'):(s.ok?'Healthy':'Up, awaiting check');
+    const pct=Math.round(s.n/tot*100);
+    return '<tr><td data-l="Server"><b>'+s.id+'</b></td><td data-l="Weight" class="r num">'+s.w+'</td><td data-l="Status"><button class="st'+(s.up?'':' down')+'" data-i="'+i+'" aria-label="Toggle '+s.id+', currently '+st+'">'+st+'</button></td><td data-l="Open" class="r num">'+s.act+'</td><td data-l="Served" class="r num">'+s.n+'</td><td data-l="Share of traffic"><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:'+pct+'%"></i></div><span class="num" style="width:3.2em;text-align:right">'+pct+'%</span></div></td></tr>';
+  }).join('');
+  $('t-served').textContent=S.served;$('t-err').textContent=S.errs;$('t-open').textContent=S.toks.length;
+}
+$('tb').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-i]');if(!b)return;
+  const s=SV[+b.dataset.i];s.up=!s.up;
+  if(!s.up){for(const k of S.toks)if(k.s===s&&k.ph==='work'){k.s.act--;k.err=true;k.ph='back';k.from='sv';k.t0=S.t;S.errs++}note(s.id+' crashed; balancer still thinks it is healthy')}
+  else note(s.id+' restarted; waiting for next health check');
+  renderTable();draw();
+  const nb=$('tb').querySelector('button[data-i="'+b.dataset.i+'"]');if(nb)nb.focus();
+});
+let L={};
+function layout(W,H){
+  const v=W<560,P={};
+  if(!v){
+    const cx=Math.max(56,W*0.08),lx=W*0.42,sx=W-Math.max(78,W*0.11);
+    P.cl=CL.map((_,i)=>({x:cx,y:H*(0.25+i*0.25)}));
+    P.lb={x:lx,y:H*0.5};
+    P.sv=SV.map((_,i)=>({x:sx,y:H*(0.14+i*0.24)}));
+  }else{
+    P.cl=CL.map((_,i)=>({x:W*(0.2+i*0.3),y:44}));
+    P.lb={x:W/2,y:H*0.43};
+    P.sv=SV.map((_,i)=>({x:W*(0.125+i*0.25),y:H-74}));
+  }
+  P.v=v;P.W=W;P.H=H;return P;
+}
+function lerpPath(pts,f){
+  const seg=[];let tot=0;
+  for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);seg.push(d);tot+=d}
+  let r=Math.min(Math.max(f,0),1)*tot;
+  for(let i=0;i<seg.length;i++){if(r<=seg[i]||i===seg.length-1){const u=seg[i]?Math.min(r/seg[i],1):1;return{x:pts[i].x+(pts[i+1].x-pts[i].x)*u,y:pts[i].y+(pts[i+1].y-pts[i].y)*u}}r-=seg[i]}
+}
+function ease(x){return x<.5?2*x*x:1-((-2*x+2)**2)/2}
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  L=layout(W,H);const P=L,v=P.v,sw=v?Math.min(74,W*0.22):118,sh=v?82:64;
+  const hcA=Math.max(0,1-(S.t-S.hcAt)/700);
+  let o='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>';
+  P.cl.forEach(c=>{o+='<line x1="'+c.x+'" y1="'+c.y+'" x2="'+P.lb.x+'" y2="'+P.lb.y+'" stroke="var(--rule)" stroke-width="3"/>'});
+  P.sv.forEach((p,i)=>{const s=SV[i];o+='<line x1="'+P.lb.x+'" y1="'+P.lb.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="'+(s.ok?'var(--rule)':'var(--err)')+'" stroke-width="3"'+(s.ok?'':' stroke-dasharray="2 7" opacity=".6"')+'/>';
+    if(hcA>0)o+='<line x1="'+P.lb.x+'" y1="'+P.lb.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="var(--brown)" stroke-width="1.5" stroke-dasharray="5 5" opacity="'+hcA.toFixed(2)+'"/>'});
+  const base=o;o='';
+  // clients
+  P.cl.forEach((c,i)=>{
+    o+='<circle cx="'+c.x+'" cy="'+c.y+'" r="20" fill="var(--land)" stroke="'+CL[i].c+'" stroke-width="3"/><circle cx="'+c.x+'" cy="'+(c.y-5)+'" r="5" fill="'+CL[i].c+'"/><path d="M'+(c.x-9)+' '+(c.y+11)+'q9 -12 18 0" fill="'+CL[i].c+'"/>';
+    const lab=v?CL[i].ip.split('.').slice(-2).join('.'):CL[i].ip;
+    o+=v?'<text x="'+c.x+'" y="'+(c.y+36)+'" text-anchor="middle" font-size="12" fill="var(--mute)">…'+lab+'</text>':'<text x="'+c.x+'" y="'+(c.y+38)+'" text-anchor="middle" font-size="12" fill="var(--mute)">'+lab+'</text>';
+  });
+  // balancer
+  const lw=v?150:170,lh=62;
+  o+='<rect x="'+(P.lb.x-lw/2+4)+'" y="'+(P.lb.y-lh/2+5)+'" width="'+lw+'" height="'+lh+'" rx="10" fill="var(--rule)"/>';
+  o+='<rect x="'+(P.lb.x-lw/2)+'" y="'+(P.lb.y-lh/2)+'" width="'+lw+'" height="'+lh+'" rx="10" fill="var(--ink)"/>';
+  o+='<text x="'+P.lb.x+'" y="'+(P.lb.y-4)+'" text-anchor="middle" font-size="15" font-weight="800" fill="var(--land)" class="ns">Load balancer</text>';
+  o+='<text x="'+P.lb.x+'" y="'+(P.lb.y+16)+'" text-anchor="middle" font-size="13" fill="var(--sea)" class="ns">'+ALG[S.algo].n+'</text>';
+  if(!v){o+='<text x="'+P.lb.x+'" y="'+(P.lb.y+lh/2+24)+'" text-anchor="middle" font-size="12" fill="var(--brown)">health check every 2 s</text>'}
+  else o+='<text x="'+P.lb.x+'" y="'+(P.lb.y+lh/2+20)+'" text-anchor="middle" font-size="12" fill="var(--brown)">health check every 2 s</text>';
+  // servers
+  P.sv.forEach((p,i)=>{
+    const s=SV[i],x=p.x-sw/2,y=p.y-sh/2,dead=!s.up;
+    o+='<rect x="'+(x+4)+'" y="'+(y+5)+'" width="'+sw+'" height="'+sh+'" rx="8" fill="var(--rule)"/>';
+    o+='<rect x="'+x+'" y="'+y+'" width="'+sw+'" height="'+sh+'" rx="8" fill="var(--land)" stroke="'+(dead?'var(--err)':'var(--ink)')+'" stroke-width="2"'+(dead?' stroke-dasharray="6 4"':'')+'/>';
+    o+='<text x="'+(x+10)+'" y="'+(y+20)+'" font-size="14" font-weight="800" fill="'+(dead?'var(--err)':'var(--ink)')+'" class="ns">'+s.id+'</text>';
+    if(!v)o+='<text x="'+(x+sw-10)+'" y="'+(y+20)+'" text-anchor="end" font-size="12" fill="var(--mute)" class="ns">w'+s.w+'</text>';
+    const slots=v?4:8,sz=v?(sw-20)/4-3:(sw-20)/8-3;
+    for(let j=0;j<slots;j++){const filled=j<s.act,over=s.act>slots&&j===slots-1;
+      o+='<rect x="'+(x+10+j*(sz+3))+'" y="'+(y+30)+'" width="'+sz+'" height="'+(v?10:12)+'" rx="2" fill="'+(filled?(over?'var(--err)':'var(--mag)'):'var(--rule)')+'"/>'}
+    o+='<text x="'+(x+10)+'" y="'+(y+sh-9)+'" font-size="12" fill="'+(dead?'var(--err)':'var(--mute)')+'" class="ns">'+(dead?'down':s.act+' open')+(v?' · w'+s.w:'')+'</text>';
+  });
+  const nodes=o;o='';
+  // tokens
+  for(const k of S.toks){
+    let pts,f,c=CL[k.c],cl=P.cl[k.c];
+    if(k.ph==='in'){pts=[cl,P.lb];f=(S.t-k.t0)/D_IN}
+    else if(k.ph==='fwd'){pts=[P.lb,P.sv[SV.indexOf(k.s)]];f=(S.t-k.t0)/D_FWD}
+    else if(k.ph==='work')continue;
+    else{pts=k.from==='lb'?[P.lb,cl]:[P.sv[SV.indexOf(k.s)],P.lb,cl];f=(S.t-k.t0)/D_BACK}
+    const q=lerpPath(pts,ease(f));
+    if(k.ph==='back')o+=k.err?'<g stroke="var(--err)" stroke-width="3"><line x1="'+(q.x-5)+'" y1="'+(q.y-5)+'" x2="'+(q.x+5)+'" y2="'+(q.y+5)+'"/><line x1="'+(q.x+5)+'" y1="'+(q.y-5)+'" x2="'+(q.x-5)+'" y2="'+(q.y+5)+'"/></g>':'<circle cx="'+q.x+'" cy="'+q.y+'" r="5" fill="var(--land)" stroke="'+c.c+'" stroke-width="2.5"/>';
+    else o+='<circle cx="'+q.x+'" cy="'+q.y+'" r="6.5" fill="'+c.c+'"/>';
+  }
+  o=base+o+nodes;
+  // legend
+  const ly=v?H-14:H-14,lx=v?12:16;
+  o+='<circle cx="'+(lx+6)+'" cy="'+(ly-4)+'" r="6" fill="var(--mag)"/><text x="'+(lx+18)+'" y="'+ly+'" font-size="12" fill="var(--mute)">request</text>';
+  o+='<circle cx="'+(lx+84)+'" cy="'+(ly-4)+'" r="5" fill="var(--land)" stroke="var(--mag)" stroke-width="2.5"/><text x="'+(lx+96)+'" y="'+ly+'" font-size="12" fill="var(--mute)">response</text>';
+  o+='<g stroke="var(--err)" stroke-width="3"><line x1="'+(lx+167)+'" y1="'+(ly-9)+'" x2="'+(lx+177)+'" y2="'+(ly+1)+'"/><line x1="'+(lx+177)+'" y1="'+(ly-9)+'" x2="'+(lx+167)+'" y2="'+(ly+1)+'"/></g><text x="'+(lx+184)+'" y="'+ly+'" font-size="12" fill="var(--mute)">error</text>';
+  svg.innerHTML=o;
+}
+// controls
+$('algs').innerHTML=Object.keys(ALG).map(k=>'<button data-a="'+k+'" aria-pressed="'+(k===S.algo)+'">'+ALG[k].n+'</button>').join('');
+function setAlgo(a){S.algo=a;S.rr=0;SV.forEach(s=>{s.cw=0;s.n=0});S.served=0;S.errs=0;S.log=[];renderLog();
+  document.querySelectorAll('#algs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===a));$('adesc').textContent=ALG[a].d;renderTable();draw()}
+$('algs').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)setAlgo(b.dataset.a)});
+const rate=$('rate');
+function setRate(){S.rate=+rate.value;$('ratev').textContent=S.rate+' requests/s'}
+rate.addEventListener('input',setRate);
+function setPlay(p){if(p&&!S.play)S.next=S.t;S.play=p;$('play').textContent=p?'Pause':'Play';$('play').setAttribute('aria-pressed',p)}
+$('play').addEventListener('click',()=>setPlay(!S.play));
+$('one').addEventListener('click',()=>{spawn();if(!S.play){manual=true}});
+$('reset').addEventListener('click',()=>{resetAll();setAlgo(S.algo)});
+let last=performance.now(),manual=false;
+function frame(now){
+  const dt=Math.min(now-last,50);last=now;
+  if(S.play)step(dt);
+  else if(S.toks.length){S.t+=dt;if(S.t>=S.nextHC){SV.forEach(s=>s.ok=s.up);S.hcAt=S.t;S.nextHC+=HC;renderTable()}advance();S.next=S.t+99999}
+  draw();requestAnimationFrame(frame);
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+resetAll();setRate();setAlgo('rr');setPlay(S.play);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
