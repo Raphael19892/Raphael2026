@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בתוך ה-GPU</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Heebo:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday learning: calm, exact, a little workshop warmth
+   IDEA a printed circuit board and its oscilloscope: green board, copper traces, white silkscreen, scope screen for the videos
+   PICTURE each lesson's animated "video" on a dark scope screen, drawn from the real parts (transistor in section, NAND, adder, die maps)
+   COLOUR PCB green #0d5c3d field, white paper, ink #0f1f18, copper #d2722a accent; scope screen fixed #0b1a14
+   TYPE Rubik 700 headings + Heebo text (both draw Hebrew well)
+   LAYOUT green band with title and lesson chips; video left (RTL: beside text), text right; phone: title, chips, video, text */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1511);--ink:light-dark(#0f1f18,#e4eee8);--muted:light-dark(#4f6159,#98aaa1);--pcb:light-dark(#0d5c3d,#0f4a33);--pcb-ink:#eaf5ee;--cu:light-dark(#c0611c,#f08a3c);--line:light-dark(#d8e2dc,#22342b);--panel:light-dark(#f2f6f3,#0f1c17)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.65 Heebo,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Heebo,Arial,sans-serif;line-height:1.08;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.band{padding-block:clamp(22px,3.4vw,44px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+header.band{background:var(--pcb);color:var(--pcb-ink);position:relative;overflow:hidden}
+header .trace{position:absolute;inset:0;opacity:.18;pointer-events:none}
+header .wrap{position:relative}
+header h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+header p{margin:.4em 0 0;max-width:46em;color:#cfe6d8;font-size:17px}
+.chips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:20px;padding-bottom:6px}
+.chips button{flex:none;scroll-snap-align:start;font:500 15px Heebo,sans-serif;color:var(--pcb-ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 14px;min-height:44px;cursor:pointer;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.chips button:hover{background:rgba(255,255,255,.16)}
+.chips button[aria-current=true]{background:#f3fbf6;color:#0d4a31;border-color:#f3fbf6}
+.chips .n{font:700 13px Rubik,sans-serif;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16)}
+.chips button[aria-current=true] .n{background:#0d5c3d;color:#fff}
+.chips .done{color:#ffb27a}
+.chips button[aria-current=true] .done{color:var(--cu)}
+main.band{padding-top:clamp(20px,3vw,36px)}
+.lesson{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.lesson h2{font-size:clamp(28px,3.4vw,40px)}
+.kicker{color:var(--cu);font:700 15px Rubik,sans-serif;margin-bottom:6px}
+.text p{margin:.7em 0}
+.text strong{font-weight:700}
+.facts{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.facts li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:baseline}
+.facts b{font:700 18px Rubik,sans-serif;color:var(--cu);white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.player{background:#0b1a14;border-radius:14px;overflow:hidden;border:1px solid #1d3a2d;position:sticky;top:12px}
+.screen{position:relative;aspect-ratio:16/9;background:#0b1a14}
+.screen svg{position:absolute;inset:0;width:100%;height:100%;direction:ltr}
+.big{position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;border:0;background:rgba(240,138,60,.95);color:#1b0d03;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 10px rgba(240,138,60,.18)}
+.big[hidden]{display:none}
+.cap{min-height:3.4em;padding:10px 16px;color:#e9f3ee;font-size:16px;line-height:1.5;border-top:1px solid #1d3a2d;background:#0e2119}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 12px 12px;background:#0e2119;color:#cfe0d6}
+.bar button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #2b4a3c;background:#13291f;color:#e9f3ee;font:500 15px Heebo,sans-serif;cursor:pointer;padding:0 10px}
+.bar button:hover{background:#1a3528}
+.bar button:focus-visible,.chips button:focus-visible,.try button:focus-visible,.nav button:focus-visible{outline:3px solid #f08a3c;outline-offset:2px}
+.bar input[type=range]{flex:1;accent-color:#f08a3c;height:44px;direction:ltr}
+.time{font:500 14px Rubik,sans-serif;white-space:nowrap;direction:ltr;min-width:78px;text-align:center}
+.try{padding:12px 14px 14px;border-top:1px solid #1d3a2d;background:#0b1a14;color:#cfe0d6;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try:empty{display:none}
+.try .lbl{font-weight:700;color:#f0c39d;margin-inline-end:4px}
+.try button{min-height:44px;border-radius:10px;border:1px solid #2b4a3c;background:#13291f;color:#e9f3ee;font:500 15px Heebo,sans-serif;padding:0 14px;cursor:pointer}
+.try button[aria-pressed=true]{background:#f08a3c;color:#1b0d03;border-color:#f08a3c}
+.try input{width:76px;min-height:44px;font:500 16px Rubik,sans-serif;border-radius:10px;border:1px solid #2b4a3c;background:#13291f;color:#fff;padding:0 10px;direction:ltr}
+.nav{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.nav button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 16px Heebo,sans-serif;padding:0 18px;cursor:pointer}
+.nav button.next{background:var(--pcb);color:#fff;border-color:var(--pcb)}
+.nav button[disabled]{opacity:.4;cursor:default}
+footer.band{border-top:1px solid var(--line);color:var(--muted);font-size:15px;padding-block:22px}
+@media(max-width:860px){.lesson{grid-template-columns:minmax(0,1fr)}.player{position:static}}
+@media(max-width:600px){.bar{gap:6px;padding-inline:8px}.time{min-width:64px;font-size:13px}.cap{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.big{box-shadow:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="trace" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#e9b98f" stroke-width="3"><path d="M0 40H260l40 40h300l30-30h570"/><path d="M0 120h140l30 30h420l40-40h570"/><path d="M0 190h420l30-30h320l30 30h400"/></g><g fill="#e9b98f"><circle cx="260" cy="40" r="7"/><circle cx="600" cy="80" r="7"/><circle cx="170" cy="150" r="7"/><circle cx="630" cy="110" r="7"/><circle cx="450" cy="160" r="7"/><circle cx="800" cy="190" r="7"/></g></svg>
+  <div class="wrap">
+    <h1>בתוך ה-GPU</h1>
+    <p>איך כרטיס מסך עובד מבפנים, לפרטי פרטים: מהטרנזיסטור, דרך יחידות החישוב והזיכרון, ועד התמונה על המסך. 12 שיעורים, ובכל אחד סרטון מונפש שאפשר לעצור, להריץ קדימה ואחורה ולנסות בעצמך.</p>
+    <nav class="chips" id="chips" aria-label="שיעורים"></nav>
+  </div>
+</header>
+<main class="band">
+  <div class="wrap lesson">
+    <section class="player" aria-label="סרטון השיעור">
+      <div class="screen">
+        <svg id="scene" viewBox="0 0 640 360" role="img" aria-labelledby="cap"></svg>
+        <button class="big" id="big" aria-label="נגן"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
+      </div>
+      <div class="cap" id="cap" aria-live="polite"></div>
+      <div class="bar">
+        <button id="play" aria-label="נגן">▶</button>
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="מיקום בסרטון">
+        <span class="time" id="time">0:00 / 0:00</span>
+        <button id="speed" aria-label="מהירות">1×</button>
+      </div>
+      <div class="try" id="try"></div>
+    </section>
+    <article class="text">
+      <div class="kicker" id="kicker"></div>
+      <h2 id="title"></h2>
+      <div id="body"></div>
+      <ul class="facts" id="facts"></ul>
+      <div class="nav">
+        <button id="prev">→ הקודם</button>
+        <button id="next" class="next">לשיעור הבא ←</button>
+      </div>
+    </article>
+  </div>
+</main>
+<footer class="band"><div class="wrap">הדוגמה לאורך כל השיעורים היא NVIDIA RTX 4090 (שבב AD102), והמספרים בקירוב. הזמנים בסרטונים מואטים מאוד: במציאות כל פולס שעון לוקח כ-0.4 ננו־שנייה.</div></footer>
+
+<script>
+{
+// ---------- helpers ----------
+const C={bg:"#0b1a14",grid:"#16302a",ink:"#e2ede7",mute:"#7f958b",dim:"#3b5a4d",cu:"#f08a3c",cuS:"#ffbf8a",cool:"#6aa5ec",green:"#39c486",si:"#26392f",n:"#1f4e78",ox:"#c8d6ce",metal:"#8fa19a",panel:"#122a20"};
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const ez=x=>x*x*(3-2*x);
+const T=(x,y,s,o={})=>`<text x="${x}" y="${y}" fill="${o.fill||C.ink}" font-size="${o.size||14}" font-family="Heebo,Arial" font-weight="${o.w||500}" text-anchor="${o.a||"middle"}" direction="${o.dir||"rtl"}" opacity="${o.op??1}">${s}</text>`;
+const R=(x,y,w,h,f,o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx??6}" fill="${f}" stroke="${o.st||"none"}" stroke-width="${o.sw||1.5}" opacity="${o.op??1}"/>`;
+const Ln=(x1,y1,x2,y2,s,w=2,o={})=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" opacity="${o.op??1}"${o.dash?` stroke-dasharray="${o.dash}"`:""}/>`;
+const Ci=(x,y,r,f,o={})=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${o.st||"none"}" stroke-width="${o.sw||1.5}" opacity="${o.op??1}"/>`;
+const grid=()=>{let s="";for(let x=40;x<640;x+=40)s+=Ln(x,0,x,360,C.grid,1);for(let y=40;y<360;y+=40)s+=Ln(0,y,640,y,C.grid,1);return s};
+const glow=(x,y,r,a)=>a>0?Ci(x,y,r*1.9,C.cu,{op:.18*a})+Ci(x,y,r*1.35,C.cu,{op:.3*a}):"";
+const at=(caps,t)=>{let s=caps[0][1];for(const [k,v] of caps)if(t>=k)s=v;return s};
+// a point along a polyline, u in 0..1
+const along=(pts,u)=>{let L=0;const segs=[];for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);segs.push(d);L+=d}let r=u*L;for(let i=0;i<segs.length;i++){if(r<=segs[i]){const f=r/segs[i];return[pts[i][0]+(pts[i+1][0]-pts[i][0])*f,pts[i][1]+(pts[i+1][1]-pts[i][1])*f]}r-=segs[i]}return pts[pts.length-1]};
+const poly=(pts,s,w,o={})=>`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" opacity="${o.op??1}"/>`;
+
+// ---------- lessons ----------
+const L=[];
+
+// 1 · the card
+L.push({key:"card",chip:"הכרטיס",title:"מה יש על כרטיס מסך",
+body:`<p>כרטיס מסך הוא מחשב קטן שלם על לוח אחד. בסרטון מורידים את מערכת הקירור ומסתכלים על הלוח (PCB) של כרטיס בסגנון <strong>RTX 4090</strong>:</p><p><strong>השבב (GPU)</strong> במרכז: שבב סיליקון בשם AD102, שבו 76.3 מיליארד טרנזיסטורים. סביבו <strong>12 שבבי זיכרון GDDR6X</strong>, כל אחד של 2 GB, כלומר 24 GB בסך הכל. ליד אלה יושבים <strong>מעגלי ה-VRM</strong>, שממירים 12 וולט מספק הכוח לכ-1 וולט שהשבב צריך. למטה יש את <strong>מחבר ה-PCIe</strong> שנכנס ללוח האם, בצד את <strong>יציאות המסך</strong>, ולמעלה את <strong>מחבר החשמל</strong>.</p><p>הלוח עצמו בנוי מכ-12 עד 14 שכבות של נחושת ובידוד, עם אלפי "כבישים" שמחברים בין החלקים.</p>`,
+facts:[["24 GB","זיכרון: 12 שבבים × 2 GB"],["450 W","צריכת החשמל המרבית"],["4 + 1","3 יציאות DisplayPort ו-HDMI אחת"]],
+dur:17,caps:[[0,"כרטיס מסך עם מערכת הקירור: גוף מתכת, צלעות קירור ומאווררים."],[2.6,"מורידים את הקירור ורואים את הלוח הירוק (PCB)."],[3.6,"במרכז: שבב ה-GPU עצמו, AD102, עם 76.3 מיליארד טרנזיסטורים."],[6,"סביבו 12 שבבי זיכרון GDDR6X. כל אחד מחובר לשבב ב-32 חוטים, כלומר 384 חוטים בסך הכל."],[8.6,"VRM: עשרות טרנזיסטורי הספק וסלילים שממירים 12 וולט לכ-1 וולט."],[11,"מחבר PCIe: דרכו ה-GPU מדבר עם המעבד ועם הזיכרון של המחשב."],[13,"יציאות מסך: מכאן התמונה יוצאת בכבל."],[15,"מחבר החשמל: עד 600 וואט נכנסים מכאן."]],
+jumps:[["השבב",4.5],["הזיכרון",7],["VRM",9.5],["PCIe",12]],
+draw(t){
+  let s=grid();
+  const X=60,Y=70,W=520,H=210;
+  // board
+  s+=R(X,Y,W,H,"#0f4a33",{rx:10,st:"#1c6b4a"});
+  for(let i=0;i<9;i++)s+=Ln(X+30+i*55,Y+20,X+60+i*55,Y+H-20,"#16603f",1.5);
+  const hl=(a,b)=>seg(t,a,a+.5)*(1-seg(t,b-.4,b));
+  // PCIe fingers
+  const pc=hl(11,13.2);
+  s+=R(X+70,Y+H,260,16,"#b98a2e",{rx:2,st:pc?C.cuS:"none",sw:2.5});
+  for(let i=0;i<40;i++)s+=Ln(X+76+i*6.3,Y+H+3,X+76+i*6.3,Y+H+14,"#8a6620",1.5);
+  // bracket and outputs
+  const out=hl(13,15.2);
+  s+=R(X-30,Y-10,24,H+20,"#8fa19a",{rx:3});
+  for(let i=0;i<4;i++)s+=R(X-26,Y+24+i*44,16,30,"#1b2a24",{rx:2,st:out?C.cuS:C.mute,sw:out?2.5:1});
+  // VRM
+  const vr=hl(8.6,11);
+  for(let r=0;r<2;r++)for(let c=0;c<7;c++){const x=X+400+c*16,y=Y+40+r*70;s+=R(x,y,12,12,"#22262a",{rx:2,st:vr?C.cuS:"#3c4743"})+R(x,y+18,12,26,"#4a5350",{rx:3,st:vr?C.cuS:"none"})}
+  // memory
+  const mem=hl(6,8.6);
+  const mx=X+215,my=Y+105;
+  const chips=[];for(let i=0;i<4;i++){chips.push([mx-78+i*40,my-92]);chips.push([mx-78+i*40,my+62])}chips.push([mx-118,my-38],[mx-118,my+8],[mx+122,my-38],[mx+122,my+8]);
+  chips.forEach(([x,y])=>{s+=R(x-14,y,30,26,"#202528",{rx:2,st:mem?C.cuS:"#3a4440",sw:mem?2.5:1});if(mem)s+=Ln(x+1,y+(y<my?26:0),mx+(x-mx)*.35,my+(y<my?-34:34),C.cu,1.2,{op:mem*.7})});
+  // die
+  const die=hl(3.6,6);
+  s+=R(mx-50,my-50,100,100,"#3d4a45",{rx:4})+R(mx-34,my-34,68,68,"#5f6e68",{rx:2,st:die?C.cuS:"#7d8b85",sw:die?3:1});
+  s+=T(mx,my+5,"AD102",{size:13,w:700,fill:"#10130f",dir:"ltr"});
+  // power connector
+  const pw=hl(15,17.2);
+  s+=R(X+430,Y-16,70,22,"#1b1f21",{rx:3,st:pw?C.cuS:C.mute,sw:pw?2.5:1});
+  for(let i=0;i<6;i++)s+=R(X+436+i*10.5,Y-12,7,7,"#c6a74a",{rx:1});
+  // labels
+  const lab=(x,y,txt,a)=>a>0?R(x-62,y-17,124,26,"#0b1a14",{st:C.cu,op:a})+T(x,y+1,txt,{size:13,w:700,fill:C.cuS,op:a}):"";
+  s+=lab(mx,my-70,"שבב ה-GPU",die)+lab(mx+150,Y+H-12,"12 שבבי זיכרון",mem)+lab(X+455,Y+H-14,"VRM: מתח",vr)+lab(X+200,Y+H+44,"PCIe ללוח האם",pc)+lab(X+70,Y+20,"יציאות מסך",out)+lab(X+465,Y+30,"מחבר חשמל",pw);
+  // cooler on top, lifting away
+  const lift=ez(seg(t,1.6,3.4));
+  if(lift<1){const dy=-lift*260;s+=`<g transform="translate(0 ${dy})" opacity="${1-lift*.6}">`+R(X-6,Y-6,W+12,H+12,"#2a302e",{rx:14,st:"#56615c"});for(let i=0;i<26;i++)s+=Ln(X+20+i*19,Y+10,X+20+i*19,Y+H-10,"#3d4542",3);[[X+150,Y+H/2],[X+370,Y+H/2]].forEach(([x,y])=>{s+=Ci(x,y,78,"#1d2220",{st:"#56615c"});for(let k=0;k<9;k++){const a=k/9*Math.PI*2+t*3;s+=Ln(x+Math.cos(a)*16,y+Math.sin(a)*16,x+Math.cos(a+.5)*72,y+Math.sin(a+.5)*72,"#56615c",6)}s+=Ci(x,y,16,"#2a302e",{st:"#56615c"})});s+=`</g>`}
+  return s}});
+
+// 2 · transistor
+L.push({key:"transistor",chip:"הטרנזיסטור",title:"הטרנזיסטור: מתג בלי חלקים זזים",
+body:`<p><strong>הטרנזיסטור</strong> הוא אבן הבניין של כל שבב. זה מתג שבו <strong>חשמל שולט בחשמל</strong>. בסרטון רואים טרנזיסטור מסוג MOSFET בחתך:</p><p>בתוך גוש סיליקון יש שני אזורים מיוחדים, <strong>Source</strong> (מקור) ו-<strong>Drain</strong> (ניקוז). ביניהם, מעל שכבת בידוד דקה מאוד, יושב <strong>Gate</strong> (שער). כשאין מתח על השער, הזרם לא עובר והמתג כבוי.</p><p>כשמפעילים מתח על השער, השדה החשמלי מושך אלקטרונים אל פני הסיליקון, וממש מתחת לבידוד נוצרת <strong>תעלה</strong> דקה שמוליכה חשמל. עכשיו הזרם זורם מהמקור לניקוז והמתג דולק. בשבבים החדשים השער עוטף את התעלה משלושה צדדים (FinFET) או מכל הצדדים (GAA), כדי לשלוט בזרם טוב יותר.</p>`,
+facts:[["76.3B","טרנזיסטורים בשבב של RTX 4090"],["608 mm²","שטח השבב, בערך 2.5 על 2.5 ס\"מ"],["~0.2 ns","הזמן שלוקח לטרנזיסטור להחליף מצב, בערך"]],
+dur:15,caps:[[0,"חתך של טרנזיסטור: גוש סיליקון, ובתוכו שני אזורים, מקור (Source) וניקוז (Drain). מעליהם יושב השער (Gate)."],[2,"מעלים בהדרגה את המתח על השער."],[5,"השדה החשמלי מושך אלקטרונים, ומתחת לשער נוצרת תעלה דקה."],[7,"התעלה מחברת את המקור לניקוז: האלקטרונים זורמים והנורה נדלקת. המתג דולק."],[11.5,"מורידים את המתח מהשער: התעלה נעלמת והזרם נעצר. המתג כבוי."]],
+jumps:[["שער כבוי",1],["שער דולק",9.5]],
+draw(t){
+  const g=t<2?0:t<5?ez(seg(t,2,5)):t<11.5?1:1-ez(seg(t,11.5,13));
+  const ch=cl((g-.55)/.4), flow=cl((g-.85)/.15);
+  let s=grid();
+  // circuit on top: source -> lamp -> battery -> drain
+  s+=poly([[170,190],[170,70],[300,70]],flow?C.cu:C.dim,3,{op:.5+.5*flow})+poly([[350,70],[470,70],[470,190]],flow?C.cu:C.dim,3,{op:.5+.5*flow});
+  s+=glow(325,70,13,flow)+Ci(325,70,13,flow?C.cu:C.panel,{st:flow?C.cuS:C.mute})+Ci(325,70,13,C.panel,{op:1-flow});
+  s+=T(325,44,"נורה",{size:12,fill:C.mute});
+  s+=R(400,58,22,24,C.panel,{st:C.mute,rx:3})+T(411,99,"סוללה",{size:11,fill:C.mute});
+  // gate supply
+  s+=Ln(320,150,320,110,g>.05?C.cu:C.dim,3,{op:.4+.6*g})+R(286,92,68,22,C.panel,{st:g>.05?C.cu:C.dim,rx:5})+T(320,108,(g*1.0).toFixed(2)+"V",{size:13,fill:g>.05?C.cuS:C.mute,dir:"ltr"});
+  // body
+  s+=R(70,190,500,140,C.si,{rx:10,st:"#34503f"});
+  s+=T(320,318,"סיליקון (P)",{size:13,fill:C.mute});
+  s+=R(110,190,120,58,C.n,{rx:10})+R(410,190,120,58,C.n,{rx:10});
+  s+=T(170,226,"N+",{size:14,fill:"#cfe3f6",dir:"ltr"})+T(470,226,"N+",{size:14,fill:"#cfe3f6",dir:"ltr"});
+  s+=R(224,182,192,8,C.ox,{rx:2})+R(238,150,164,32,C.metal,{rx:4});
+  s+=T(320,171,"Gate",{size:13,fill:"#132019",w:700,dir:"ltr"});
+  s+=T(132,180,"Source",{size:13,fill:C.ink,dir:"ltr"})+T(508,180,"Drain",{size:13,fill:C.ink,dir:"ltr"});
+  s+=T(452,140,"בידוד",{size:11,fill:C.mute})+Ln(430,140,410,184,C.mute,1);
+  // attracted electrons and channel
+  for(let k=0;k<14;k++){const x=238+k*12,y=196+((k*37)%3)*4+(1-g)*60;s+=Ci(x,y,2.6,C.cool,{op:cl(g*1.4)*(1-flow*.7)})}
+  s+=R(226,192,188,10,C.cool,{rx:3,op:.75*ch});
+  // flowing electrons
+  if(flow>0){const path=[[170,248],[170,197],[470,197],[470,190],[470,70],[350,70]];for(let k=0;k<16;k++){const [x,y]=along(path,((t*.1)+k/16)%1);s+=Ci(x,y,3,C.cuS,{op:flow})}}
+  s+=T(320,352,ch>.5?"תעלה פתוחה: המתג דולק":"אין תעלה: המתג כבוי",{size:14,w:700,fill:ch>.5?C.cuS:C.mute});
+  return s}});
+
+// 3 · FMA
+const bitsOf=v=>{const b=new DataView(new ArrayBuffer(4));b.setFloat32(0,v);return b.getUint32(0).toString(2).padStart(32,"0")};
+L.push({key:"fma",chip:"יחידת חישוב",title:"יחידת החישוב: FMA",
+body:`<p>ב-RTX 4090 יש 16,384 "ליבות CUDA". כל אחת מהן היא בעיקר מעגל אחד: <strong>FMA</strong> (Fused Multiply-Add), שמחשב <strong>a × b + c</strong> בצעד אחד. זו הפעולה שצריך גם לחישובי אור וצבע וגם לרשתות נוירונים.</p><p>המספרים נשמרים בפורמט <strong>FP32</strong>, שתופס 32 ביטים: ביט אחד ל<strong>סימן</strong>, 8 ביטים ל<strong>חזקה</strong> (איפה הנקודה), ו-23 ביטים ל<strong>מנטיסה</strong> (הספרות עצמן). זה כמו כתיב מדעי: 1.5 × 2<sup>0</sup>.</p><p>בפנים, ה<strong>כופל</strong> הוא עץ של מאות מחברים (Full Adders, כל אחד מכ-28 טרנזיסטורים) שעובדים במקביל, אחריו יש <strong>מחבר</strong> שמוסיף את c, ובסוף מעגל <strong>עיגול</strong> שמחזיר את התוצאה ל-32 ביטים. כל השלבים עובדים כפס ייצור, ולכן יחידה כזו מסיימת FMA חדש בכל פולס שעון.</p>`,
+facts:[["16,384","יחידות FMA ב-RTX 4090"],["2.52 GHz","פולסים בשנייה בכל יחידה (בוסט)"],["~83 TFLOPS","כ-83 טריליון פעולות FP32 בשנייה"]],
+dur:16,caps:[[0,"שלושה מספרים: a, b ו-c. כל אחד נשמר כ-32 ביטים בפורמט FP32."],[3,"הביטים מתחלקים לסימן (ביט 1), חזקה (8 ביטים) ומנטיסה (23 ביטים)."],[5.5,"הכופל: עץ של מאות מחברים מכפיל את המנטיסות במקביל, ומחבר את החזקות."],[8,"המחבר מוסיף את c, ומעגל העיגול מחזיר את התוצאה ל-32 ביטים."],[11.5,"ב-GPU יש 32 יחידות כאלה שמקבלות את אותה פקודה יחד, וב-RTX 4090 יש 16,384 כאלה."]],
+state:{a:1.5,b:2,c:.75},
+controls(st){return `<span class="lbl">נסה בעצמך:</span><label>a <input id="fm-a" type="number" step="0.25" value="${st.a}"></label><label>b <input id="fm-b" type="number" step="0.25" value="${st.b}"></label><label>c <input id="fm-c" type="number" step="0.25" value="${st.c}"></label><button id="fm-go">חשב</button>`},
+bind(st,restart){const g=id=>document.getElementById(id);const go=()=>{for(const k of ["a","b","c"]){const v=parseFloat(g("fm-"+k).value);st[k]=isFinite(v)?Math.max(-9999,Math.min(9999,v)):0;g("fm-"+k).value=st[k]}restart()};g("fm-go").onclick=go;["a","b","c"].forEach(k=>g("fm-"+k).onchange=go)},
+draw(t,st){
+  let s=grid();
+  const {a,b,c}=st,r=Math.fround(Math.fround(a)*Math.fround(b)+Math.fround(c));
+  const row=(y,name,v,o)=>{const bits=bitsOf(v);let r2=T(30,y+14,name,{size:16,w:700,fill:C.ink,dir:"ltr",op:o})+T(86,y+14,String(+v.toPrecision(6)),{size:14,fill:C.cuS,dir:"ltr",op:o});
+    const split=seg(t,3,4.2);
+    for(let i=0;i<32;i++){const x=140+i*14+(i>=1?split*6:0)+(i>=9?split*6:0);const col=i===0?"#e06b6b":i<9?C.cool:C.green;r2+=R(x,y,12,20,bits[i]==="1"?col:C.panel,{rx:2,st:split>0?col:C.dim,op:o*(bits[i]==="1"?1:.9)})}
+    return r2};
+  const o0=ez(seg(t,0,1));
+  s+=row(24,"a",a,o0)+row(54,"b",b,o0)+row(84,"c",c,o0);
+  const sp=seg(t,3,4.2);
+  if(sp>0){s+=T(146,124,"סימן",{size:11,fill:"#e06b6b",op:sp})+T(214,124,"חזקה (8)",{size:11,fill:C.cool,op:sp})+T(420,124,"מנטיסה (23)",{size:11,fill:C.green,op:sp})}
+  // datapath
+  const box=(x,y,w,h,he,en,on)=>R(x,y,w,h,C.panel,{st:on?C.cu:C.dim,sw:on?2.5:1.5})+T(x+w/2,y+h/2,he,{size:14,w:700,fill:on?C.cuS:C.ink})+T(x+w/2,y+h/2+17,en,{size:10,fill:C.mute,dir:"ltr"});
+  const m=t>5.5&&t<8.5,ad=t>=8&&t<10.2,rd=t>=9.4&&t<11.5;
+  s+=box(40,150,150,64,"כופל","Multiplier",m)+box(245,150,150,64,"מחבר","Adder",ad)+box(450,150,150,64,"עיגול","Round",rd);
+  s+=Ln(190,182,245,182,C.dim,3)+Ln(395,182,450,182,C.dim,3);
+  if(m){for(let i=0;i<5;i++)for(let j=0;j<=i;j++)s+=Ci(152+i*8,160+j*9+(4-i)*4.5,2.6,C.cuS,{op:(Math.sin(t*12+i+j)+1)/2})}
+  const tok=(x0,x1,a0,a1,txt)=>{const u=ez(seg(t,a0,a1));if(t<a0)return"";const x=x0+(x1-x0)*u;return R(x-44,228,88,24,"#0b1a14",{st:C.cu,rx:12})+T(x,245,txt,{size:12,w:700,fill:C.cuS,dir:"ltr"})};
+  if(t>=5.5&&t<8.2)s+=tok(115,320,6.6,8,"a×b = "+(+Math.fround(a*b).toPrecision(6)));
+  if(t>=8.2&&t<10.3)s+=tok(320,525,8.8,10,"+c = "+(+r.toPrecision(6)));
+  if(t>=10.3&&t<11.5)s+=tok(525,525,10.3,10.4,"= "+(+r.toPrecision(6)));
+  // 32 lanes
+  if(t>=11.5){const o=ez(seg(t,11.5,12.3));for(let i=0;i<32;i++){const x=30+i*18.4,on=(Math.floor(t*2.5)%2===0);s+=R(x,272,15,34,on?C.cu:C.panel,{rx:3,st:C.cuS,op:o})}s+=T(320,334,"32 יחידות FMA, פקודה אחת: כולן מחשבות a×b+c יחד",{size:14,w:700,fill:C.cuS,op:o})}
+  else s+=T(320,300,"a × b + c = "+(+r.toPrecision(7)),{size:22,w:700,fill:t>10?C.cuS:C.mute,dir:"ltr",op:ez(seg(t,0,1))});
+  return s}});
+
+// 4 · hierarchy
+L.push({key:"layout",chip:"מבנה השבב",title:"מבנה השבב: מ-GPC עד יחידת החישוב",
+body:`<p>שבב AD102 בנוי כמו עיר שמחולקת לשכונות, רחובות ובתים:</p><p><strong>12 GPC</strong> (Graphics Processing Cluster): כל אחד הוא כמעט GPU קטן, עם מנוע Raster משלו. בתוך כל GPC יש <strong>6 TPC</strong>, ובכל TPC יש <strong>2 SM</strong>. בשבב המלא יש 144 יחידות SM, וב-RTX 4090 מופעלות 128 מהן. יצרנים מכבים חלק מהיחידות כי בשבב גדול כמעט תמיד יש כמה פגמים קטנים.</p><p>כל <strong>SM</strong> מחולק ל-<strong>4 חלקים</strong>. בכל חלק יש מתזמן Warp, מאגר אוגרים של 64 KB, <strong>32 יחידות FP32</strong> (16 מהן יכולות לעשות גם חישובים במספרים שלמים), Tensor Core אחד ויחידה לפונקציות מיוחדות כמו סינוס ושורש. בנוסף, לכל SM יש 128 KB של זיכרון L1 משותף, יחידות טקסטורה ו-RT Core.</p>`,
+facts:[["12 × 6 × 2","GPC × TPC × SM = 144 בשבב המלא"],["128","יחידות SM פעילות ב-RTX 4090"],["4 × 32","חלקים × יחידות FP32 בכל SM"]],
+dur:17,caps:[[0,"השבב כולו: 12 אשכולות GPC מסביב לזיכרון L2 של 72 MB, ובקצוות בקרי זיכרון."],[4,"נכנסים ל-GPC אחד: 6 זוגות של SM (TPC) ומנוע Raster משותף."],[8,"נכנסים ל-SM: ארבעה חלקים זהים, זיכרון L1 משותף, יחידות טקסטורה ו-RT Core."],[12,"חלק אחד של SM: מתזמן, אוגרים, 32 יחידות חישוב, Tensor Core ויחידות לטעינת נתונים."]],
+jumps:[["שבב",2],["GPC",6],["SM",10],["חלק של SM",15]],
+draw(t){
+  let s=grid();
+  const lvl=t<4?0:t<8?1:t<12?2:3,lt=t-[0,4,8,12][lvl];
+  const zin=ez(seg(lt,0,.8));
+  const wrap=(inner,o,sc)=>`<g transform="translate(320 186) scale(${sc}) translate(-320 -186)" opacity="${o}">${inner}</g>`;
+  const box=(x,y,w,h,f,txt,o={})=>R(x,y,w,h,f,{rx:o.rx??4,st:o.st||"#34503f",sw:o.sw||1.2})+(txt?T(x+w/2,y+h/2+5,txt,{size:o.size||12,w:700,fill:o.fill||C.ink,dir:o.dir}):"");
+  let g="";
+  if(lvl===0){
+    g+=box(70,30,500,312,"#16281f","",{st:C.mute});
+    for(let i=0;i<12;i++){const c=i%6,r=Math.floor(i/6);const x=84+c*80,y=44+r*170;const hot=i===2&&t>3.2;g+=box(x,y,72,120,"#1d3a2c","GPC",{st:hot?C.cu:"#3d6a52",sw:hot?3:1.2,dir:"ltr"});for(let k=0;k<12;k++)g+=R(x+8+(k%3)*20,y+30+Math.floor(k/3)*20,16,16,C.green,{rx:2,op:.55})}
+    g+=box(84,170,472,38,"#2b4d7a","L2 Cache · 72 MB",{dir:"ltr",fill:"#d6e6f7"});
+    for(let i=0;i<12;i++)g+=R(i<6?50:576,50+(i%6)*48,14,34,"#6b5a2a",{rx:2});
+  }
+  if(lvl===1){
+    g+=box(100,40,440,290,"#1d3a2c","",{st:C.cu});
+    g+=T(320,30,"GPC",{size:15,w:700,fill:C.cuS,dir:"ltr"});
+    g+=box(120,56,400,40,"#2a4a3a","מנוע Raster",{});
+    for(let i=0;i<6;i++){const x=120+(i%3)*136,y=110+Math.floor(i/3)*110;g+=box(x,y,128,100,"#14271e","",{st:"#3d6a52"});g+=T(x+64,y+14,"TPC",{size:11,fill:C.mute,dir:"ltr"});for(let k=0;k<2;k++){const hot=i===1&&k===0&&t>7.2;g+=box(x+8+k*60,y+22,54,70,"#1f4a35","SM",{st:hot?C.cu:C.green,sw:hot?3:1.2,dir:"ltr"})}}
+  }
+  if(lvl===2){
+    g+=box(90,34,460,300,"#1f4a35","",{st:C.cu});
+    g+=T(320,26,"SM",{size:15,w:700,fill:C.cuS,dir:"ltr"});
+    g+=box(110,46,420,30,"#2a4a3a","מטמון פקודות",{});
+    for(let i=0;i<4;i++){const x=110+i*106,hot=i===0&&t>11.2;g+=box(x,86,98,150,"#14271e","",{st:hot?C.cu:"#3d6a52",sw:hot?3:1.2});g+=T(x+49,104,"חלק "+(i+1),{size:12,w:700,fill:C.ink});for(let k=0;k<32;k++)g+=R(x+8+(k%8)*11,x*0+116+Math.floor(k/8)*13,9,10,C.green,{rx:1.5,op:.8});g+=box(x+8,174,82,22,"#4a3a6a","Tensor",{size:11,dir:"ltr"});g+=box(x+8,202,82,22,"#2b4d7a","אוגרים 64KB",{size:10,fill:"#d6e6f7"})}
+    g+=box(110,246,300,34,"#2b4d7a","L1 / זיכרון משותף · 128 KB",{fill:"#d6e6f7"});
+    g+=box(420,246,110,34,"#6a3a3a","RT Core",{dir:"ltr"});
+    g+=box(110,290,420,30,"#2a4a3a","4 יחידות טקסטורה",{});
+  }
+  if(lvl===3){
+    g+=box(80,30,480,310,"#14271e","",{st:C.cu});
+    g+=T(320,22,"חלק אחד של SM",{size:14,w:700,fill:C.cuS});
+    g+=box(100,44,210,40,"#3a3a24","מתזמן Warp",{})+box(330,44,210,40,"#3a3a24","שליחת פקודות (Dispatch)",{size:11});
+    g+=box(100,94,440,38,"#2b4d7a","אוגרים: 16,384 תאים של 32 ביט",{fill:"#d6e6f7",size:12});
+    for(let k=0;k<32;k++){const x=100+(k%16)*27.6,y=144+Math.floor(k/16)*42,fp=k<16;const pulse=(Math.sin(t*6+k*.4)+1)/2;g+=R(x,y,24,36,fp?C.green:"#2f8a7a",{rx:3,op:.45+.55*pulse});g+=T(x+12,y+23,fp?"FP":"I/F",{size:9,w:700,fill:"#0b1a14",dir:"ltr"})}
+    g+=box(100,236,210,40,"#4a3a6a","Tensor Core",{dir:"ltr"})+box(330,236,100,40,"#3a2a4a","SFU",{dir:"ltr"})+box(440,236,100,40,"#2a3a4a","LD/ST",{dir:"ltr"});
+    g+=T(320,300,"16 יחידות FP32 + 16 יחידות FP32 או מספרים שלמים",{size:12,fill:C.mute});
+    g+=T(320,322,"SFU: סינוס, שורש, חלוקה · LD/ST: טעינה ושמירה בזיכרון",{size:12,fill:C.mute});
+  }
+  s+=wrap(g,zin,.55+.45*zin);
+  return s}});
+
+// 5 · warp and divergence
+L.push({key:"warp",chip:"Warp ו-if",title:"Warp: 32 חוטים, פקודה אחת",
+body:`<p>ה-GPU מריץ קוד שנקרא <strong>Shader</strong> (או Kernel), ומפעיל אותו על אלפי <strong>חוטים</strong> (Threads), חוט אחד לכל פיקסל או לכל מספר. החוטים מקובצים ל-<strong>Warp</strong> של 32 חוטים. המתזמן מפענח פקודה <strong>פעם אחת</strong> ושולח אותה לכל 32 יחידות החישוב, וכל אחת מבצעת אותה על הנתונים שלה. השיטה הזו נקראת <strong>SIMT</strong>.</p><p>מה קורה כשבקוד יש <strong>if</strong>, ויש חוטים שהולכים לכיוון אחד וחוטים שהולכים לכיוון אחר? החומרה שומרת <strong>מסכה (Mask)</strong>: שורה של 32 ביטים, אחד לכל חוט. קודם רצה דרך A, והחוטים שהמסכה שלהם 0 פשוט לא כותבים תוצאה. אחר כך רצה דרך B עם המסכה ההפוכה. בסוף כולם מתאחדים שוב.</p><p>המחיר: כשה-Warp מתפצל, הוא משלם על <strong>שתי הדרכים</strong>. לכן מתכנתי GPU משתדלים שחוטים שכנים ילכו לאותו כיוון.</p>`,
+facts:[["32","חוטים ב-Warp ב-NVIDIA (ב-AMD זה 32 או 64)"],["1","פקודה מפוענחת עבור כל 32 החוטים"],["×2","זמן, כשה-Warp מתפצל לשני כיוונים"]],
+dur:15,caps:[[0,"Warp אחד: 32 חוטים, וכל אחד מקבל מספר x משלו."],[2.5,"כולם מבצעים את אותה בדיקה: האם x קטן מ-12? המסכה שומרת את התשובה של כל חוט."],[5,"דרך A: רק החוטים שהמסכה שלהם 1 עובדים, והשאר מחכים."],[8.5,"דרך B: המסכה מתהפכת, ועכשיו עובדים החוטים האחרים."],[12,"כולם מתאחדים שוב. המחיר: שתי הדרכים רצו אחת אחרי השנייה."]],
+state:{split:true},
+controls(st){return `<span class="lbl">נסה בעצמך:</span><button id="wp-s" aria-pressed="${st.split}">מתפצל</button><button id="wp-u" aria-pressed="${!st.split}">כולם לאותו כיוון</button>`},
+bind(st,restart){const go=v=>{st.split=v;document.getElementById("wp-s").setAttribute("aria-pressed",String(v));document.getElementById("wp-u").setAttribute("aria-pressed",String(!v));restart()};document.getElementById("wp-s").onclick=()=>go(true);document.getElementById("wp-u").onclick=()=>go(false)},
+draw(t,st){
+  let s=grid();
+  const N=32,lim=st.split?12:99;
+  const ph=t<2.5?0:t<5?1:t<8.5?2:t<12?3:4;
+  const mask=i=>i<lim?1:0;
+  const anyB=st.split;
+  const code=[["x = threadIdx",0],["if (x < 12)",1],["   A: color = red",2],["else",3],["   B: color = blue",3],["end",4]];
+  code.forEach(([c,p],i)=>{const on=ph===p&&!(p===3&&!anyB);const skip=p===3&&!anyB&&ph>=3;s+=R(30,24+i*26,190,22,on?"#3a2a14":C.panel,{st:on?C.cu:C.grid,rx:4});s+=T(40,40+i*26,c,{size:13,fill:skip?C.dim:on?C.cuS:C.ink,a:"start",dir:"ltr"})});
+  if(!anyB&&ph>=3)s+=T(125,200,"דרך B מדולגת: אף חוט לא צריך אותה",{size:12,fill:C.green});
+  for(let i=0;i<N;i++){
+    const x=246+(i%16)*24,y=i<16?40:150;
+    let on=0;
+    if(ph===0||ph===1||ph===4)on=1;else if(ph===2)on=mask(i);else if(ph===3)on=anyB?1-mask(i):0;
+    const col=ph===2?"#e06b6b":ph===3?C.cool:C.cu;
+    const pulse=on?(.55+.45*((Math.sin(t*8+i*.3)+1)/2)):0;
+    s+=R(x,y,20,46,on?col:C.panel,{rx:3,st:on?col:C.dim,op:on?pulse:1});
+    s+=T(x+10,y+62,String(i),{size:10,fill:C.mute,dir:"ltr"});
+    if(t>=4.2){const m=mask(i);s+=T(x+10,y+90,String(m),{size:13,w:700,fill:m?C.cuS:C.dim,dir:"ltr"})}
+  }
+  if(t>=4.2)s+=T(436,265,"המסכה (Mask): 1 = דרך A, 0 = דרך B",{size:12,fill:C.mute});
+  const cyc=Math.floor(ph<=1?ph:ph===2?2:ph===3?(anyB?3:2):anyB?4:3);
+  s+=R(246,282,380,50,C.panel,{st:C.cu});
+  s+=T(436,313,anyB?"זמן כולל: גם A וגם B, אחת אחרי השנייה":"זמן כולל: רק A, בלי פיצול",{size:15,w:700,fill:C.cuS});
+  return s}});
+// 6 · SM latency hiding
+L.push({key:"sm",chip:"לא מחכים",title:"איך ה-GPU לא מחכה לזיכרון",
+body:`<p>להביא נתון מזיכרון הכרטיס לוקח <strong>מאות פולסים</strong>. ליבת CPU מתמודדת עם זה בעזרת Cache ענק וניחושים. ה-GPU עושה משהו אחר לגמרי.</p><p>בכל SM יש <strong>מאגר אוגרים ענק</strong>, 256 KB, שמחזיק את הנתונים של עד <strong>48 Warps</strong> בבת אחת. ה-Warps הם קבוצות של 32 חוטים, ולכל אחד מהם יש אוגרים משלו. כש-Warp אחד צריך נתון מהזיכרון, ה<strong>מתזמן</strong> עובר ל-Warp אחר שמוכן לעבוד, <strong>כבר בפולס הבא</strong> ובלי לשמור או לטעון שום דבר.</p><p>כך יחידות החישוב כמעט תמיד עסוקות, וההמתנה לזיכרון "מוסתרת". אפשר ללחוץ על "Warp אחד" כדי לראות מה קורה בלי הטריק הזה: יחידות החישוב עומדות רוב הזמן.</p>`,
+facts:[["32","חוטים ב-Warp אחד, עם פקודה אחת לכולם"],["48","Warps שכל SM יכול להחזיק בבת אחת"],["256 KB","אוגרים בכל SM"]],
+dur:16,caps:[[0,"ה-SM מריץ Warp אחד: 32 חוטים מבצעים פקודה אחת על 32 יחידות החישוב."],[2.4,"Warp 1 צריך נתון מהזיכרון, וזה ייקח מאות פולסים."],[4,"במקום לחכות, המתזמן עובר מיד ל-Warp הבא שמוכן לעבוד."],[9,"כך יחידות החישוב כמעט תמיד עסוקות: ההמתנה לזיכרון 'מוסתרת'."]],
+state:{warps:6},
+controls(st){return `<span class="lbl">נסה בעצמך:</span><button id="sm-6" aria-pressed="${st.warps===6}">6 Warps</button><button id="sm-1" aria-pressed="${st.warps===1}">Warp אחד</button>`},
+bind(st,restart){const go=n=>{st.warps=n;document.getElementById("sm-6").setAttribute("aria-pressed",String(n===6));document.getElementById("sm-1").setAttribute("aria-pressed",String(n===1));restart()};document.getElementById("sm-6").onclick=()=>go(6);document.getElementById("sm-1").onclick=()=>go(1)},
+draw(t,st){
+  const M=st.warps,SLOT=.8,CYC=6,slot=Math.floor(t/SLOT),f=(t/SLOT)%1;
+  const runner=s=>(s%CYC)<M?(s%CYC):-1;
+  let used=0;for(let k=0;k<=slot;k++)if(runner(k)>=0)used++;
+  const util=used/(slot+1);
+  let s=grid();
+  s+=T(140,36,"Warps שמחכים לתורם",{size:14,w:700,fill:C.ink});
+  for(let w=0;w<6;w++){
+    const y=56+w*44;
+    if(w>=M){s+=R(30,y,220,34,C.panel,{st:C.grid,op:.5})+T(140,y+22,"(אין)",{size:12,fill:C.dim});continue}
+    const run=runner(slot)===w;
+    const last=slot-((slot-w)%CYC+CYC)%CYC;
+    const wait=run?0:cl((slot-last-1+f)/(CYC-1));
+    s+=R(30,y,220,34,C.panel,{st:run?C.cu:C.dim,sw:run?2.5:1.5});
+    s+=T(72,y+22,"Warp "+(w+1),{size:13,w:700,fill:run?C.cuS:C.ink,dir:"ltr"});
+    if(run)s+=T(180,y+22,"רץ עכשיו",{size:13,w:700,fill:C.cuS});
+    else{s+=R(120,y+12,110,10,C.grid,{rx:5})+R(120,y+12,110*wait,10,C.cool,{rx:5});s+=T(175,y+8,slot<w?"מוכן":"מחכה לזיכרון",{size:10,fill:C.mute})}
+  }
+  // scheduler arrow
+  const r=runner(slot);
+  s+=R(290,140,90,60,C.panel,{st:C.mute})+T(335,166,"מתזמן",{size:14,w:700,fill:C.ink})+T(335,184,"Scheduler",{size:10,fill:C.mute,dir:"ltr"});
+  if(r>=0)s+=Ln(250,73+r*44,290,170,C.cu,2.5);
+  s+=Ln(380,170,410,170,r>=0?C.cu:C.dim,2.5);
+  // 32 lanes
+  s+=T(512,52,"32 יחידות חישוב",{size:14,w:700,fill:C.ink});
+  for(let i=0;i<32;i++){const x=416+(i%8)*24,y=66+Math.floor(i/8)*40;const on=r>=0&&f>.1&&f<.9;s+=R(x,y,18,30,on?C.cu:C.panel,{st:on?C.cuS:C.dim,rx:3})}
+  // utilization meter
+  s+=T(512,256,"ניצול יחידות החישוב",{size:13,fill:C.mute});
+  s+=R(416,266,192,18,C.grid,{rx:9})+R(416,266,192*util,18,util>.6?C.green:C.cu,{rx:9});
+  s+=T(512,312,Math.round(util*100)+"%",{size:28,w:700,fill:util>.6?C.green:C.cuS,dir:"ltr"});
+  return s}});
+
+// 7 · memory hierarchy and GDDR6X
+L.push({key:"memory",chip:"זיכרון",title:"היררכיית הזיכרון ו-GDDR6X",
+body:`<p>ככל שזיכרון גדול יותר, הוא רחוק יותר מיחידות החישוב ואיטי יותר. לכן ל-GPU יש ארבע רמות זיכרון:</p><p><strong>אוגרים</strong>: בתוך ה-SM, ונקראים כמעט מיידית. <strong>L1 / זיכרון משותף</strong>: 128 KB לכל SM, כ-30 פולסים. <strong>L2</strong>: 72 MB משותפים לכל השבב, כמה מאות פולסים. <strong>VRAM</strong>, כלומר זיכרון GDDR6X: 24 GB בשבבים שעל הלוח, בערך 500 פולסים ויותר. (המספרים בקירוב.)</p><p>הקשר לזיכרון הוא <strong>אפיק של 384 חוטים</strong>. ב-GDDR6X כל חוט משתמש ב-<strong>PAM4</strong>: במקום שתי רמות מתח (0 ו-1) יש <strong>ארבע רמות</strong>, ולכן כל אות נושא שני ביטים: 00, 01, 10 או 11. בקצב של 21 ג'יגה-ביט בשנייה לכל חוט, זה כ-<strong>1,008 GB בשנייה</strong>.</p><p>הזיכרון עצמו הוא DRAM: טרנזיסטור אחד וקבל זעיר לכל ביט. הקבל דולף, ולכן צריך לרענן אותו כל הזמן.</p>`,
+facts:[["~1,008 GB/s","קצב זיכרון: 384 חוטים × 21 Gbps ÷ 8"],["72 MB","L2 משותף לכל השבב"],["PAM4","4 רמות מתח, 2 ביטים בכל אות"]],
+dur:19,caps:[[0,"חוט צריך נתון. הנתון כבר נמצא באוגר, ומקבלים אותו כמעט מיד."],[2.5,"הנתון ב-L1: יוצאים מהאוגרים ל-L1 של ה-SM, כ-30 פולסים."],[5.5,"הנתון ב-L2: יוצאים מה-SM אל ה-L2 המשותף, כמה מאות פולסים."],[10,"הנתון רק ב-VRAM: יוצאים מהשבב אל שבבי ה-GDDR6X שעל הלוח, כ-500 פולסים ויותר."],[13,"על החוטים בדרך ל-VRAM יש ארבע רמות מתח, PAM4, וכל רמה נושאת שני ביטים."]],
+jumps:[["אוגר",1.5],["L1",4],["L2",8],["VRAM",12],["PAM4",16]],
+draw(t){
+  let s=grid();
+  const lv=[["אוגרים","256 KB / SM",70,1],["L1 / משותף","128 KB / SM",210,30],["L2","72 MB",350,250],["VRAM GDDR6X","24 GB",510,550]];
+  lv.forEach(([n,sz,x,lat],i)=>{const w=i===3?120:110;s+=R(x-w/2,40,w,74,i===3?"#202528":C.panel,{st:C.dim});s+=T(x,70,n,{size:14,w:700,fill:C.ink});s+=T(x,92,sz,{size:11,fill:C.mute,dir:"ltr"});s+=T(x,132,"~"+lat+" פולסים",{size:11,fill:C.mute})});
+  s+=R(16,30,262,94,"none",{st:"#3d6a52",rx:10});s+=T(147,146,"בתוך ה-SM",{size:11,fill:C.green});
+  s+=Ln(125,77,155,77,C.dim,3)+Ln(265,77,295,77,C.dim,3)+Ln(405,77,450,77,C.dim,5);
+  const trips=[[0,2.5,0],[2.5,5.5,1],[5.5,10,2],[10,19,3]];
+  let lat=0;
+  for(const [a,b,k] of trips){if(t<a||t>=b)continue;
+    const mid=(a+b)/2,go=seg(t,a+.3,mid),back=seg(t,mid,b-.4);
+    const xs=lv.slice(0,k+1).map(l=>l[2]);const path=xs.map(x=>[x,77]);
+    if(k===0){s+=Ci(70,77,9,C.cuS,{op:1-back})}else{const u=t<mid?ez(go):1-ez(back);const [x,y]=along(path,u);s+=Ci(x,y,8,C.cuS)}
+    const L2=lv[k][3];lat=Math.round(L2*cl((t-a)/(b-a-.4)));
+    s+=R(200,160,240,40,C.panel,{st:C.cu})+T(320,186,"זמן המתנה: "+lat+" פולסים",{size:15,w:700,fill:C.cuS});
+    if(k===3&&t>=13){
+      const o=ez(seg(t,13,13.8));
+      s+=T(320,226,"אות PAM4 על חוט אחד (4 רמות = 2 ביטים)",{size:13,fill:C.ink,op:o});
+      const lvY=[330,306,282,258],labs=["00","01","10","11"];
+      labs.forEach((l,i)=>{s+=Ln(80,lvY[i],600,lvY[i],C.grid,1,{op:o})+T(56,lvY[i]+4,l,{size:12,fill:C.mute,dir:"ltr",op:o})});
+      const seq=[2,0,3,1,1,3,0,2,3,0,1,2,0,3];const pts=[];const W=520/seq.length;const shift=(t-13)*W*1.2;
+      seq.forEach((v,i)=>{const x0=80+i*W;pts.push([x0,lvY[v]],[x0+W,lvY[v]])});
+      const vis=pts.filter(p=>p[0]<=80+shift);if(vis.length>1){vis.push([Math.min(600,80+shift),vis[vis.length-1][1]]);s+=poly(vis,C.cu,3,{op:o})}
+      seq.forEach((v,i)=>{const x=80+i*W+W/2;if(x<80+shift)s+=T(x,248-4,labs[v],{size:11,fill:C.cuS,dir:"ltr",op:o})});
+    }
+  }
+  return s}});
+
+// 8 · tensor cores
+L.push({key:"tensor",chip:"Tensor Cores",title:"Tensor Cores: מטריצה שלמה בבת אחת",
+body:`<p>רשתות נוירונים, כמו אלה שמאחורי ChatGPT או DLSS, הן בעיקר <strong>כפל מטריצות</strong>: טבלאות גדולות של מספרים שמכפילים זו בזו. כל תא בתוצאה הוא סכום של הרבה מכפלות.</p><p>יחידת FP32 רגילה מחשבת <strong>מכפלה אחת</strong> בכל פולס. כדי להכפיל שתי מטריצות של 4 על 4 צריך 64 מכפלות, כלומר 64 פולסים ביחידה אחת.</p><p><strong>Tensor Core</strong> הוא מעגל שבנוי לזה במיוחד: מערך של כופלים ומחברים שמחשב <strong>בלוק שלם</strong> של מטריצה בפעולה אחת. הוא עובד במספרים קצרים יותר (FP16, FP8), שדורשים פחות טרנזיסטורים, ומספיקים לרשתות נוירונים. בכל SM יש 4 כאלה, ו-512 בכל ה-RTX 4090. (בסרטון ההמחשה מפושטת לבלוק של 4 על 4.)</p>`,
+facts:[["512","Tensor Cores ב-RTX 4090"],["~660 TFLOPS","פעולות FP8 בשנייה, בערך"],["~83 TFLOPS","לעומת FP32 רגיל ביחידות ה-CUDA"]],
+dur:15,caps:[[0,"שתי מטריצות של 4 על 4, A ו-B. כל תא בתוצאה C הוא סכום של 4 מכפלות."],[2,"Tensor Core: כל 64 המכפלות והסכומים בפעולה אחת, וכל C מוכן."],[3.5,"יחידת FP32 רגילה: מכפלה אחת בכל פולס, ותא אחרי תא."],[12,"64 פולסים מול פעולה אחת. לכן כל עבודה של בינה מלאכותית רצה על Tensor Cores."]],
+draw(t){
+  let s=grid();
+  const mat=(x,y,sz,fill,label,cellOn)=>{let r=T(x+2*sz,y-10,label,{size:13,w:700,fill:C.ink,dir:"ltr"});for(let i=0;i<4;i++)for(let j=0;j<4;j++){const on=cellOn?cellOn(i,j):1;r+=R(x+j*sz,y+i*sz,sz-3,sz-3,on?fill:C.panel,{rx:3,st:C.dim,op:on?.85:1})}return r};
+  // tensor panel (right)
+  s+=R(330,20,300,250,"#151f2a",{st:"#4a3a6a",rx:10})+T(480,44,"Tensor Core",{size:15,w:700,fill:"#c9b6ff",dir:"ltr"});
+  const tz=t>=2;const flash=seg(t,2,2.3)*(1-seg(t,2.3,3));
+  s+=mat(345,80,22,"#8a6fe0","A",null)+mat(445,80,22,"#8a6fe0","B",null)+mat(545,80,20,"#c9b6ff","C",()=>tz);
+  if(flash>0)s+=R(540,74,90,90,"#c9b6ff",{rx:6,op:.4*flash});
+  s+=T(480,200,tz?"פעולה אחת":"מוכן",{size:22,w:700,fill:tz?"#c9b6ff":C.mute});
+  s+=T(480,228,"64 מכפלות וחיבורים במקביל",{size:12,fill:C.mute});
+  // scalar panel (left)
+  s+=R(10,20,310,250,C.panel,{st:C.dim,rx:10})+T(165,44,"יחידת FP32 רגילה",{size:15,w:700,fill:C.ink});
+  const k=Math.floor(cl((t-3.5)/8.2)*64);
+  const cell=Math.floor(k/4);
+  s+=mat(25,80,22,C.cool,"A",(i,j)=>t>=3.5&&k<64&&i===Math.floor(cell/4))+mat(125,80,22,C.cool,"B",(i,j)=>t>=3.5&&k<64&&j===cell%4)+mat(225,80,20,C.cu,"C",(i,j)=>i*4+j<cell||(k>=64));
+  s+=T(165,200,t<3.5?"0 פולסים":k+" פולסים",{size:22,w:700,fill:C.cuS});
+  s+=T(165,228,"מכפלה אחת בכל פולס",{size:12,fill:C.mute});
+  // bar
+  const bw=540;s+=R(50,294,bw,18,C.grid,{rx:9})+R(50,294,bw*Math.min(1,k/64),18,C.cu,{rx:9})+R(50,320,Math.max(4,bw/64),18,"#8a6fe0",{rx:9,op:tz?1:.3});
+  s+=T(320,352,"פס כתום: FP32 רגיל · פס סגול: Tensor Core",{size:12,fill:C.mute});
+  return s}});
+
+// 9 · RT cores
+L.push({key:"rt",chip:"RT Cores",title:"RT Cores: קרני אור בחומרה",
+body:`<p><strong>Ray Tracing</strong> מחשב תמונה כמו שאור עובד באמת: שולחים "קרן" מהמצלמה דרך כל פיקסל, ובודקים במה היא פוגעת, ומשם לאן האור ממשיך (צל, השתקפות).</p><p>הבעיה: בסצנה יש מיליוני משולשים, ואי אפשר לבדוק את כולם. לכן המשולשים מאורגנים ב<strong>עץ של קופסאות</strong> (BVH): קופסה גדולה שמכילה קופסאות קטנות יותר, וכן הלאה. אם הקרן לא פוגעת בקופסה, מדלגים על <strong>כל</strong> מה שבתוכה.</p><p><strong>RT Core</strong> הוא מעגל שמבצע בחומרה את שתי הבדיקות האלה: "האם הקרן חוצה את הקופסה?" ו"האם היא חוצה את המשולש?". בלי RT Core, כל בדיקה כזו הייתה דורשת עשרות פקודות ביחידות הרגילות. בכל SM יש RT Core אחד, כלומר 128 ב-RTX 4090.</p>`,
+facts:[["128","RT Cores ב-RTX 4090"],["BVH","עץ קופסאות שמדלג על רוב הסצנה"],["2","בדיקות בחומרה: קופסה ומשולש"]],
+dur:16,caps:[[0,"קרן יוצאת מהמצלמה, דרך פיקסל אחד, אל הסצנה."],[2.5,"בדיקה 1: הקרן פוגעת בקופסה הגדולה, אז ממשיכים פנימה."],[5,"שתי קופסאות: הקרן מפספסת את השמאלית, ומדלגים על כל מה שבתוכה."],[8,"בתוך הקופסה הימנית בודקים את המשולשים. יש פגיעה!"],[11,"מנקודת הפגיעה שולחים קרן נוספת אל מקור האור, כדי לבדוק אם הנקודה בצל."]],
+draw(t){
+  let s=grid();
+  const cam=[40,200],hit=[452,186],light=[560,40];
+  s+=`<polygon points="${cam[0]-14},${cam[1]-12} ${cam[0]+14},${cam[1]} ${cam[0]-14},${cam[1]+12}" fill="${C.ink}"/>`+T(40,234,"מצלמה",{size:12,fill:C.mute});
+  s+=glow(light[0],light[1],12,1)+Ci(light[0],light[1],12,C.cu)+T(light[0],light[1]+32,"אור",{size:12,fill:C.mute});
+  const root=[170,80,420,230],L1=[180,100,120,190],R1=[330,90,250,210];
+  const st=(a)=>t>=a;
+  const boxCol=(on,miss)=>miss?"#e06b6b":on?C.cu:C.mute;
+  s+=R(root[0],root[1],root[2],root[3],"none",{st:boxCol(st(2.5),0),sw:st(2.5)&&t<5?3:1.5,rx:4});
+  const missL=st(5);
+  s+=R(L1[0],L1[1],L1[2],L1[3],"none",{st:boxCol(0,missL),sw:missL?2.5:1.5,rx:4,op:missL?.9:.7});
+  s+=R(R1[0],R1[1],R1[2],R1[3],"none",{st:boxCol(st(5),0),sw:st(5)&&t<8?3:1.5,rx:4});
+  const tri=(pts,c,o=1)=>`<polygon points="${pts.map(p=>p.join(",")).join(" ")}" fill="${c}" opacity="${o}"/>`;
+  s+=tri([[200,250],[260,170],[280,270]],"#3b5a4d",missL?.35:1)+tri([[220,130],[280,110],[250,180]],"#3b5a4d",missL?.35:1);
+  if(missL)s+=Ln(190,110,290,280,"#e06b6b",2.5,{op:.8})+Ln(290,110,190,280,"#e06b6b",2.5,{op:.8});
+  const hitOn=st(8);
+  s+=tri([[430,140],[520,200],[420,250]],hitOn?C.cu:"#3b5a4d",1)+tri([[350,240],[410,290],[340,290]],"#3b5a4d",t>=8?.5:1);
+  // primary ray
+  const u=ez(seg(t,0,2.2));const end=[cam[0]+(hit[0]-cam[0])*u,cam[1]+(hit[1]-cam[1])*u];
+  s+=Ln(cam[0],cam[1],end[0],end[1],C.cuS,2.5);
+  if(hitOn)s+=glow(hit[0],hit[1],6,1)+Ci(hit[0],hit[1],6,C.cuS);
+  if(st(11)){const v=ez(seg(t,11,12.5));s+=Ln(hit[0],hit[1],hit[0]+(light[0]-hit[0])*v,hit[1]+(light[1]-hit[1])*v,C.cu,2,{dash:"6 6"});if(v>=1)s+=T(510,128,"מואר!",{size:14,w:700,fill:C.cuS})}
+  const tests=(st(2.5)?1:0)+(st(5)?2:0)+(st(8)?2:0)+(st(11)?1:0);
+  s+=R(190,320,260,32,C.panel,{st:C.cu})+T(320,341,"בדיקות שבוצעו: "+tests,{size:14,w:700,fill:C.cuS});
+  return s}});
+
+// 10 · to the screen
+L.push({key:"screen",chip:"עד המסך",title:"מהשבב עד המסך",
+body:`<p>ככה הכל מתחבר לתמונה על המסך:</p><p><strong>1. ה-CPU</strong> מכין רשימה של משולשים ופקודות ציור, ושולח אותה ל-GPU דרך חריץ <strong>PCIe</strong>. <strong>2. Vertex Shader:</strong> ה-GPU מחשב איפה כל פינה של כל משולש נמצאת על המסך. <strong>3. Rasterization:</strong> מעגל קבוע בשבב מסמן אילו פיקסלים המשולש מכסה. <strong>4. Pixel Shader:</strong> אלפי חוטים מחשבים את הצבע של כל פיקסל במקביל, בקבוצות של 32. <strong>5.</strong> התמונה נכתבת לזיכרון הכרטיס, ומשם יוצאת בכבל <strong>HDMI</strong> או <strong>DisplayPort</strong> אל המסך.</p><p>כל זה קורה <strong>60 עד 240 פעמים בשנייה</strong>, לכמעט 8.3 מיליון פיקסלים במסך 4K. הכרטיס צורך עד 450 וואט, וכמעט כולם הופכים לחום.</p>`,
+facts:[["8.3M","פיקסלים במסך 4K"],["~1 TB/s","קצב הזיכרון של RTX 4090 (GDDR6X, 384 ביט)"],["~32 GB/s","קצב חריץ PCIe 4.0 x16 לכל כיוון"]],
+dur:17,caps:[[0,"ה-CPU שולח ל-GPU משולש לציור, דרך חריץ PCIe."],[3,"Vertex Shader: ה-GPU מחשב איפה שלוש הפינות של המשולש נמצאות על המסך."],[6,"Rasterization: מסמנים כל פיקסל שמרכזו נמצא בתוך המשולש."],[9.5,"Pixel Shader: כל קבוצה של 32 חוטים צובעת 32 פיקסלים בבת אחת."],[13.5,"התמונה המוכנה יוצאת בכבל אל המסך. וככה 60 פעמים בשנייה ויותר."]],
+draw(t){
+  let s=grid();
+  // CPU, bus, GPU
+  s+=R(20,140,80,70,C.panel,{st:C.mute})+T(60,180,"CPU",{size:16,w:700,fill:C.ink,dir:"ltr"});
+  s+=Ln(100,175,140,175,C.dim,6)+T(120,166,"PCIe",{size:10,fill:C.mute,dir:"ltr"});
+  s+=R(140,120,120,110,C.panel,{st:C.green})+T(200,170,"GPU",{size:16,w:700,fill:C.ink,dir:"ltr"});
+  const step=t<3?"":t<6?"Vertex":t<9.5?"Raster":t<13.5?"Pixel":"Output";
+  if(step)s+=T(200,194,step,{size:12,fill:C.green,dir:"ltr"});
+  if(t<3){const u=seg(t,.3,2.6);s+=Ci(100+40*u,175,6,C.cuS,{op:u<1?1:0})}
+  // pixel grid
+  const gx=290,gy=70,cs=15,cols=16,rows=12;
+  const V=[[2,10.5],[14,8.5],[7.5,1]];
+  const ins=(px,py)=>{const [a,b,c]=V;const d=(p,q,r)=>(p[0]-r[0])*(q[1]-r[1])-(q[0]-r[0])*(p[1]-r[1]);const P=[px,py];const d1=d(P,a,b),d2=d(P,b,c),d3=d(P,c,a);const n=(d1<0)||(d2<0)||(d3<0),p=(d1>0)||(d2>0)||(d3>0);return !(n&&p)};
+  const cells=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)if(ins(c+.5,r+.5))cells.push([c,r]);
+  const rast=seg(t,6,9.5),shadeN=t<9.5?0:Math.min(cells.length,Math.floor(seg(t,9.5,12.8)*Math.ceil(cells.length/32)+ (t>=9.5?1:0))*32);
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)s+=R(gx+c*cs,gy+r*cs,cs-1.5,cs-1.5,"#11241c",{rx:2});
+  cells.forEach(([c,r],i)=>{const k=i/cells.length;
+    if(k<rast&&i>=shadeN)s+=R(gx+c*cs,gy+r*cs,cs-1.5,cs-1.5,"none",{st:C.green,rx:2,sw:1.5});
+    if(i<shadeN){const v=.35+.65*(1-r/rows)*(.6+.4*c/cols);s+=R(gx+c*cs,gy+r*cs,cs-1.5,cs-1.5,C.cu,{rx:2,op:v})}});
+  if(t>=3){const o=ez(seg(t,3,4.5));const P=V.map(([x,y])=>[gx+x*cs,gy+y*cs]);s+=`<polygon points="${P.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${C.ink}" stroke-width="1.5" opacity="${o*(t<9.5?1:.35)}"/>`;P.forEach(([x,y])=>s+=Ci(x,y,5,C.cuS,{op:o}))}
+  if(t>9.5&&t<13.5)s+=T(gx+cols*cs/2,gy+rows*cs+26,"קבוצות של 32: "+Math.ceil(shadeN/32)+" / "+Math.ceil(cells.length/32),{size:13,fill:C.cuS});
+  // cable to monitor
+  if(t>=13.5){const u=seg(t,13.5,15.2);s+=Ln(200,230,200,300,C.dim,4)+Ln(200,300,540,300,C.dim,4);const [x,y]=along([[200,230],[200,300],[540,300]],u);if(u<1)s+=Ci(x,y,6,C.cuS);s+=T(370,292,"HDMI / DisplayPort",{size:11,fill:C.mute,dir:"ltr"});
+    const o=seg(t,15,16);s+=R(510,240,110,76,"#0a1310",{st:C.ink,rx:6})+R(560,316,10,12,C.mute,{rx:1})+R(540,328,50,5,C.mute,{rx:2});s+=`<polygon points="520,305 605,296 562,250" fill="${C.cu}" opacity="${o}"/>`}
+  return s}});
+
+// 11 · power and heat
+L.push({key:"power",chip:"חשמל וחום",title:"חשמל וחום: מאיפה באים 450 וואט",
+body:`<p>ספק הכוח נותן <strong>12 וולט</strong>, אבל הטרנזיסטורים בשבב עובדים בכ-<strong>1 וולט</strong>. המרה כזו עושים מעגלי <strong>VRM</strong> (Voltage Regulator Module).</p><p>כל "פאזה" של VRM היא זוג טרנזיסטורי הספק (MOSFET) שנפתחים ונסגרים מאות אלפי פעמים בשנייה, יחד עם <strong>סליל</strong> שמחליק את הזרם וקבלים שמייצבים אותו. הפאזות עובדות <strong>בתורות</strong>, כל אחת בזמן אחר, כך שהזרם הכולל חלק. בכרטיס כמו RTX 4090 יש כ-20 פאזות ויותר.</p><p>חשבון פשוט: 450 וואט ב-1 וולט הם <strong>יותר מ-400 אמפר</strong>, זרם עצום. כמעט כל האנרגיה הזו הופכת ל<strong>חום</strong> בתוך השבב: בכל פעם שטרנזיסטור מחליף מצב, הוא טוען ופורק קיבול זעיר. ההספק הוא בערך <strong>C × V² × f</strong>, ולכן מורידים מתח כשאפשר. את החום מוציאים צינורות חום, צלעות ומאווררים.</p>`,
+facts:[["12 V → ~1 V","המרת מתח ב-VRM"],[">400 A","זרם לשבב בעומס מלא"],["C·V²·f","ההספק הדינמי של שבב"]],
+dur:15,caps:[[0,"12 וולט נכנסים מספק הכוח דרך מחבר החשמל."],[2.5,"פאזות ה-VRM נפתחות ונסגרות בתורות, וכל אחת מעבירה חלק מהזרם."],[6,"הסלילים מחליקים את הזרם, ויוצא כ-1 וולט יציב לשבב."],[9,"יותר מ-400 אמפר נכנסים לשבב, וכמעט הכל הופך לחום."],[12,"המאוורר וצלעות הקירור מוציאים את החום החוצה."]],
+draw(t){
+  let s=grid();
+  // input
+  s+=R(20,150,70,60,C.panel,{st:C.mute})+T(55,176,"12V",{size:16,w:700,fill:C.cuS,dir:"ltr"})+T(55,196,"ספק",{size:11,fill:C.mute});
+  s+=Ln(90,180,120,180,C.cu,4);
+  // phases
+  const P=8,on=Math.floor(t*6)%P,act=t>=2.5;
+  for(let i=0;i<P;i++){const y=40+i*36,hot=act&&i===on;
+    s+=Ln(120,40,120,40+(P-1)*36,C.cu,3)+Ln(120,y,150,y,C.dim,2);
+    s+=R(150,y-12,26,24,hot?C.cu:"#22262a",{rx:3,st:hot?C.cuS:"#3c4743"});
+    s+=T(163,y+4,"Q",{size:10,w:700,fill:hot?"#1b0d03":C.mute,dir:"ltr"});
+    let coil="";for(let k=0;k<5;k++)coil+=`<path d="M${190+k*10} ${y} q5 -10 10 0" fill="none" stroke="${t>=6?C.cuS:C.mute}" stroke-width="2"/>`;s+=Ln(176,y,190,y,C.dim,2)+coil+Ln(240,y,268,y,C.dim,2);
+  }
+  s+=Ln(268,40,268,40+(P-1)*36,t>=6?C.cu:C.dim,4);
+  s+=T(200,322,"8 מתוך כ-20 פאזות",{size:12,fill:C.mute});
+  // output to die
+  s+=Ln(268,180,330,180,t>=6?C.cu:C.dim,6);
+  s+=R(276,140,52,24,C.panel,{st:C.cu,op:t>=6?1:.3})+T(302,157,"~1.0V",{size:12,w:700,fill:C.cuS,dir:"ltr",op:t>=6?1:.3});
+  const heat=ez(seg(t,9,11));
+  s+=R(330,120,120,120,"#3d4a45",{rx:6})+R(346,136,88,88,"#5f6e68",{rx:3});
+  s+=R(346,136,88,88,"#ff6a2a",{rx:3,op:.55*heat});
+  s+=T(390,186,"GPU",{size:15,w:700,fill:"#10130f",dir:"ltr"});
+  const amps=Math.round(430*seg(t,8,10));
+  s+=R(330,256,120,32,C.panel,{st:C.cu})+T(390,277,amps+" A",{size:16,w:700,fill:C.cuS,dir:"ltr"});
+  // heat waves
+  for(let k=0;k<3;k++){const y0=110-((t*30+k*18)%50);s+=`<path d="M${360+k*24} ${y0+10} q6 -8 0 -16 q-6 -8 0 -16" fill="none" stroke="#ff8a4a" stroke-width="2.5" opacity="${heat*.8}"/>`}
+  // fan and fins
+  const fan=t>=12?(t-12)*14:0;
+  for(let i=0;i<8;i++)s+=R(470+i*9,70,5,220,"#3d4542",{rx:2});
+  const fx=560,fy=180;s+=Ci(fx,fy,62,"#1d2220",{st:"#56615c"});for(let k=0;k<7;k++){const a=k/7*Math.PI*2+fan;s+=Ln(fx+Math.cos(a)*12,fy+Math.sin(a)*12,fx+Math.cos(a+.6)*56,fy+Math.sin(a+.6)*56,"#7f958b",7)}s+=Ci(fx,fy,12,"#2a302e",{st:"#56615c"});
+  s+=T(560,272,"מאוורר",{size:12,fill:C.mute});
+  if(t>=9)s+=T(390,316,Math.round(450*heat)+" W הופכים לחום",{size:14,w:700,fill:"#ff9a5a"});
+  return s}});
+
+// 12 · gaming card vs AI server chip
+const VS={game:{name:"RTX 5090",sub:"הכרטיס החזק למשחקים",mem:32,bw:1.79,wires:"512 חוטים",bwT:"1.8 TB/s",link:"PCIe · 64 GB/s",watt:575,acc:C.cu,accS:C.cuS},
+          ai:{name:"B300",sub:"שבב בשרתי AI",mem:288,bw:8,wires:"8,192 חוטים",bwT:"8 TB/s",link:"NVLink · 1,800 GB/s",watt:1200,acc:"#8a6fe0",accS:"#c9b6ff"}};
+const fitTxt=(k,gb)=>{const s=VS[k],n=Math.ceil(gb/(s.mem*.9));return n<=1?{ok:true,n:1,tps:Math.round(s.bw*1000/gb)}:{ok:false,n}};
+L.push({key:"versus",chip:"משחקים מול AI",title:"כרטיס משחקים מול השבב של Claude ו-ChatGPT",
+body:`<p>מימין: <strong>RTX 5090</strong>, הכרטיס החזק ביותר למשחקים. משמאל: שבב לשרתי AI ממשפחת <strong>NVIDIA Blackwell</strong> (B200/B300), מהסוג ש-ChatGPT רץ עליו. Claude רץ על שילוב של שבבי NVIDIA, <strong>TPU</strong> של Google ו-<strong>Trainium</strong> של Amazon, שבנויים באותו רעיון. שני השבבים בסרטון מאותו דור ובאותה טכנולוגיה, אבל נבנו למטרות שונות.</p><p><strong>הזיכרון הוא ההבדל הגדול.</strong> בכרטיס המשחקים, 16 שבבי GDDR7 יושבים על הלוח מסביב לשבב ומחוברים ב-512 חוטים. בשבב ה-AI, זיכרון <strong>HBM</strong> בנוי כערימות של שבבי זיכרון אחד על השני, צמודות לשבב באותה אריזה, על שכבת סיליקון דקה שמאפשרת כ-8,000 חוטים. כל מילה שמודל כותב דורשת לקרוא את כל המשקלים שלו מהזיכרון, ולכן המהירות תלויה בעיקר ברוחב הזה.</p><p><strong>מודל גדול לא נכנס לשבב אחד.</strong> לכן מחברים 72 שבבים בארון אחד ב-<strong>NVLink</strong>, מהיר פי 28 מ-PCIe, והם עובדים כמו שבב אחד ענק. לכרטיס המשחקים אין חיבור כזה.</p><p><strong>חשמל וחום:</strong> 575 וואט אפשר לקרר באוויר. שבב AI צורך כ-1,000 עד 1,400 וואט, וארון שלם כ-120 קילוואט, ולכן מקררים אותו במים שזורמים על השבב.</p><p class="note">המספרים מעוגלים. החברות לא מפרסמות על איזה שבב רצה כל שיחה או כמה גדולים המודלים שלהן; גודלי המודלים בניסוי הם דוגמה, במשקל של בייט אחד לכל פרמטר (FP8).</p>`,
+facts:[["32 GB מול 288 GB","זיכרון על השבב"],["1.8 מול 8 TB/s","מהירות הזיכרון"],["575 W מול ~1,200 W","חשמל לשבב אחד"],["72","שבבים בארון שעובדים יחד"]],
+dur:26,state:{model:70},
+caps:[[0,"מימין כרטיס המשחקים, משמאל שבב השרתים. שניהם מאותו דור, Blackwell."],[3,"בכרטיס המשחקים 16 שבבי זיכרון מסביב. בשבב ה-AI שני שבבי חישוב ושמונה ערימות HBM צמודות."],[6,"הנתונים זורמים מהזיכרון. בשבב ה-AI הנתיב רחב בערך פי 16, והזרימה מהירה פי 4.5."],[11,"מודל שפה צריך להיכנס לזיכרון. בכרטיס המשחקים יש \u206632 GB\u2069, ובשבב ה-AI עד \u2066288 GB\u2069."],[16,"שבבי AI מחוברים זה לזה ב-NVLink ועובדים יחד, 72 בארון. כרטיס המשחקים מדבר רק עם המעבד, דרך PCIe."],[21,"575 וואט מקוררים באוויר. שבב AI צורך יותר מפי 2, ומקררים אותו במים."]],
+jumps:[["זיכרון",3.5],["זרימה",7],["מודל",12],["חיבורים",17],["חשמל",22]],
+controls(st){return `<span class="lbl">גודל מודל:</span>`+[[8,"8B"],[70,"70B"],[400,"400B"]].map(([v,n])=>`<button id="vs-${v}" aria-pressed="${st.model===v}" dir="ltr">${n}</button>`).join("")+`<span class="lbl" style="margin-inline-start:8px">קפוץ אל:</span>`+this.jumps.map(([n],i)=>`<button data-j="${i}">${n}</button>`).join("")},
+bind(st){[8,70,400].forEach(v=>{const b=document.getElementById("vs-"+v);b.onclick=()=>{st.model=v;[8,70,400].forEach(w=>document.getElementById("vs-"+w).setAttribute("aria-pressed",String(w===v)));const j=document.querySelector('#try [data-j="2"]');if(j)j.click()}})},
+draw(t,st){
+  let s=grid();
+  const ph=[seg(t,0,1),seg(t,6,6.6)*(1-seg(t,11,11.5)),seg(t,11,11.6)*(1-seg(t,16,16.5)),seg(t,16,16.6)*(1-seg(t,21,21.5)),seg(t,21,21.6)];
+  const pkgOp=1-.92*cl(ph[2]+ph[3]+ph[4]);
+  const side=(x0,k)=>{
+    const S=VS[k],cx=x0+150,o0=ez(ph[0]);let g="";
+    g+=R(x0,8,300,344,k==="ai"?"#141d29":C.panel,{rx:10,st:k==="ai"?"#4a3a6a":C.dim});
+    g+=T(cx,32,S.name,{size:17,w:700,fill:S.accS,dir:"ltr"})+T(cx,50,S.sub,{size:11,fill:C.mute});
+    // ---- package drawing (top) ----
+    let p="";const ux=x0+40,uy=62;
+    if(k==="game"){
+      p+=R(ux,uy,220,124,"#164a35",{rx:6,st:"#1f6b4b"});
+      const dx=cx-32,dy=uy+30;
+      const chipsG=[];for(let i=0;i<5;i++){chipsG.push([ux+22+i*38,uy+6]);chipsG.push([ux+22+i*38,uy+100])}for(let i=0;i<3;i++){chipsG.push([ux+6,uy+30+i*22]);chipsG.push([ux+192,uy+30+i*22])}
+      const fl=seg(t,6,7);
+      chipsG.forEach(([x,y],i)=>{p+=Ln(x+11,y+9,cx,dy+32,C.cu,1,{op:.25+.5*fl});p+=R(x,y,22,18,"#1d2220",{rx:2,st:"#e8b880",sw:1})});
+      p+=R(dx,dy,64,64,"#3d4a45",{rx:4})+R(dx+8,dy+8,48,48,"#7e8f88",{rx:2})+T(cx,dy+37,"GB202",{size:10,w:700,fill:"#10130f",dir:"ltr"});
+      if(fl>0)chipsG.forEach(([x,y],i)=>{const u=((t*1.1+i*.13)%1);p+=Ci(x+11+(cx-x-11)*u,y+9+(dy+32-y-9)*u,2.4,S.accS,{op:fl})});
+      p+=T(cx,uy+142,"GDDR7 על הלוח, מסביב לשבב",{size:11,fill:C.mute});
+    }else{
+      p+=R(ux,uy,220,124,"#2a2f3a",{rx:6,st:"#4c5566"})+R(ux+14,uy+10,192,104,"#3a4152",{rx:4});
+      const dies=[cx-54,cx+2];
+      dies.forEach((x,i)=>{p+=R(x,uy+36,52,52,"#55606f",{rx:3})+R(x+5,uy+41,42,42,"#8a95a6",{rx:2})});
+      p+=R(cx-3,uy+52,6,20,S.accS,{rx:1,op:.9});
+      const hb=[];dies.forEach(x=>{hb.push([x+2,uy+14]);hb.push([x+28,uy+14]);hb.push([x+2,uy+92]);hb.push([x+28,uy+92])});
+      const fl=seg(t,6,7);
+      hb.forEach(([x,y])=>{for(let l=0;l<4;l++)p+=R(x,y+l*4.5,22,4,l%2?"#6b5aa8":"#8a6fe0",{rx:1});const ty=y<uy+50?y+18:y;const dy2=y<uy+50?uy+36:uy+88;for(let w=0;w<5;w++)p+=Ln(x+3+w*4,ty,x+3+w*4,dy2,S.accS,1,{op:.25+.5*fl})});
+      if(fl>0)hb.forEach(([x,y],i)=>{for(let w=0;w<3;w++){const u=((t*4.9+i*.17+w*.33)%1);const top=y<uy+50,ya=top?y+18:y,yb=top?uy+36:uy+88;p+=Ci(x+5+w*6,ya+(yb-ya)*u,2,"#fff",{op:fl})}});
+      p+=T(cx,uy+142,"HBM: ערימות זיכרון באותה אריזה",{size:11,fill:C.mute});
+    }
+    g+=`<g opacity="${o0*pkgOp}">${p}</g>`;
+    // ---- lower area: one panel per phase ----
+    const ly=226;
+    if(ph[1]>0){const o=ez(ph[1]);
+      g+=T(cx,ly+4,S.wires+" לזיכרון",{size:13,w:700,fill:C.ink,op:o});
+      g+=R(x0+30,ly+18,240,k==="ai"?44:12,C.grid,{rx:k==="ai"?8:6,op:o,st:S.acc});
+      const n=k==="ai"?36:8,sp=k==="ai"?.45:.1;for(let i=0;i<n;i++){const u=((t*sp+i/n)%1),row=k==="ai"?i%6:0;g+=Ci(x0+34+u*232,ly+(k==="ai"?24+row*6.5:24),k==="ai"?2.2:2.6,S.accS,{op:o})}
+      g+=T(cx,ly+(k==="ai"?92:62),S.bwT,{size:24,w:700,fill:S.accS,dir:"ltr",op:o});
+    }
+    if(ph[2]>0){const o=ez(ph[2]),gb=st.model,f=fitTxt(k,gb),W=240,sc=W/Math.max(S.mem,gb),cw=S.mem*sc,mw=gb*sc,X=x0+30,Y=ly-20;
+      const grow=ez(seg(t,12,14));
+      g+=T(x0+270,Y-14,"זיכרון השבב",{size:13,w:700,fill:C.ink,a:"start",op:o})+T(X,Y-14,S.mem+" GB",{size:13,w:700,fill:S.accS,a:"start",dir:"ltr",op:o});
+      g+=R(X,Y,W,34,"#0e1612",{rx:5,op:o});
+      g+=R(X,Y,cw,34,"#1d2a24",{rx:5,st:S.acc,sw:2,op:o});
+      const fill=mw*grow,inW=Math.min(fill,cw);
+      g+=R(X+3,Y+6,Math.max(2,inW-6),22,C.green,{rx:3,op:o*.9});
+      if(fill>cw)g+=R(X+cw,Y+6,fill-cw-3,22,"#e06b6b",{rx:3,op:o*.9});
+      g+=T(x0+270,Y+54,"המודל",{size:12,fill:C.mute,a:"start",op:o})+T(X,Y+54,gb+" GB",{size:12,w:700,fill:C.ink,a:"start",dir:"ltr",op:o});
+      const r=seg(t,14,14.6)*o;
+      if(f.ok){g+=T(cx,ly+70,"נכנס לשבב אחד",{size:17,w:700,fill:C.green,op:r})+T(cx,ly+94,"עד כ-"+f.tps+" מילים בשנייה למשתמש אחד",{size:12,fill:C.ink,op:r})}
+      else{g+=T(cx,ly+70,"לא נכנס",{size:17,w:700,fill:"#e06b6b",op:r})+T(cx,ly+94,"צריך לפחות "+f.n+(k==="ai"?" שבבים":" כרטיסים"),{size:12,fill:C.ink,op:r})}
+    }
+    if(ph[3]>0){const o=ez(ph[3]);
+      if(k==="game"){
+        g+=R(cx-30,ly-40,60,40,"#164a35",{rx:4,st:"#1f6b4b",op:o})+T(cx,ly-15,"GPU",{size:12,w:700,fill:C.ink,dir:"ltr",op:o});
+        g+=R(cx-30,ly+50,60,36,C.panel,{rx:4,st:C.mute,op:o})+T(cx,ly+73,"CPU",{size:12,w:700,fill:C.ink,dir:"ltr",op:o});
+        g+=Ln(cx,ly,cx,ly+50,C.cu,2,{op:o});const u=(t*.6)%1;g+=Ci(cx,ly+u*50,3,C.cuS,{op:o});
+        g+=T(cx,ly+108,S.link,{size:13,w:700,fill:S.accS,dir:"ltr",op:o})+T(cx,ly+124,"אין חיבור ישיר לכרטיס נוסף",{size:11,fill:C.mute,op:o});
+      }else{
+        const hy=ly+25,N=8,rr=56;
+        for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,x=cx+Math.cos(a)*rr*1.7,y=hy+Math.sin(a)*rr*.78;g+=Ln(cx,hy,x,y,S.acc,4,{op:o*.8});const u=((t*1.6+i*.21)%1);g+=Ci(cx+(x-cx)*u,hy+(y-hy)*u,2.6,"#fff",{op:o})}
+        for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,x=cx+Math.cos(a)*rr*1.7,y=hy+Math.sin(a)*rr*.78;g+=R(x-12,y-9,24,18,"#55606f",{rx:3,st:S.accS,sw:1,op:o})}
+        g+=R(cx-26,hy-14,52,28,"#2a2f3a",{rx:4,st:S.accS,op:o})+T(cx,hy+5,"NVSwitch",{size:9,w:700,fill:S.accS,dir:"ltr",op:o});
+        g+=T(cx,ly+108,S.link,{size:13,w:700,fill:S.accS,dir:"ltr",op:o})+T(cx,ly+124,"72 שבבים בארון עובדים כמו שבב אחד",{size:11,fill:C.mute,op:o});
+      }
+    }
+    if(ph[4]>0){const o=ez(ph[4]),w=Math.round(S.watt*ez(seg(t,21.5,23.5)));
+      if(k==="game"){
+        const fx=cx,fy=ly+18,a0=(t-21)*12;g+=Ci(fx,fy,40,"#1d2220",{st:"#56615c",op:o});for(let i=0;i<7;i++){const a=i/7*Math.PI*2+a0;g+=Ln(fx+Math.cos(a)*8,fy+Math.sin(a)*8,fx+Math.cos(a+.6)*36,fy+Math.sin(a+.6)*36,"#7f958b",5,{op:o})}
+        g+=T(cx,ly+80,"קירור אוויר: מאוורר וצלעות",{size:12,fill:C.mute,op:o});
+      }else{
+        g+=R(cx-50,ly-10,100,52,"#8a95a6",{rx:5,op:o})+R(cx-42,ly-2,84,36,"#6c7686",{rx:3,op:o});
+        const pts=[[cx-110,ly+60],[cx-110,ly+4],[cx-50,ly+4]],pts2=[[cx+50,ly+28],[cx+110,ly+28],[cx+110,ly+60]];
+        g+=poly(pts,"#2f6fb5",8,{op:o})+poly(pts2,"#c2553a",8,{op:o});
+        for(let i=0;i<4;i++){const u=((t*.5+i/4)%1);const [a,b]=along(pts,u),[c2,d]=along(pts2,u);g+=Ci(a,b,3,"#bfe0ff",{op:o})+Ci(c2,d,3,"#ffd0bf",{op:o})}
+        g+=T(cx,ly+20,"לוח קירור",{size:11,w:700,fill:"#14181f",op:o});
+        g+=T(cx,ly+80,"קירור מים, ~120 קילוואט לארון",{size:12,fill:C.mute,op:o});
+      }
+      g+=T(cx,ly+112,w.toLocaleString("en-US")+" W",{size:24,w:700,fill:S.accS,dir:"ltr",op:o});
+    }
+    return g};
+  s+=side(330,"game")+side(10,"ai");
+  return s}});
+
+// ---------- player ----------
+const $=id=>document.getElementById(id);
+const svg=$("scene"),cap=$("cap"),seek=$("seek"),time=$("time"),playB=$("play"),big=$("big"),speedB=$("speed"),tryBox=$("try");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let cur=0,tt=0,playing=false,raf=0,last=0,speed=1;
+const states=L.map(l=>l.state?{...l.state}:{});
+let watched=new Set();
+try{watched=new Set(JSON.parse(localStorage.getItem("gpu-watched")||"[]"))}catch(e){}
+const save=()=>{try{localStorage.setItem("gpu-watched",JSON.stringify([...watched]))}catch(e){}};
+const mmss=x=>{x=Math.max(0,Math.floor(x));return Math.floor(x/60)+":"+String(x%60).padStart(2,"0")};
+function render(){
+  const l=L[cur];
+  svg.innerHTML=l.draw(tt,states[cur]);
+  const c=at(l.caps,tt);if(cap.textContent!==c)cap.textContent=c;
+  seek.value=String(Math.round(tt/l.dur*1000));
+  time.textContent=mmss(tt)+" / "+mmss(l.dur);
+}
+function setPlaying(p){
+  playing=p;
+  playB.textContent=p?"❚❚":"▶";playB.setAttribute("aria-label",p?"השהה":"נגן");
+  big.hidden=p||tt>0;
+  if(p&&!raf){last=0;raf=requestAnimationFrame(loop)}
+}
+function loop(now){
+  raf=0;
+  if(!playing)return;
+  const dt=last?Math.min(.05,(now-last)/1000):0;last=now;
+  const l=L[cur];
+  tt=Math.min(l.dur,tt+dt*speed);
+  render();
+  if(tt>=l.dur){if(!watched.has(l.key)){watched.add(l.key);save();chips()}setPlaying(false);return}
+  raf=requestAnimationFrame(loop);
+}
+function chips(){
+  $("chips").innerHTML=L.map((l,i)=>`<button data-i="${i}" aria-current="${i===cur}"><span class="n">${i+1}</span>${l.chip}${watched.has(l.key)?' <span class="done" aria-label="נצפה">✓</span>':""}</button>`).join("");
+}
+function tryUI(){
+  const l=L[cur],st=states[cur];
+  let h="";
+  if(l.controls)h=l.controls(st);
+  else if(l.jumps)h=`<span class="lbl">קפוץ אל:</span>`+l.jumps.map(([n,x],i)=>`<button data-j="${i}">${n}</button>`).join("");
+  tryBox.innerHTML=h;
+  if(l.bind)l.bind(st,()=>{tt=0;setPlaying(!still.matches);if(still.matches){tt=l.dur}render()});
+  tryBox.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{tt=l.jumps[+b.dataset.j][1];setPlaying(false);big.hidden=true;render()});
+}
+function open(i,push=true){
+  cur=(i+L.length)%L.length;tt=0;setPlaying(false);big.hidden=false;
+  const l=L[cur];
+  $("kicker").textContent="שיעור "+(cur+1)+" מתוך "+L.length;
+  $("title").textContent=l.title;
+  $("body").innerHTML=l.body;
+  $("facts").innerHTML=l.facts.map(([n,d])=>`<li><b>${n}</b><span>${d}</span></li>`).join("");
+  $("prev").disabled=cur===0;
+  $("next").textContent=cur===L.length-1?"חזרה להתחלה ←":"לשיעור הבא ←";
+  chips();tryUI();
+  if(still.matches)tt=l.dur*.75;
+  render();
+  if(push&&location.hash!=="#"+l.key)history.replaceState(null,"","#"+l.key);
+  const b=$("chips").querySelector(`[data-i="${cur}"]`);if(b)b.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(b){open(+b.dataset.i);document.querySelector(".player").scrollIntoView({block:"start",behavior:still.matches?"auto":"smooth"})}});
+playB.onclick=()=>{if(tt>=L[cur].dur)tt=0;setPlaying(!playing)};
+big.onclick=()=>{if(tt>=L[cur].dur)tt=0;setPlaying(true);big.hidden=true};
+seek.oninput=()=>{tt=+seek.value/1000*L[cur].dur;big.hidden=true;render()};
+speedB.onclick=()=>{speed=speed===1?2:speed===2?.5:1;speedB.textContent=(speed===.5?"½":speed)+"×"};
+$("prev").onclick=()=>open(cur-1);
+$("next").onclick=()=>{open(cur+1);document.querySelector(".player").scrollIntoView({block:"start",behavior:still.matches?"auto":"smooth"})};
+document.querySelector(".player").addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;if(e.key===" "){e.preventDefault();playB.click()}});
+window.addEventListener("hashchange",()=>{const i=L.findIndex(l=>"#"+l.key===location.hash);if(i>=0&&i!==cur)open(i,false)});
+const start=L.findIndex(l=>"#"+l.key===location.hash);
+open(start>=0?start:0,false);
+}
+</script>
+</body>
+</html>
