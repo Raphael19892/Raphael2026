@@ -9,7 +9,7 @@ Inputs (download first, paths as args):
 Output: one row per song that reached the top 40:
   [title, artist, year, peak, weeks_on_chart, weeks_at_no1, genre_index, spotify_track_id]
 """
-import csv, json, sys, ast
+import csv, json, sys, ast, re
 from collections import Counter
 
 GENRES = ["פופ", "רוק", "היפ הופ", "R&B וסול", "קאנטרי", "דאנס ואלקטרוני", "פולק", "לטיני", "ג'אז ובלוז", "לא ידוע"]
@@ -50,18 +50,21 @@ def main(hot100, af, out):
     last = ""
     with open(hot100, encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            k = (r["title"], r["performer"])
+            # same song can appear with different punctuation ("Born In The USA" / "U.S.A.")
+            k = (re.sub(r"[^a-z0-9]", "", r["title"].lower()), re.sub(r"[^a-z0-9]", "", r["performer"].lower()))
             year = int(r["chart_week"][:4])
             last = max(last, r["chart_week"])
-            s = songs.setdefault(k, {"year": year, "peak": 101, "wks": 0, "no1": 0})
-            s["year"] = min(s["year"], year)
+            s = songs.setdefault(k, {"year": year, "peak": 101, "wks": 0, "no1": 0, "name": (r["title"], r["performer"])})
+            if year < s["year"]:
+                s["year"], s["name"] = year, (r["title"], r["performer"])
             s["peak"] = min(s["peak"], int(r["peak_pos"]))
             s["wks"] = max(s["wks"], int(r["wks_on_chart"]))
             if r["current_week"] == "1":
                 s["no1"] += 1
 
     rows = []
-    for (title, artist), s in songs.items():
+    for s in songs.values():
+        title, artist = s["name"]
         if s["peak"] > 40:
             continue
         g, tid = feats.get((title.lower(), artist.lower()), (9, ""))

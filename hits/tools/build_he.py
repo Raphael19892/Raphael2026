@@ -1,12 +1,37 @@
 """Build the Hebrew catalog (hits/data/catalog-he.json) from Hebrew Wikipedia's
 "מצעד הפזמונים העברי השנתי" pages (Israel Radio / Reshet Gimel annual Hebrew chart).
 
-Usage: build_he.py <dir with raw wikitext files: first line = page title> <artist_genres.json or -> <out.json>
+Usage: build_he.py <dir with raw wikitext files> <artist_cats.json (artist page -> Wikipedia categories) or -> <out.json>
 Rows: [title, performer, year, rank, genre_index, writers, wiki_page_of_song_or_empty]
 """
 import json, os, re, sys
 
-GENRES = ["פופ", "רוק", "מזרחית וים תיכונית", "היפ הופ", "זמר עברי", "שירה יהודית וחסידית", "פולק ובלוז", "לא ידוע"]
+GENRES = ["פופ", "רוק", "מזרחית וים תיכונית", "היפ הופ", "זמר עברי", "שירה יהודית וחסידית", "פולק ובלוז", "לא ידוע", "פופ ורוק"]
+
+# Wikipedia category phrases -> genre. Exact phrases only ("רוק" alone would match "רוקדים עם כוכבים").
+CAT_RULES = [
+    (("מוזיקה מזרחית", "פסטיבל הזמר המזרחי", "ים תיכונית"), 2),
+    (("ראפרים", "ראפריות", "היפ הופ"), 3),
+    (("זמרים חסידיים", "מוזיקה חסידית", "מוזיקה יהודית", "חב\"ד"), 5),
+    (("לזמר עברי", "להקות צבאיות ב"), 4),
+    (("להקות פולק", "זמרי פולק", "זמרות פולק", "בלוז"), 6),
+]
+ROCK = ("זמרי רוק", "זמרות רוק", "להקות רוק", "מוזיקאי רוק", "להקות פאנק", "גל חדש", "להקות אינדי")
+POP = ("זמרי פופ", "זמרות פופ", "להקות פופ")
+
+def genre_from_cats(cats):
+    has = lambda kws: any(k in c for c in cats for k in kws)
+    for kws, g in CAT_RULES:
+        if has(kws):
+            return g
+    rock, pop = has(ROCK), has(POP)
+    if rock and pop:
+        return GENRES.index("פופ ורוק")
+    if rock:
+        return 1
+    if pop:
+        return 0
+    return GENRES.index("לא ידוע")
 
 LINK = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
 YEAR = re.compile(r"^==+\s*ה'[^=]*?-(\d{4})\s*==+\s*$")
@@ -58,7 +83,8 @@ def main(src, genres_path, out):
     rows = []
     for f in sorted(os.listdir(src)):
         rows += parse(open(os.path.join(src, f), encoding="utf-8").read())
-    ag = json.load(open(genres_path, encoding="utf-8")) if genres_path != "-" else {}
+    cats = json.load(open(genres_path, encoding="utf-8")) if genres_path != "-" else {}
+    ag = {a: genre_from_cats(c) for a, c in cats.items()}
     best = {}
     for r in rows:   # several annual charts per year: keep the best rank per song and year
         k = (r["title"], r["performer"], r["year"])
@@ -67,7 +93,8 @@ def main(src, genres_path, out):
     rows = list(best.values())
     data = []
     for r in rows:
-        g = next((ag[a] for a in r["artist_pages"] if a in ag), GENRES.index("לא ידוע"))
+        known = [ag[a] for a in r["artist_pages"] if ag.get(a, 7) != 7]  # 7 = unknown
+        g = known[0] if known else GENRES.index("לא ידוע")
         data.append([r["title"], r["performer"], r["year"], r["rank"], g, r["writers"], r["song_page"]])
     data.sort(key=lambda r: (-r[2], r[3]))
     years = sorted({r[2] for r in data})
@@ -75,7 +102,8 @@ def main(src, genres_path, out):
         "note": f"המצעדים העבריים השנתיים ({years[0]}–{years[-1]}) של רשת ג', גלי צה\"ל, גלגלצ ותחנות נוספות, לפי ויקיפדיה העברית. כשבאותה שנה השיר הופיע בכמה מצעדים, מוצג המקום הטוב ביותר. הז'אנר נקבע לפי הקטגוריות של האמן בוויקיפדיה, ולכן הוא של האמן ולא של השיר הספציפי.",
         "source": "https://he.wikipedia.org/wiki/מצעד_הפזמונים_העברי_השנתי",
         "genres": GENRES, "rows": data}, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print(len(data), "songs", years[0], "-", years[-1])
+    from collections import Counter
+    print(len(data), "songs", years[0], "-", years[-1], Counter(GENRES[r[4]] for r in data).most_common())
     return rows
 
 if __name__ == "__main__":

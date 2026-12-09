@@ -29,9 +29,10 @@ async function loadCatalog() {
       ...en.rows.map(r => ({ lang: "en", title: r[0], artist: r[1], year: r[2], peak: r[3], wks: r[4], no1: r[5], genre: en.genres[r[6]], sp: r[7] })),
       ...he.rows.map(r => ({ lang: "he", title: r[0], artist: r[1], year: r[2], rank: r[3], genre: he.genres[r[4]], writers: r[5], wiki: r[6] })),
     ];
-    const byTitle = new Map(SONGS.map(s => [norm(s.title), s]));
+    const tkey = t => norm(t).replace(/\s+/g, "");  // "U.S.A." == "USA"
+    const byTitle = new Map(SONGS.map(s => [tkey(s.title), s]));
     for (const c of CAT) {
-      const s = byTitle.get(norm(c.title));
+      const s = byTitle.get(tkey(c.title));
       if (s && norm(c.artist).includes(norm(s.artist).split(" ")[0])) c.analyzed = s.id;
       c.key = `${c.lang}|${c.title}|${c.artist}`;
       c.hay = norm(`${c.title} ${c.artist}`);
