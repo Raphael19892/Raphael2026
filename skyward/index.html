@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Skyward — Endless Flight</title>
+<style>
+  /* ============================================================
+     SKYWARD
+     An endless flight game over a procedurally generated world.
+     The whole world (terrain, water, sky, clouds, rings) is drawn
+     by a single ray-marching fragment shader. A 2D canvas on top
+     draws the glider, the steering pad and the ring pointer.
+     ============================================================ */
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000; overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: #fff;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none; overscroll-behavior: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #world { image-rendering: auto; }
+  #hud   { pointer-events: none; }
+
+  /* ---------- in-flight readouts ---------- */
+  .hud-row {
+    position: fixed; left: 0; right: 0;
+    top: max(12px, env(safe-area-inset-top));
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 0 max(16px, env(safe-area-inset-left));
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgba(0,0,0,.6);
+    transition: opacity .4s;
+  }
+  .stat { min-width: 110px; }
+  .stat .label { font-size: 11px; letter-spacing: 2px; opacity: .7; text-transform: uppercase; }
+  .stat .value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat.right { text-align: right; }
+  #timer { text-align: center; }
+  #timer .value { font-size: 44px; line-height: 1; }
+  #timer.low .value { color: #ff5a4e; animation: pulse .5s infinite alternate; }
+  #combo { font-size: 15px; font-weight: 700; color: #ffd257; min-height: 20px; }
+  @keyframes pulse { to { transform: scale(1.12); } }
+
+  #energy {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: min(260px, 50vw); height: 8px; border-radius: 4px;
+    background: rgba(255,255,255,.18); overflow: hidden; pointer-events: none;
+    transition: opacity .4s;
+  }
+  #energy > div { height: 100%; width: 100%; background: linear-gradient(90deg,#39d0ff,#8affd2); border-radius: 4px; }
+
+  #warning {
+    position: fixed; left: 50%; top: 34%; transform: translate(-50%,-50%);
+    font-size: 22px; font-weight: 800; letter-spacing: 4px; color: #ff5a4e;
+    text-shadow: 0 0 12px rgba(255,60,40,.8); opacity: 0; pointer-events: none;
+  }
+  #toast {
+    position: fixed; left: 50%; top: 24%; transform: translate(-50%,-50%);
+    font-size: 30px; font-weight: 800; letter-spacing: 3px; color: #ffd257;
+    text-shadow: 0 2px 10px rgba(0,0,0,.5); opacity: 0; pointer-events: none;
+    transition: opacity .3s, transform .3s;
+  }
+
+  /* ---------- title / game over / pause panels ---------- */
+  .panel {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,.05) 0%, rgba(0,0,0,.45) 100%);
+    transition: opacity .5s;
+  }
+  .panel.hidden { opacity: 0; pointer-events: none; }
+  .panel h1 {
+    margin: 0; font-size: clamp(54px, 14vw, 120px); font-weight: 200;
+    letter-spacing: clamp(10px, 3vw, 28px); margin-right: calc(-1 * clamp(10px, 3vw, 28px));
+    text-shadow: 0 4px 30px rgba(0,0,0,.35);
+  }
+  .panel h2 { margin: 0 0 8px; font-size: clamp(30px, 8vw, 56px); font-weight: 300; letter-spacing: 8px; }
+  .panel .tag { opacity: .85; letter-spacing: 3px; font-size: 14px; margin: 6px 0 28px; text-transform: uppercase; }
+  .panel button {
+    font: inherit; font-size: 18px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase;
+    color: #102030; background: #fff; border: 0; border-radius: 40px;
+    padding: 16px 44px; cursor: pointer; box-shadow: 0 8px 30px rgba(0,0,0,.3);
+    transition: transform .15s;
+  }
+  .panel button:hover { transform: scale(1.05); }
+  .panel .help { margin-top: 26px; font-size: 13px; opacity: .8; line-height: 1.9; }
+  .panel .help kbd {
+    display: inline-block; padding: 0 7px; border: 1px solid rgba(255,255,255,.6);
+    border-radius: 4px; font-family: inherit; font-size: 12px;
+  }
+  .results { display: grid; grid-template-columns: auto auto; gap: 4px 28px; margin: 10px 0 28px; font-size: 17px; }
+  .results span:nth-child(odd) { text-align: right; opacity: .7; }
+  .results span:nth-child(even) { text-align: left; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #newBest { color: #ffd257; font-weight: 800; letter-spacing: 3px; min-height: 22px; }
+
+  #boostBtn {
+    position: fixed; right: max(22px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom));
+    width: 84px; height: 84px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.7); background: rgba(57,208,255,.18);
+    color: #fff; font: inherit; font-weight: 700; letter-spacing: 2px; font-size: 13px;
+    display: none;
+  }
+  #boostBtn.on { background: rgba(57,208,255,.55); }
+  body.touch #boostBtn.show { display: block; }
+
+  .corner-btns { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 8px; }
+  body.touch .corner-btns { top: max(84px, env(safe-area-inset-top)); bottom: auto; }
+  .corner-btns button {
+    font: inherit; font-size: 13px; color: #fff; background: rgba(0,0,0,.3);
+    border: 1px solid rgba(255,255,255,.35); border-radius: 18px; padding: 6px 12px; cursor: pointer;
+  }
+  #fallback { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<canvas id="hud"></canvas>
+
+<div class="hud-row" id="hudRow" style="opacity:0">
+  <div class="stat">
+    <div class="label">Score</div><div class="value" id="score">0</div>
+    <div id="combo"></div>
+  </div>
+  <div class="stat" id="timer"><div class="label">Time</div><div class="value" id="time">20.0</div></div>
+  <div class="stat right">
+    <div class="label">Speed</div><div class="value" id="speed">0</div>
+    <div class="label" style="margin-top:6px">Altitude <span id="alt">0</span> m</div>
+  </div>
+</div>
+<div id="energy" style="opacity:0"><div id="energyFill"></div></div>
+<div id="warning">PULL UP</div>
+<div id="toast"></div>
+
+<div class="panel" id="title">
+  <h1>SKYWARD</h1>
+  <div class="tag">Glide through an endless world</div>
+  <button id="startBtn">Fly</button>
+  <div class="help" id="helpKeys">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows or drag to steer &nbsp;·&nbsp; <kbd>Space</kbd> boost<br>
+    Fly through the gold rings to gain time &nbsp;·&nbsp; don't touch the ground or water<br>
+    <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>M</kbd> sound &nbsp;·&nbsp; <kbd>I</kbd> invert pitch
+  </div>
+</div>
+
+<div class="panel hidden" id="over">
+  <h2 id="overTitle">CRASHED</h2>
+  <div id="newBest"></div>
+  <div class="results">
+    <span>Score</span><span id="rScore">0</span>
+    <span>Rings</span><span id="rRings">0</span>
+    <span>Distance</span><span id="rDist">0</span>
+    <span>Best</span><span id="rBest">0</span>
+  </div>
+  <button id="againBtn">Fly again</button>
+</div>
+
+<div class="panel hidden" id="paused">
+  <h2>PAUSED</h2>
+  <div class="tag">Press P or tap to continue</div>
+</div>
+
+<button id="boostBtn">BOOST</button>
+<div class="corner-btns">
+  <button id="soundBtn" title="Sound (M)">Sound on</button>
+  <button id="pauseBtn" title="Pause (P)">Pause</button>
+</div>
+<div id="fallback">Your browser can't run WebGL, which Skyward needs to draw the world.</div>
+
+<!-- ============================================================
+     WORLD SHADER
+     Each pixel casts a ray from the camera and finds what it
+     hits: terrain (ray-marched height field), water (plane y=0),
+     a ring (sphere-traced torus) or the sky (gradient, sun,
+     moon, stars, clouds). Fog ties it together.
+     ============================================================ -->
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+
+uniform vec2  uRes;
+uniform vec3  uCamPos, uCamRight, uCamUp, uCamFwd;
+uniform float uFov, uTime, uNight, uFlash;
+uniform vec3  uSun, uSunCol, uLight, uLightCol, uSkyTop, uSkyHor;
+uniform vec4  uRings[6];       // xyz = centre, w = yaw
+uniform float uRingState[6];   // 0 hidden, 1 upcoming, 2 target
+uniform sampler2D uNoise;      // 256x256 random lattice, shared with JS
+
+#define TSCALE   0.0025
+#define THEIGHT  260.0
+#define TOFF     30.0
+#define MAXH     560.0
+#define MARCH_OCT 6
+#define RING_R   16.0
+#define RING_T   1.4
+
+// ---------- noise (identical maths to the JavaScript copy) ----------
+float lat(vec2 p) { return texture2D(uNoise, (p + 0.5) / 256.0).x * 2.0 - 1.0; }
+
+vec3 noised(vec2 x) {
+  vec2 p = floor(x), f = fract(x);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 du = 6.0 * f * (1.0 - f);
+  float a = lat(p), b = lat(p + vec2(1.0, 0.0));
+  float c = lat(p + vec2(0.0, 1.0)), d = lat(p + vec2(1.0, 1.0));
+  float k = a - b - c + d;
+  return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y,
+              du * (vec2(b - a, c - a) + k * u.yx));
+}
+
+const mat2 m2 = mat2(0.8, -0.6, 0.6, 0.8);
+
+// Erosion-flavoured fBm: derivatives damp the detail on slopes,
+// which gives ridges and smooth valleys.
+float terrain(vec2 x, int oct) {
+  vec2 p = x * TSCALE;
+  float a = 0.0, b = 1.0;
+  vec2 d = vec2(0.0);
+  for (int i = 0; i < 12; i++) {
+    if (i >= oct) break;
+    vec3 n = noised(p);
+    d += n.yz;
+    a += b * n.x / (1.0 + dot(d, d));
+    b *= 0.5;
+    p = m2 * p * 2.0;
+  }
+  return THEIGHT * a + TOFF;
+}
+
+float fbm4(vec2 p) {
+  float a = 0.0, b = 0.5;
+  for (int i = 0; i < 4; i++) { a += b * noised(p).x; b *= 0.5; p = m2 * p * 2.03; }
+  return a;
+}
+
+// ---------- terrain ----------
+float marchTerrain(vec3 ro, vec3 rd, float tmax) {
+  float t = 0.5;
+  if (ro.y > MAXH) {
+    if (rd.y >= 0.0) return -1.0;
+    t = (ro.y - MAXH) / -rd.y;
+  }
+  for (int i = 0; i < 170; i++) {
+    vec3 p = ro + rd * t;
+    if (p.y > MAXH && rd.y > 0.0) return -1.0;
+    float h = p.y - terrain(p.xz, MARCH_OCT);
+    if (abs(h) < 0.0015 * t || t > tmax) break;
+    t += 0.4 * h;
+  }
+  return t > tmax ? -1.0 : t;
+}
+
+vec3 terrainNormal(vec3 p, float t) {
+  float e = 0.0012 * t + 0.08;
+  return normalize(vec3(
+    terrain(p.xz - vec2(e, 0.0), 10) - terrain(p.xz + vec2(e, 0.0), 10),
+    2.0 * e,
+    terrain(p.xz - vec2(0.0, e), 10) - terrain(p.xz + vec2(0.0, e), 10)));
+}
+
+float softShadow(vec3 ro, vec3 rd) {
+  float res = 1.0, t = 2.0;
+  for (int i = 0; i < 36; i++) {
+    vec3 p = ro + rd * t;
+    float h = p.y - terrain(p.xz, 4);
+    res = min(res, 14.0 * h / t);
+    t += clamp(h, 3.0, 50.0);
+    if (res < 0.001 || p.y > MAXH) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+
+// ---------- sky ----------
+vec3 skyColor(vec3 rd) {
+  float y = max(rd.y, 0.0);
+  vec3 col = mix(uSkyHor, uSkyTop, pow(y, 0.45));
+  col = mix(col, uSkyHor * 0.7, smoothstep(0.0, -0.3, rd.y));
+  float sd = max(dot(rd, uSun), 0.0);
+  col += uSunCol * (pow(sd, 6.0) * 0.12 + pow(sd, 90.0) * 0.35);
+  col += uSunCol * smoothstep(0.9994, 0.9997, sd) * 14.0;
+  float md = dot(rd, -uSun);
+  col += vec3(0.85, 0.9, 1.0) * (smoothstep(0.9994, 0.9996, md) * 1.6 + pow(max(md, 0.0), 300.0) * 0.12) * uNight;
+  if (uNight > 0.01 && rd.y > 0.0) {
+    vec3 q = rd * 260.0;
+    vec3 id = floor(q);
+    float h = lat(id.xy + id.z * 41.0) * 0.5 + 0.5;
+    float s = smoothstep(0.985, 1.0, h);
+    vec3 fq = fract(q) - 0.5;
+    s *= smoothstep(0.32, 0.0, length(fq));
+    col += vec3(0.9, 0.95, 1.0) * s * 1.5 * uNight * smoothstep(0.0, 0.25, rd.y);
+  }
+  return col;
+}
+
+vec3 addClouds(vec3 ro, vec3 rd, vec3 col) {
+  if (rd.y < 0.01) return col;
+  float t = (950.0 - ro.y) / rd.y;
+  if (t < 0.0) return col;
+  vec2 uv = (ro.xz + rd.xz * t) * 0.0006 + vec2(uTime * 0.004, uTime * 0.002);
+  float d = fbm4(uv);
+  float cov = smoothstep(0.0, 0.45, d + 0.08);
+  float lit = clamp(0.6 + 0.4 * dot(rd, uSun), 0.0, 1.0);
+  vec3 cc = mix(uSkyHor * 0.9 + uSkyTop * 0.3, uSkyHor * 1.15 + uSunCol * 0.35 * lit, smoothstep(0.0, 0.6, d));
+  cov *= exp(-t * 0.00009) * 0.9;
+  return mix(col, cc, cov);
+}
+
+// ---------- rings ----------
+float sdRing(vec3 p, vec4 r) {
+  vec3 q = p - r.xyz;
+  float s = sin(r.w), c = cos(r.w);
+  vec3 l = vec3(c * q.x - s * q.z, q.y, s * q.x + c * q.z);
+  vec2 tt = vec2(length(l.xy) - RING_R, l.z);
+  return length(tt) - RING_T;
+}
+
+// Returns hit distance of nearest ring (or 1e9); idx = ring index.
+float traceRings(vec3 ro, vec3 rd, float tlim, out float hitState, out vec4 hitRing, out float glow) {
+  float best = 1e9;
+  hitState = 0.0; glow = 0.0; hitRing = vec4(0.0);
+  for (int i = 0; i < 6; i++) {
+    float st = uRingState[i];
+    if (st < 0.5) continue;
+    vec4 ring = uRings[i];
+    vec3 oc = ro - ring.xyz;
+    float b = dot(oc, rd);
+    float B = RING_R + RING_T + 0.5;
+    float c = dot(oc, oc) - B * B;
+    float h = b * b - c;
+    // halo around the target ring (only when not hidden by terrain)
+    if (st > 1.5 && -b > 0.0 && -b < tlim) {
+      vec3 pc = ro - rd * b;
+      float dd = max(sdRing(pc, ring), 0.0);
+      glow += exp(-dd * 0.18) * 0.55;
+    }
+    if (h < 0.0) continue;
+    h = sqrt(h);
+    float t = max(-b - h, 0.0), t1 = -b + h;
+    if (t > min(tlim, best)) continue;
+    for (int j = 0; j < 48; j++) {
+      float d = sdRing(ro + rd * t, ring);
+      if (d < 0.002 * t + 0.01) {
+        if (t < best) { best = t; hitState = st; hitRing = ring; }
+        break;
+      }
+      t += d;
+      if (t > t1) break;
+    }
+  }
+  return best;
+}
+
+vec3 ringNormal(vec3 p, vec4 r) {
+  vec2 e = vec2(0.02, 0.0);
+  return normalize(vec3(sdRing(p + e.xyy, r) - sdRing(p - e.xyy, r),
+                        sdRing(p + e.yxy, r) - sdRing(p - e.yxy, r),
+                        sdRing(p + e.yyx, r) - sdRing(p - e.yyx, r)));
+}
+
+// ---------- shading ----------
+vec3 fogColor(vec3 rd) {
+  float sd = max(dot(rd, uSun), 0.0);
+  return mix(uSkyHor, uSkyTop, 0.15) + uSunCol * pow(sd, 8.0) * 0.25;
+}
+
+vec3 applyFog(vec3 col, vec3 ro, vec3 rd, float t) {
+  float fogAmt = 1.0 - exp(-t * 0.00034);
+  // denser near the water: a little valley haze
+  fogAmt += (1.0 - fogAmt) * (1.0 - exp(-t * 0.0012)) * exp(-max(ro.y + rd.y * t, 0.0) * 0.012) * 0.6;
+  return mix(col, fogColor(rd), clamp(fogAmt, 0.0, 1.0));
+}
+
+vec3 shadeTerrain(vec3 p, vec3 rd, float t) {
+  vec3 n = terrainNormal(p, t);
+  float nv = noised(p.xz * 0.045).x * 0.5 + 0.5;
+  float nv2 = noised(p.xz * 0.6).x;
+
+  vec3 rock  = mix(vec3(0.085, 0.07, 0.06), vec3(0.16, 0.13, 0.10), nv) * (0.85 + 0.15 * nv2);
+  vec3 grass = mix(vec3(0.035, 0.07, 0.015), vec3(0.09, 0.11, 0.03), nv);
+  vec3 sand  = vec3(0.32, 0.27, 0.18);
+  vec3 snow  = vec3(0.75, 0.80, 0.88);
+
+  vec3 col = rock;
+  float g = smoothstep(0.72, 0.86, n.y) * smoothstep(250.0, 170.0, p.y + nv * 40.0);
+  col = mix(col, grass, g);
+  float s = smoothstep(7.0, 2.5, p.y + nv * 3.0) * smoothstep(0.5, 0.75, n.y);
+  col = mix(col, sand, s);
+  float sn = smoothstep(205.0, 245.0, p.y + nv * 50.0 + nv2 * 8.0) * smoothstep(0.45, 0.75, n.y);
+  col = mix(col, snow, sn);
+
+  float dif = clamp(dot(n, uLight), 0.0, 1.0);
+  float sha = dif > 0.001 ? softShadow(p + n * 0.5, uLight) : 0.0;
+  float amb = clamp(0.5 + 0.5 * n.y, 0.0, 1.0);
+  vec3 bdir = normalize(vec3(-uLight.x, 0.0, -uLight.z));
+  float bac = clamp(0.2 + 0.8 * dot(n, bdir), 0.0, 1.0);
+
+  vec3 lin = dif * sha * uLightCol * 1.1;
+  lin += amb * uSkyTop * 1.3;
+  lin += bac * uLightCol * 0.06;
+  lin += vec3(0.02, 0.025, 0.04) * uNight; // keep night readable
+
+  col *= lin;
+  // snow sparkle / specular
+  vec3 hal = normalize(uLight - rd);
+  col += sn * uLightCol * sha * pow(clamp(dot(n, hal), 0.0, 1.0), 24.0) * 0.25;
+  return col;
+}
+
+vec3 shadeWater(vec3 ro, vec3 rd, float t) {
+  vec3 p = ro + rd * t;
+  float fade = exp(-t * 0.0025);
+  vec2 w1 = noised(p.xz * 0.06 + uTime * vec2(0.25, 0.15)).yz;
+  vec2 w2 = noised(p.xz * 0.21 - uTime * vec2(0.2, 0.42)).yz;
+  vec2 w = (w1 * 0.6 + w2 * 0.3) * fade;
+  vec3 n = normalize(vec3(-w.x * 0.18, 1.0, -w.y * 0.18));
+
+  float depth = max(-terrain(p.xz, 4), 0.0);
+  vec3 shallow = vec3(0.02, 0.12, 0.11);
+  vec3 deep = vec3(0.004, 0.02, 0.045);
+  vec3 wc = mix(shallow, deep, 1.0 - exp(-depth * 0.04));
+  wc *= (uLightCol * 0.6 + uSkyTop * 1.2);
+
+  vec3 rr = reflect(rd, n);
+  rr.y = abs(rr.y);
+  vec3 refl = addClouds(p, rr, skyColor(rr));
+  float fre = 0.02 + 0.98 * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 5.0);
+  vec3 col = mix(wc, refl, fre);
+  col += uLightCol * pow(max(dot(rr, uLight), 0.0), 250.0) * 3.0 * (1.0 - uNight * 0.6);
+  // shore foam
+  float foam = smoothstep(3.5, 0.0, depth) * (0.5 + 0.5 * noised(p.xz * 0.35 + uTime * 0.6).x);
+  col = mix(col, (uLightCol * 0.5 + uSkyTop) * 0.9, foam * 0.6);
+  return col;
+}
+
+void main() {
+  vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / uRes.y;
+  vec3 ro = uCamPos;
+  vec3 rd = normalize(uv.x * uCamRight + uv.y * uCamUp + uFov * uCamFwd);
+
+  float tmax = 3600.0;
+  float tw = rd.y < 0.0 ? -ro.y / rd.y : 1e9;
+  float tt = marchTerrain(ro, rd, min(tmax, tw));
+
+  vec3 col;
+  float tHit = 1e9;
+  if (tt > 0.0) {
+    tHit = tt;
+    col = applyFog(shadeTerrain(ro + rd * tt, rd, tt), ro, rd, tt);
+  } else if (tw < tmax) {
+    tHit = tw;
+    col = applyFog(shadeWater(ro, rd, tw), ro, rd, tw);
+  } else {
+    col = addClouds(ro, rd, skyColor(rd));
+  }
+
+  float st, glow; vec4 ring;
+  float tr = traceRings(ro, rd, tHit, st, ring, glow);
+  float pulse = 0.5 + 0.5 * sin(uTime * 5.0);
+  if (tr < tHit) {
+    vec3 p = ro + rd * tr;
+    vec3 n = ringNormal(p, ring);
+    vec3 base = st > 1.5 ? vec3(1.0, 0.68, 0.18) * (2.2 + pulse) : vec3(0.45, 0.8, 1.0) * 1.3;
+    float rim = pow(1.0 - abs(dot(n, rd)), 2.0);
+    float dif = clamp(dot(n, uLight), 0.0, 1.0);
+    vec3 rc = base * (0.55 + 0.45 * dif) + rim * base * 0.8;
+    col = applyFog(rc, ro, rd, tr * 0.6);
+  }
+  col += vec3(1.0, 0.7, 0.25) * glow * (0.5 + 0.3 * pulse) * (1.0 + uNight);
+
+  // filmic tone map + gamma
+  col = max(col, 0.0);
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+  // vignette & crash flash
+  vec2 q = gl_FragCoord.xy / uRes;
+  col *= 0.55 + 0.45 * pow(16.0 * q.x * q.y * (1.0 - q.x) * (1.0 - q.y), 0.18);
+  col = mix(col, vec3(1.0, 0.25, 0.15), uFlash);
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   CONSTANTS (must match the shader)
+   ============================================================ */
+const TSCALE = 0.0025, THEIGHT = 260, TOFF = 30, MARCH_OCT = 6;
+const RING_R = 16, RING_T = 1.4, RING_COUNT = 6;
+const FOV = 1.55;           // focal length: larger = narrower view
+
+/* ============================================================
+   NOISE: a seeded 256x256 lattice. The same bytes go to the GPU
+   as a texture, so the JS collision terrain matches the pixels.
+   ============================================================ */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const NOISE = new Uint8Array(256 * 256);
+{ const r = mulberry32(20261209); for (let i = 0; i < NOISE.length; i++) NOISE[i] = Math.floor(r() * 256); }
+
+function lat(ix, iz) { return NOISE[(ix & 255) | ((iz & 255) << 8)] / 255 * 2 - 1; }
+
+const _n = [0, 0, 0];
+function noised(x, y) {
+  const px = Math.floor(x), py = Math.floor(y);
+  const fx = x - px, fy = y - py;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const dux = 6 * fx * (1 - fx), duy = 6 * fy * (1 - fy);
+  const a = lat(px, py), b = lat(px + 1, py), c = lat(px, py + 1), d = lat(px + 1, py + 1);
+  const k = a - b - c + d;
+  _n[0] = a + (b - a) * ux + (c - a) * uy + k * ux * uy;
+  _n[1] = dux * ((b - a) + k * uy);
+  _n[2] = duy * ((c - a) + k * ux);
+  return _n;
+}
+
+function terrainHeight(x, z, oct = MARCH_OCT) {
+  let px = x * TSCALE, py = z * TSCALE, a = 0, b = 1, dx = 0, dy = 0;
+  for (let i = 0; i < oct; i++) {
+    const n = noised(px, py);
+    dx += n[1]; dy += n[2];
+    a += b * n[0] / (1 + dx * dx + dy * dy);
+    b *= 0.5;
+    const nx = 0.8 * px + 0.6 * py, ny = -0.6 * px + 0.8 * py;
+    px = nx * 2; py = ny * 2;
+  }
+  return THEIGHT * a + TOFF;
+}
+const groundAt = (x, z) => Math.max(terrainHeight(x, z), 0);
+
+/* ============================================================
+   WEBGL SETUP
+   ============================================================ */
+const worldCanvas = document.getElementById("world");
+const hudCanvas = document.getElementById("hud");
+const hud = hudCanvas.getContext("2d");
+const gl = worldCanvas.getContext("webgl", { antialias: false, depth: false, powerPreference: "high-performance" });
+if (!gl) { document.getElementById("fallback").style.display = "flex"; document.getElementById("title").style.display = "none"; throw new Error("no webgl"); }
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}"));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, document.getElementById("fs").textContent));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+const tex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 256, 256, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, NOISE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
+const U = {};
+["uRes", "uCamPos", "uCamRight", "uCamUp", "uCamFwd", "uFov", "uTime", "uNight", "uFlash",
+ "uSun", "uSunCol", "uLight", "uLightCol", "uSkyTop", "uSkyHor", "uRings", "uRingState", "uNoise"]
+  .forEach(n => U[n] = gl.getUniformLocation(prog, n));
+gl.uniform1i(U.uNoise, 0);
+
+/* ============================================================
+   RESOLUTION: the world renders at an adaptive fraction of the
+   screen so slower devices stay smooth.
+   ============================================================ */
+const view = { w: 1, h: 1, dpr: 1, scale: 0.6 };
+function resize() {
+  view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  view.w = window.innerWidth; view.h = window.innerHeight;
+  hudCanvas.width = Math.round(view.w * view.dpr);
+  hudCanvas.height = Math.round(view.h * view.dpr);
+  applyScale();
+}
+function applyScale() {
+  worldCanvas.width = Math.max(64, Math.round(view.w * view.dpr * view.scale));
+  worldCanvas.height = Math.max(36, Math.round(view.h * view.dpr * view.scale));
+  gl.viewport(0, 0, worldCanvas.width, worldCanvas.height);
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ============================================================
+   SMALL VECTOR HELPERS
+   ============================================================ */
+const v3 = (x = 0, y = 0, z = 0) => [x, y, z];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ============================================================
+   AUDIO: everything is synthesised; no files.
+   ============================================================ */
+const audio = {
+  ctx: null, on: true, wind: null, windGain: null, windFilter: null, master: null,
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = this.ctx = new AC();
+    this.master = ctx.createGain(); this.master.gain.value = this.on ? 0.8 : 0;
+    this.master.connect(ctx.destination);
+    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    this.noiseBuf = buf;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    this.windFilter = ctx.createBiquadFilter(); this.windFilter.type = "bandpass"; this.windFilter.Q.value = 0.7;
+    this.windGain = ctx.createGain(); this.windGain.gain.value = 0;
+    src.connect(this.windFilter).connect(this.windGain).connect(this.master);
+    src.start();
+  },
+  setOn(on) {
+    this.on = on;
+    if (this.master) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.05);
+  },
+  wind(speed, active) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.windFilter.frequency.setTargetAtTime(250 + speed * 7, t, 0.1);
+    this.windGain.gain.setTargetAtTime(active ? 0.12 + speed / 180 * 0.35 : 0.06, t, 0.2);
+  },
+  tone(freq, start, dur, type = "sine", vol = 0.25) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    o.connect(g).connect(this.master); o.start(start); o.stop(start + dur + 0.05);
+  },
+  ring(combo) {
+    if (!this.ctx) return;
+    const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+    const base = 523.25 * Math.pow(2, scale[Math.min(combo, scale.length - 1)] / 12);
+    const t = this.ctx.currentTime;
+    this.tone(base, t, 0.5, "sine", 0.22);
+    this.tone(base * 1.5, t + 0.07, 0.45, "sine", 0.12);
+    this.tone(base * 2, t + 0.14, 0.6, "triangle", 0.07);
+  },
+  miss() { if (this.ctx) this.tone(180, this.ctx.currentTime, 0.35, "triangle", 0.15); },
+  warn() { if (this.ctx) { const t = this.ctx.currentTime; this.tone(880, t, 0.12, "square", 0.06); } },
+  crash() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noiseBuf; f.type = "lowpass";
+    f.frequency.setValueAtTime(1800, ctx.currentTime);
+    f.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 1.2);
+    g.gain.setValueAtTime(1.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.4);
+    src.connect(f).connect(g).connect(this.master); src.start(); src.stop(ctx.currentTime + 1.5);
+    this.tone(70, ctx.currentTime, 0.8, "sine", 0.5);
+  },
+};
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+const BEST_KEY = "skyward.best";
+const S = {
+  mode: "title",          // title | playing | crashing | over
+  paused: false,
+  pos: v3(0, 120, 0), yaw: 0, pitch: 0, roll: 0, speed: 60,
+  basis: { f: v3(), r: v3(), u: v3() },
+  rings: [], ringsPassed: 0, combo: 0, score: 0, dist: 0,
+  timeLeft: 20, energy: 1, boosting: false,
+  tod: 0.29,              // time of day 0..1 (0.25 sunrise, 0.75 sunset)
+  clock: 0, flash: 0, shake: 0, crashT: 0,
+  invert: false, best: +(localStorage.getItem(BEST_KEY) || 0),
+  warnT: 0, toastT: 0,
+};
+window.SKY = S; // handy for debugging from the console
+
+function level() { return 1 + Math.floor(S.ringsPassed / 5); }
+function baseSpeed() { return Math.min(70 + (level() - 1) * 7, 150); }
+
+/* ---------- rings ---------- */
+function makeRing(prev) {
+  let yaw = prev.yaw + rand(-0.65, 0.65);
+  const dist = 200 + baseSpeed() * 1.8 + rand(0, 90);
+  const x = prev.x + Math.sin(yaw) * dist, z = prev.z + Math.cos(yaw) * dist;
+  // keep the hoop clear of the ground, and the path from the last ring clear too
+  let ground = 0;
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  for (const s of [-1, -0.5, 0, 0.5, 1]) ground = Math.max(ground, groundAt(x + rx * s * RING_R * 1.4, z + rz * s * RING_R * 1.4));
+  let path = 0;
+  for (let i = 1; i < 10; i++) { const k = i / 10; path = Math.max(path, groundAt(lerp(prev.x, x, k), lerp(prev.z, z, k))); }
+  let y = Math.max(ground + RING_R + rand(10, 55), path + 22, 24);
+  y = Math.min(y, 640);
+  return { x, y, z, yaw, state: 1 };
+}
+
+function resetRings(startPos, yaw) {
+  S.rings = [];
+  let prev = { x: startPos[0], y: startPos[1], z: startPos[2], yaw };
+  // first ring a little closer and straight ahead
+  const first = makeRing(prev); S.rings.push(first); prev = first;
+  for (let i = 1; i < RING_COUNT; i++) { const r = makeRing(prev); S.rings.push(r); prev = r; }
+}
+function advanceRing() {
+  S.rings.shift();
+  S.rings.push(makeRing(S.rings[S.rings.length - 1]));
+}
+
+/* ---------- starting / restarting ---------- */
+function findStart() {
+  // spawn over open water/lowland so the first seconds are calm
+  for (let i = 0; i < 200; i++) {
+    const x = rand(-20000, 20000), z = rand(-20000, 20000);
+    let ok = true;
+    for (let k = 0; k < 6 && ok; k++) if (groundAt(x, z + k * 60) > 40) ok = false;
+    if (ok) return [x, 0, z];
+  }
+  return [0, 0, 0];
+}
+
+function resetFlight() {
+  const p = findStart();
+  S.pos = [p[0], 110, p[2]];
+  S.yaw = 0; S.pitch = 0; S.roll = 0; S.speed = baseSpeedInitial();
+  resetRings(S.pos, 0);
+}
+function baseSpeedInitial() { return 70; }
+
+function startGame() {
+  audio.init();
+  if (audio.ctx && audio.ctx.state === "suspended") audio.ctx.resume();
+  S.ringsPassed = 0; S.combo = 0; S.score = 0; S.dist = 0;
+  S.timeLeft = 20; S.energy = 1; S.flash = 0; S.shake = 0;
+  resetFlight();
+  S.mode = "playing"; S.paused = false;
+  show("title", false); show("over", false); show("paused", false);
+  setHud(true);
+  boostBtn.classList.add("show");
+}
+
+function endGame(reason) {
+  S.mode = "over";
+  setHud(false);
+  boostBtn.classList.remove("show");
+  const score = Math.floor(S.score);
+  const isBest = score > S.best;
+  if (isBest) { S.best = score; localStorage.setItem(BEST_KEY, String(score)); }
+  document.getElementById("overTitle").textContent = reason;
+  document.getElementById("newBest").textContent = isBest && score > 0 ? "NEW BEST" : "";
+  document.getElementById("rScore").textContent = score.toLocaleString();
+  document.getElementById("rRings").textContent = S.ringsPassed;
+  document.getElementById("rDist").textContent = (S.dist / 1000).toFixed(2) + " km";
+  document.getElementById("rBest").textContent = S.best.toLocaleString();
+  show("over", true);
+}
+
+function crash() {
+  if (S.mode !== "playing") return;
+  S.mode = "crashing"; S.crashT = 0; S.flash = 0.85; S.shake = 1;
+  audio.crash();
+  if (navigator.vibrate) navigator.vibrate(200);
+}
+
+/* ============================================================
+   INPUT
+   ============================================================ */
+const keys = {};
+const input = { sx: 0, sy: 0, boost: false };
+const pad = { id: null, ox: 0, oy: 0, x: 0, y: 0, active: false };
+const boostBtn = document.getElementById("boostBtn");
+let boostTouch = false;
+
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+  if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  if (e.code === "KeyM") toggleSound();
+  if (e.code === "KeyI") { S.invert = !S.invert; toast(S.invert ? "PITCH INVERTED" : "PITCH NORMAL"); }
+  if ((e.code === "Space" || e.code === "Enter") && (S.mode === "title" || S.mode === "over")) startGame();
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+worldCanvas.addEventListener("pointerdown", e => {
+  if (S.mode !== "playing" || S.paused) return;
+  if (pad.id !== null) return;
+  pad.id = e.pointerId; pad.ox = pad.x = e.clientX; pad.oy = pad.y = e.clientY; pad.active = true;
+  worldCanvas.setPointerCapture(e.pointerId);
+});
+worldCanvas.addEventListener("pointermove", e => { if (e.pointerId === pad.id) { pad.x = e.clientX; pad.y = e.clientY; } });
+const endPad = e => { if (e.pointerId === pad.id) { pad.id = null; pad.active = false; } };
+worldCanvas.addEventListener("pointerup", endPad);
+worldCanvas.addEventListener("pointercancel", endPad);
+
+boostBtn.addEventListener("pointerdown", e => { e.preventDefault(); boostTouch = true; boostBtn.classList.add("on"); });
+const boostOff = () => { boostTouch = false; boostBtn.classList.remove("on"); };
+boostBtn.addEventListener("pointerup", boostOff);
+boostBtn.addEventListener("pointercancel", boostOff);
+boostBtn.addEventListener("pointerleave", boostOff);
+
+window.addEventListener("touchstart", () => document.body.classList.add("touch"), { once: true, passive: true });
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+
+function readInput(dt) {
+  let sx = 0, sy = 0;
+  if (keys.KeyA || keys.ArrowLeft) sx -= 1;
+  if (keys.KeyD || keys.ArrowRight) sx += 1;
+  if (keys.KeyW || keys.ArrowUp) sy += 1;
+  if (keys.KeyS || keys.ArrowDown) sy -= 1;
+  if (pad.active) {
+    const R = 70;
+    sx += clamp((pad.x - pad.ox) / R, -1, 1);
+    sy += clamp(-(pad.y - pad.oy) / R, -1, 1);
+  }
+  if (S.invert) sy = -sy;
+  const k = Math.min(1, dt * 8);
+  input.sx = lerp(input.sx, clamp(sx, -1, 1), k);
+  input.sy = lerp(input.sy, clamp(sy, -1, 1), k);
+  input.boost = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || boostTouch);
+}
+
+/* ---------- autopilot (used behind the title screen) ---------- */
+function autopilot() {
+  const t = S.rings[0];
+  const dx = t.x - S.pos[0], dz = t.z - S.pos[2], dy = t.y - S.pos[1];
+  const want = Math.atan2(dx, dz);
+  input.sx = clamp(wrapAngle(want - S.yaw) * 2.2, -1, 1);
+  const wantPitch = Math.atan2(dy, Math.hypot(dx, dz));
+  input.sy = clamp((wantPitch - S.pitch) * 3, -1, 1);
+  const ahead = groundAt(S.pos[0] + S.basis.f[0] * 80, S.pos[2] + S.basis.f[2] * 80);
+  if (S.pos[1] - ahead < 45) input.sy = 1;
+  input.boost = false;
+}
+
+/* ============================================================
+   FLIGHT MODEL (arcade glider)
+   ============================================================ */
+function updateBasis() {
+  const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), cy = Math.cos(S.yaw), sy = Math.sin(S.yaw);
+  const f = [sy * cp, sp, cy * cp];
+  const r0 = [cy, 0, -sy];                         // cross(worldUp, f) normalised
+  const u0 = [f[1] * r0[2] - f[2] * r0[1], f[2] * r0[0] - f[0] * r0[2], f[0] * r0[1] - f[1] * r0[0]];
+  const cr = Math.cos(S.roll * 0.7), sr = Math.sin(S.roll * 0.7);
+  S.basis.f = f;
+  S.basis.r = [r0[0] * cr - u0[0] * sr, r0[1] * cr - u0[1] * sr, r0[2] * cr - u0[2] * sr];
+  S.basis.u = [u0[0] * cr + r0[0] * sr, u0[1] * cr + r0[1] * sr, u0[2] * cr + r0[2] * sr];
+}
+
+function fly(dt) {
+  S.roll = lerp(S.roll, input.sx * 1.05, Math.min(1, dt * 3.5));
+  S.yaw += S.roll * 1.05 * dt;
+  S.pitch += input.sy * 1.3 * dt;
+  if (Math.abs(input.sy) < 0.05) S.pitch *= 1 - Math.min(1, dt * 0.6);   // gentle auto-level
+  if (S.pos[1] > 720) S.pitch = Math.min(S.pitch, -0.05);                // thin air ceiling
+  S.pitch = clamp(S.pitch, -1.15, 1.15);
+
+  const boosting = input.boost && S.energy > 0.02 && S.mode === "playing";
+  S.boosting = boosting;
+  if (boosting) S.energy = Math.max(0, S.energy - dt * 0.28);
+  else S.energy = Math.min(1, S.energy + dt * 0.07);
+
+  const target = baseSpeed() * (boosting ? 1.65 : 1);
+  S.speed += -Math.sin(S.pitch) * 30 * dt;             // diving speeds you up
+  S.speed = lerp(S.speed, target, Math.min(1, dt * (boosting ? 1.6 : 0.6)));
+  S.speed = clamp(S.speed, 35, 240);
+
+  updateBasis();
+  const step = S.speed * dt;
+  const prev = S.pos.slice();
+  S.pos[0] += S.basis.f[0] * step;
+  S.pos[1] += S.basis.f[1] * step;
+  S.pos[2] += S.basis.f[2] * step;
+  return prev;
+}
+
+/* ---------- rings: pass / miss ---------- */
+function checkRings(prev) {
+  const ring = S.rings[0];
+  const n = [Math.sin(ring.yaw), 0, Math.cos(ring.yaw)];
+  const c = [ring.x, ring.y, ring.z];
+  const d0 = dot(sub(prev, c), n), d1 = dot(sub(S.pos, c), n);
+  if (d0 < 0 && d1 >= 0) {
+    // where did we cross the ring's plane?
+    const k = d0 / (d0 - d1);
+    const hit = [lerp(prev[0], S.pos[0], k) - c[0], lerp(prev[1], S.pos[1], k) - c[1], lerp(prev[2], S.pos[2], k) - c[2]];
+    const radial = Math.hypot(hit[0] - n[0] * dot(hit, n), hit[1], hit[2] - n[2] * dot(hit, n));
+    if (radial < RING_R - RING_T * 0.3) {
+      if (S.mode === "playing") {
+        S.combo++; S.ringsPassed++;
+        const bonus = Math.max(3.2, 7 - (level() - 1) * 0.35);
+        S.timeLeft = Math.min(S.timeLeft + bonus, 60);
+        S.score += 100 * S.combo;
+        S.energy = Math.min(1, S.energy + 0.25);
+        audio.ring(S.combo - 1);
+        toast("+" + (100 * S.combo) + (S.combo > 1 ? "  ×" + S.combo : ""));
+        if (S.ringsPassed % 5 === 0) setTimeout(() => toast("LEVEL " + level()), 700);
+      }
+    } else if (S.mode === "playing") {
+      S.combo = 0; audio.miss(); toast("MISSED");
+    }
+    advanceRing();
+  } else {
+    // flew far past without crossing (e.g. went around it): skip it
+    const dist = Math.hypot(S.pos[0] - c[0], S.pos[2] - c[2]);
+    if (d1 > 40 || dist > 1800) {
+      if (S.mode === "playing") { S.combo = 0; audio.miss(); toast("MISSED"); }
+      advanceRing();
+    }
+  }
+}
+
+/* ============================================================
+   DAY / NIGHT: sky colours keyed on the sun's height
+   ============================================================ */
+const SKY_KEYS = [
+  // sunY, skyTop, skyHorizon, sunColour
+  [-0.30, [0.004, 0.007, 0.02], [0.012, 0.02, 0.045], [0, 0, 0]],
+  [-0.06, [0.03, 0.05, 0.14], [0.25, 0.15, 0.17], [0.3, 0.08, 0.04]],
+  [0.04, [0.10, 0.17, 0.38], [0.95, 0.48, 0.22], [1.7, 0.65, 0.25]],
+  [0.25, [0.13, 0.30, 0.72], [0.62, 0.70, 0.85], [2.2, 1.8, 1.3]],
+  [0.70, [0.12, 0.33, 0.85], [0.58, 0.74, 0.96], [2.4, 2.2, 1.9]],
+];
+function skyAt(sy) {
+  if (sy <= SKY_KEYS[0][0]) return SKY_KEYS[0];
+  for (let i = 1; i < SKY_KEYS.length; i++) {
+    const a = SKY_KEYS[i - 1], b = SKY_KEYS[i];
+    if (sy <= b[0]) {
+      const t = smooth(a[0], b[0], sy);
+      return [sy, mixc(a[1], b[1], t), mixc(a[2], b[2], t), mixc(a[3], b[3], t)];
+    }
+  }
+  return SKY_KEYS[SKY_KEYS.length - 1];
+}
+
+/* ============================================================
+   HUD
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const el = { score: $("score"), combo: $("combo"), time: $("time"), timer: $("timer"), speed: $("speed"),
+  alt: $("alt"), energy: $("energyFill"), warning: $("warning"), toast: $("toast"), hudRow: $("hudRow"), energyBar: $("energy") };
+function show(id, on) { $(id).classList.toggle("hidden", !on); }
+function setHud(on) { el.hudRow.style.opacity = on ? 1 : 0; el.energyBar.style.opacity = on ? 1 : 0; }
+function toast(text) {
+  el.toast.textContent = text; el.toast.style.opacity = 1;
+  el.toast.style.transform = "translate(-50%,-50%) scale(1.15)";
+  S.toastT = 1.1;
+}
+function togglePause() {
+  if (S.mode !== "playing") return;
+  S.paused = !S.paused;
+  show("paused", S.paused);
+  if (audio.ctx) S.paused ? audio.ctx.suspend() : audio.ctx.resume();
+}
+function toggleSound() {
+  audio.setOn(!audio.on);
+  $("soundBtn").textContent = audio.on ? "Sound on" : "Sound off";
+}
+$("startBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("paused").addEventListener("click", togglePause);
+$("pauseBtn").addEventListener("click", togglePause);
+$("soundBtn").addEventListener("click", () => { audio.init(); toggleSound(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && S.mode === "playing" && !S.paused) togglePause(); });
+
+function updateHudText(dt) {
+  if (S.mode === "playing" || S.mode === "crashing") {
+    el.score.textContent = Math.floor(S.score).toLocaleString();
+    el.combo.textContent = S.combo > 1 ? "COMBO ×" + S.combo : "";
+    el.time.textContent = Math.max(0, S.timeLeft).toFixed(1);
+    el.timer.classList.toggle("low", S.timeLeft < 5);
+    el.speed.textContent = Math.round(S.speed * 3.6) + " km/h";
+    el.alt.textContent = Math.round(S.pos[1]);
+    el.energy.style.width = (S.energy * 100).toFixed(1) + "%";
+  }
+  if (S.toastT > 0) {
+    S.toastT -= dt;
+    el.toast.style.transform = "translate(-50%,-50%) scale(1)";
+    if (S.toastT <= 0) el.toast.style.opacity = 0;
+  }
+}
+
+function project(p) {
+  const v = sub(p, S.pos);
+  const z = dot(v, S.basis.f);
+  const x = dot(v, S.basis.r), y = dot(v, S.basis.u);
+  const H = view.h, W = view.w;
+  return { z, sx: W / 2 + (x / z) * FOV * H / 2, sy: H / 2 - (y / z) * FOV * H / 2 };
+}
+
+function drawHud() {
+  const W = view.w, H = view.h, d = view.dpr;
+  hud.setTransform(d, 0, 0, d, 0, 0);
+  hud.clearRect(0, 0, W, H);
+  if (S.mode === "title" || S.mode === "over") return;
+
+  // speed streaks while boosting
+  if (S.boosting) {
+    hud.strokeStyle = "rgba(255,255,255,0.35)"; hud.lineWidth = 1.5;
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, r0 = Math.min(W, H) * (0.35 + Math.random() * 0.4);
+      const len = 40 + Math.random() * 90;
+      hud.beginPath();
+      hud.moveTo(W / 2 + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0);
+      hud.lineTo(W / 2 + Math.cos(a) * (r0 + len), H / 2 + Math.sin(a) * (r0 + len));
+      hud.stroke();
+    }
+  }
+
+  // pointer to the target ring when it's off-screen
+  if (S.mode === "playing") {
+    const t = S.rings[0], p = project([t.x, t.y, t.z]);
+    const margin = 60;
+    const on = p.z > 0 && p.sx > margin && p.sx < W - margin && p.sy > margin && p.sy < H - margin;
+    if (!on) {
+      let dx = p.sx - W / 2, dy = p.sy - H / 2;
+      if (p.z <= 0) { dx = -dx; dy = -dy; }
+      const ang = Math.atan2(dy, dx);
+      const R = Math.min(W, H) * 0.36;
+      const ax = W / 2 + Math.cos(ang) * R, ay = H / 2 + Math.sin(ang) * R;
+      hud.save(); hud.translate(ax, ay); hud.rotate(ang);
+      hud.fillStyle = "rgba(255,210,87,0.95)";
+      hud.beginPath(); hud.moveTo(16, 0); hud.lineTo(-8, -11); hud.lineTo(-3, 0); hud.lineTo(-8, 11); hud.closePath(); hud.fill();
+      hud.restore();
+    } else {
+      const dist = Math.hypot(t.x - S.pos[0], t.y - S.pos[1], t.z - S.pos[2]);
+      hud.fillStyle = "rgba(255,255,255,0.85)"; hud.font = "600 12px system-ui, sans-serif"; hud.textAlign = "center";
+      hud.fillText(Math.round(dist) + " m", p.sx, p.sy - (RING_R / p.z) * FOV * H / 2 - 10);
+    }
+  }
+
+  // the glider
+  if (S.mode === "playing" || (S.mode === "crashing" && S.crashT < 0.15)) {
+    const s = Math.min(W, H) * 0.075;
+    const gx = W / 2, gy = H * 0.64 - S.pitch * 18;
+    hud.save();
+    hud.translate(gx, gy); hud.rotate(S.roll * 0.35);
+    if (S.boosting) {
+      const g = hud.createRadialGradient(0, s * 0.25, 0, 0, s * 0.25, s * 0.9);
+      g.addColorStop(0, "rgba(120,230,255,0.9)"); g.addColorStop(1, "rgba(120,230,255,0)");
+      hud.fillStyle = g; hud.beginPath(); hud.arc(0, s * 0.25, s * 0.9, 0, Math.PI * 2); hud.fill();
+    }
+    hud.shadowColor = "rgba(0,0,0,0.35)"; hud.shadowBlur = 10; hud.shadowOffsetY = 4;
+    // wings
+    hud.fillStyle = "#f4f7fb";
+    hud.beginPath();
+    hud.moveTo(0, -s * 0.55);
+    hud.lineTo(s * 1.25, s * 0.28); hud.lineTo(s * 1.18, s * 0.38);
+    hud.lineTo(s * 0.18, s * 0.22); hud.lineTo(0, s * 0.34);
+    hud.lineTo(-s * 0.18, s * 0.22); hud.lineTo(-s * 1.18, s * 0.38); hud.lineTo(-s * 1.25, s * 0.28);
+    hud.closePath(); hud.fill();
+    hud.shadowColor = "transparent";
+    // shading of the far wing to suggest the bank
+    hud.fillStyle = "rgba(20,40,70,0.18)";
+    hud.beginPath();
+    const side = S.roll > 0 ? 1 : -1;
+    hud.moveTo(0, -s * 0.55); hud.lineTo(side * s * 1.25, s * 0.28); hud.lineTo(side * s * 1.18, s * 0.38);
+    hud.lineTo(side * s * 0.18, s * 0.22); hud.lineTo(0, s * 0.34); hud.closePath(); hud.fill();
+    // trim
+    hud.strokeStyle = "#39d0ff"; hud.lineWidth = 2;
+    hud.beginPath(); hud.moveTo(s * 0.35, s * 0.24); hud.lineTo(s * 1.15, s * 0.36);
+    hud.moveTo(-s * 0.35, s * 0.24); hud.lineTo(-s * 1.15, s * 0.36); hud.stroke();
+    // canopy
+    hud.fillStyle = "#1d2b3c";
+    hud.beginPath(); hud.ellipse(0, -s * 0.12, s * 0.07, s * 0.2, 0, 0, Math.PI * 2); hud.fill();
+    hud.restore();
+  }
+
+  // steering pad
+  if (pad.active) {
+    hud.strokeStyle = "rgba(255,255,255,0.45)"; hud.lineWidth = 2;
+    hud.beginPath(); hud.arc(pad.ox, pad.oy, 70, 0, Math.PI * 2); hud.stroke();
+    const dx = clamp(pad.x - pad.ox, -70, 70), dy = clamp(pad.y - pad.oy, -70, 70);
+    hud.fillStyle = "rgba(255,255,255,0.55)";
+    hud.beginPath(); hud.arc(pad.ox + dx, pad.oy + dy, 22, 0, Math.PI * 2); hud.fill();
+  }
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+const ringData = new Float32Array(RING_COUNT * 4), ringState = new Float32Array(RING_COUNT);
+let last = performance.now(), perfAcc = 0, perfFrames = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+
+  // adaptive resolution: aim for ~55+ fps
+  perfAcc += dt; perfFrames++;
+  if (perfAcc > 1.2) {
+    const avg = perfAcc / perfFrames;
+    let ns = view.scale;
+    if (avg > 1 / 45) ns -= 0.08; else if (avg < 1 / 58) ns += 0.05;
+    ns = clamp(ns, 0.3, 1 / Math.max(1, view.dpr * 0.75));
+    if (Math.abs(ns - view.scale) > 0.01) { view.scale = ns; applyScale(); }
+    perfAcc = 0; perfFrames = 0;
+  }
+
+  if (S.paused) { render(); return; }
+  S.clock += dt;
+  S.tod = (S.tod + dt / 300) % 1;            // a full day every 5 minutes
+
+  if (S.mode === "playing") {
+    readInput(dt);
+    const prev = fly(dt);
+    S.dist += S.speed * dt;
+    S.score += S.speed * dt * 0.05;
+    S.timeLeft -= dt;
+    checkRings(prev);
+    const g = terrainHeight(S.pos[0], S.pos[2]);
+    if (S.pos[1] < Math.max(g, 0) + 1.5) crash();
+    else if (S.timeLeft <= 0) { S.timeLeft = 0; endGame("OUT OF TIME"); }
+    // ground proximity warning
+    const ahead = groundAt(S.pos[0] + S.basis.f[0] * S.speed * 1.5, S.pos[2] + S.basis.f[2] * S.speed * 1.5);
+    const danger = S.pos[1] - Math.max(g, ahead, 0) < 28 && S.basis.f[1] < 0.1;
+    el.warning.style.opacity = danger && Math.sin(S.clock * 16) > 0 ? 1 : 0;
+    if (danger) { S.warnT -= dt; if (S.warnT <= 0) { audio.warn(); S.warnT = 0.4; } }
+    audio.wind(S.speed, true);
+  } else if (S.mode === "crashing") {
+    S.crashT += dt;
+    el.warning.style.opacity = 0;
+    if (S.crashT > 1.3) endGame("CRASHED");
+  } else {
+    // title / game over: the world keeps flying by on autopilot
+    autopilot();
+    const prev = fly(dt);
+    checkRings(prev);
+    if (S.pos[1] < groundAt(S.pos[0], S.pos[2]) + 8) { S.pos[1] = groundAt(S.pos[0], S.pos[2]) + 60; S.pitch = 0.3; }
+    audio.wind(S.speed, false);
+  }
+
+  S.flash = Math.max(0, S.flash - dt * 1.2);
+  S.shake = Math.max(0, S.shake - dt * 1.5);
+  updateHudText(dt);
+  render();
+  drawHud();
+}
+
+function render() {
+  const a = (S.tod - 0.25) * Math.PI * 2;
+  let sun = [Math.cos(a) * 0.8, Math.sin(a) * 0.85, 0.45];
+  const sl = Math.hypot(sun[0], sun[1], sun[2]); sun = sun.map(v => v / sl);
+  const sk = skyAt(sun[1]);
+  const night = smooth(0.02, -0.2, sun[1]);
+  const dayLight = smooth(-0.04, 0.12, sun[1]);
+  const moon = [-sun[0], -sun[1], -sun[2]];
+  const light = sun[1] > 0 ? sun : moon;
+  const lightCol = sun[1] > 0
+    ? sk[3].map(v => v * dayLight)
+    : [0.16, 0.2, 0.32].map(v => v * smooth(0.0, -0.12, sun[1]));
+
+  let cp = S.pos;
+  if (S.shake > 0) cp = cp.map(v => v + (Math.random() - 0.5) * S.shake * 2.5);
+
+  gl.uniform2f(U.uRes, worldCanvas.width, worldCanvas.height);
+  gl.uniform3fv(U.uCamPos, cp);
+  gl.uniform3fv(U.uCamRight, S.basis.r);
+  gl.uniform3fv(U.uCamUp, S.basis.u);
+  gl.uniform3fv(U.uCamFwd, S.basis.f);
+  gl.uniform1f(U.uFov, FOV);
+  gl.uniform1f(U.uTime, S.clock);
+  gl.uniform1f(U.uNight, night);
+  gl.uniform1f(U.uFlash, S.flash);
+  gl.uniform3fv(U.uSun, sun);
+  gl.uniform3fv(U.uSunCol, sk[3]);
+  gl.uniform3fv(U.uLight, light);
+  gl.uniform3fv(U.uLightCol, lightCol);
+  gl.uniform3fv(U.uSkyTop, sk[1]);
+  gl.uniform3fv(U.uSkyHor, sk[2]);
+  for (let i = 0; i < RING_COUNT; i++) {
+    const r = S.rings[i];
+    ringData[i * 4] = r.x; ringData[i * 4 + 1] = r.y; ringData[i * 4 + 2] = r.z; ringData[i * 4 + 3] = r.yaw;
+    ringState[i] = i === 0 ? 2 : 1;
+  }
+  gl.uniform4fv(U.uRings, ringData);
+  gl.uniform1fv(U.uRingState, ringState);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// boot: start in attract mode flying over the world
+resetFlight();
+updateBasis();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

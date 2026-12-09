@@ -1,0 +1,20 @@
+# Raphael2026
+
+Browser games, each a single HTML file with no dependencies.
+
+| Game | File | Description |
+|------|------|-------------|
+| **Block Jumper** | [`index.html`](index.html) | A classic 2D platformer |
+| **Skyward** | [`skyward/index.html`](skyward/index.html) | A 3D flight game over an endless world generated procedurally |
+
+## Skyward
+
+The whole world is drawn by a single ray-marching shader (WebGL):
+erosion-style mountains, water with reflections and shore foam, clouds, soft shadows, and a full day/night cycle with stars and a moon.
+The terrain is generated from one noise table shared by the shader and the JavaScript, so ground collisions match exactly what you see.
+
+- **Goal:** fly through the gold rings. Each ring adds time; consecutive rings build a combo.
+- **Controls:** `WASD` / arrows or drag to steer · `Space` boost · `P` pause · `M` sound · `I` invert pitch
+- **Mobile:** drag anywhere to steer, plus a boost button.
+- The sound is generated live (Web Audio): wind that follows your speed, ring chimes, a crash, and a pull-up warning.
+- Rendering resolution adapts automatically to the device's performance.
