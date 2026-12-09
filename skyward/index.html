@@ -6,6 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Skyward — Endless Flight</title>
+<meta name="claude:search" content="Skyward is a 3D flight game where you steer a white glider over an endless procedurally generated world of mountains, lakes and clouds. Fly through glowing gold rings to gain time and build combos while the sky cycles from sunrise to a starry night. Arcade flying, ring racing, ray-marched terrain in WebGL.">
 <style>
   /* ============================================================
      SKYWARD
@@ -690,7 +691,7 @@ const S = {
   timeLeft: 20, energy: 1, boosting: false,
   tod: 0.29,              // time of day 0..1 (0.25 sunrise, 0.75 sunset)
   clock: 0, flash: 0, shake: 0, crashT: 0,
-  invert: false, best: +(localStorage.getItem(BEST_KEY) || 0),
+  invert: false, best: (() => { try { return +(localStorage.getItem(BEST_KEY) || 0); } catch (e) { return 0; } })(),
   warnT: 0, toastT: 0,
 };
 window.SKY = S; // handy for debugging from the console
@@ -764,7 +765,7 @@ function endGame(reason) {
   boostBtn.classList.remove("show");
   const score = Math.floor(S.score);
   const isBest = score > S.best;
-  if (isBest) { S.best = score; localStorage.setItem(BEST_KEY, String(score)); }
+  if (isBest) { S.best = score; try { localStorage.setItem(BEST_KEY, String(score)); } catch (e) {} }
   document.getElementById("overTitle").textContent = reason;
   document.getElementById("newBest").textContent = isBest && score > 0 ? "NEW BEST" : "";
   document.getElementById("rScore").textContent = score.toLocaleString();
