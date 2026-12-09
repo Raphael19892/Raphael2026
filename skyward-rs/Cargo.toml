@@ -1,0 +1,14 @@
+[package]
+name = "skyward"
+version = "1.0.0"
+edition = "2021"
+description = "Endless flight over a procedurally generated, ray-marched world"
+license = "MIT"
+
+[dependencies]
+sdl2 = "0.37"
+gl = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
