@@ -6,6 +6,7 @@ Browser games, each a single HTML file with no dependencies.
 |------|------|-------------|
 | **Block Jumper** | [`index.html`](index.html) | A classic 2D platformer |
 | **Skyward** | [`skyward/index.html`](skyward/index.html) | A 3D flight game over an endless world generated procedurally |
+| **Skyward (C++)** | [`skyward-cpp/`](skyward-cpp/) | A native version in C++17 + SDL2 + OpenGL |
 
 ## Skyward
 
