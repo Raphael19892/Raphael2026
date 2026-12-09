@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>שירים עם משמעות</title>
+<meta name="claude:search" content="A Hebrew right-to-left mobile app for finding new and classic hit songs with deep meaning. Browse new chart hits or classics by decade, filter by language, genre and theme, and save favorites. Each song shows why it was a hit, what the artist said versus interpretation, a 1–5 depth score, sources with dates, and listen links. Dark mode, large buttons.">
 <style>
   :root {
     --bg: #111318; --surface: #1b1e25; --surface2: #252933; --line: #343947;
@@ -309,7 +310,8 @@ const TOPICS = ["הכל", "אמונה", "משפחה", "אובדן", "תקווה"
 const FAV_KEY = "deepHits.favs";
 
 const state = { tab: "new", lang: "all", topic: "הכל", genre: "הכל", decade: "הכל" };
-let favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
+let favs = new Set();
+try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch (e) {}
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -416,7 +418,7 @@ $("#list").addEventListener("click", e => {
   const b = e.target.closest("[data-fav]"); if (!b) return;
   const id = b.dataset.fav;
   favs.has(id) ? favs.delete(id) : favs.add(id);
-  localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
+  try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch (e) {}
   render();
 });
 document.querySelector(".tabs").addEventListener("click", e => {
