@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>צייד הנפט</title>
+<meta name="claude:search" content="משחק בדפדפן שבו סוקרים שטח מדברי, קודחים בארות ומוצאים נפט. מוכרים חביות לפי מחיר שוק משתנה, משדרגים משאבות ומיכלים, ושואפים להגיע למיליון דולר. משחק טייקון וניהול כלכלי בסגנון קליקר, עם משאבות נודדות ומזרקות נפט.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful desert-tycoon, warm and loud like a boomtown sign
+   IDEA: a sun-baked oil concession map, each plot a lease you survey and drill
+   PICTURE: the field itself — sand plots with flags, derricks, nodding red pumpjacks, gushers
+   COLOUR and TYPE: sand gold field, crude-oil black control strip, pumpjack red accent; Secular One + Rubik
+   LAYOUT: black money strip on top, field with sky as the big picture, side panel of actions; stacks under 820px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3dca6,#1b140e);--ink:light-dark(#2a1a0b,#f6e6c4);--sub:light-dark(#6b4a24,#c9ac7c);
+--sand:light-dark(#e8bf6e,#6d5130);--sand2:light-dark(#d9a854,#5a4128);--card:light-dark(#fbefd2,#2a2017);
+--line:light-dark(#c9984a,#4b3722);--oil:#15100b;--gold:#f5b700;--red:#c8432c;--green:#2f9e57;
+--sky1:light-dark(#ffb35c,#0d1430);--sky2:light-dark(#ffe2a6,#3a2a4a);--dune:light-dark(#e2b062,#3b2a1c);--sun:light-dark(#fff3c4,#f0f0e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Secular One",Rubik,sans-serif;font-weight:400}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 14px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.strip{background:var(--oil);color:#f6e6c4;padding:12px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;position:sticky;top:0;z-index:5}
+.strip h1{margin:0;font-size:26px;color:var(--gold);line-height:1.05;margin-inline-end:auto}
+.stat small{display:block;font-size:13px;color:#b79a6a}
+.stat b{font-family:"Secular One";font-weight:400;font-size:24px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#money{color:var(--gold)}
+.up{color:#5fd38a}.dn{color:#ff7b63}
+#spark{width:90px;height:30px;vertical-align:middle}
+.tank{width:130px;height:12px;background:#3a2e22;border-radius:6px;overflow:hidden;margin-top:4px}
+.tank i{display:block;height:100%;background:linear-gradient(90deg,#5a4a3a,#000);border-inline-end:2px solid var(--gold);width:0}
+.sell{background:var(--gold);color:var(--oil);font-weight:700}
+.goal{background:var(--oil);padding:0 max(4vw,14px) 10px;color:#b79a6a;font-size:13px}
+.goal .bar{height:8px;background:#3a2e22;border-radius:4px;overflow:hidden;margin-top:3px}
+.goal .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));width:0;transition:width .4s}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:18px max(4vw,14px) 40px;max-width:1240px;margin:auto}
+.field{border-radius:18px;overflow:hidden;background:var(--sand);box-shadow:0 10px 30px #0003}
+.sky{display:block;width:100%;height:110px}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:8px;background:var(--sand2)}
+.t{position:relative;aspect-ratio:1;padding:0;border-radius:8px;background:radial-gradient(circle at 30% 25%,#fff3,transparent 60%),var(--sand);min-height:0;overflow:visible}
+.t svg{width:100%;height:100%;display:block}
+.t.sel{outline:3px solid var(--red);outline-offset:1px;z-index:2}
+.t.d{background:var(--sand2)}
+.t .pb{position:absolute;inset-inline:8%;bottom:6%;height:6%;background:#0004;border-radius:3px;overflow:hidden}
+.t .pb i{display:block;height:100%;background:var(--oil);width:0}
+.t.w .pb i{background:var(--gold)}
+.beam{transform-box:view-box;transform-origin:50px 46px}
+.on .beam{animation:nod 1.7s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+.gush::after{content:"";position:absolute;left:38%;width:24%;bottom:40%;height:0;background:linear-gradient(#000,#2a1c10);border-radius:40% 40% 10% 10%;animation:gush 2.2s ease-out forwards;z-index:3}
+@keyframes gush{0%{height:0;opacity:1}30%{height:170%}80%{height:150%;opacity:1}100%{height:0;opacity:0}}
+.drill .rig{animation:shake .15s linear infinite}
+@keyframes shake{50%{transform:translateY(1px)}}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 4px 14px #0001}
+.card h2{margin:0 0 6px;font-size:22px;line-height:1.1}
+.card p{margin:4px 0;color:var(--sub)}
+.acts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.acts button{background:var(--oil);color:#f6e6c4;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:start}
+.acts button .c{color:var(--gold);white-space:nowrap;font-weight:700}
+.acts button.go{background:var(--red);color:#fff}.acts button.go .c{color:#fff}
+.hint{display:inline-block;padding:2px 10px;border-radius:20px;font-weight:700;color:#fff}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:180px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--oil);color:var(--gold);padding:12px 20px;border-radius:14px;font-weight:700;box-shadow:0 8px 24px #0006;z-index:20;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.pop{position:fixed;font-family:"Secular One";color:var(--gold);text-shadow:0 2px 0 #000;pointer-events:none;z-index:30;animation:pop 1.2s ease-out forwards;font-size:22px}
+@keyframes pop{to{transform:translateY(-60px);opacity:0}}
+.modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:40;padding:20px}
+.modal.show{display:grid}
+.modal .card{max-width:420px;text-align:center}
+.modal .big{font-size:48px;color:var(--gold);line-height:1.05;margin:0}
+.reset{background:transparent;color:var(--sub);text-decoration:underline;align-self:flex-start;min-height:44px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.grid{gap:3px;padding:5px}}
+@media(max-width:600px){.strip h1{font-size:20px;width:100%}.stat b{font-size:19px}#spark{display:none}.tank{width:90px}.sky{height:70px}}
+@media(prefers-reduced-motion:reduce){.on .beam,.drill .rig,.gush::after,.pop{animation:none}}
+</style>
+</head>
+<body>
+<div class="strip">
+  <h1>צייד הנפט</h1>
+  <div class="stat"><small>כסף בקופה</small><b id="money">$0</b></div>
+  <div class="stat"><small>מחיר לחבית</small><b id="price">$0</b> <svg id="spark" viewBox="0 0 90 30" aria-hidden="true"></svg></div>
+  <div class="stat"><small>במיכל <span id="tankTxt"></span></small><div class="tank"><i id="tankBar"></i></div></div>
+  <button class="sell" id="sell">מכור הכל</button>
+</div>
+<div class="goal"><span id="goalTxt">יעד: מיליון דולר</span><div class="bar"><i id="goalBar"></i></div></div>
+
+<main class="wrap">
+  <section class="field" aria-label="שדה הנפט">
+    <svg class="sky" viewBox="0 0 800 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient></defs>
+      <rect width="800" height="110" fill="url(#sk)"/>
+      <circle cx="640" cy="52" r="26" fill="var(--sun)" opacity=".9"/>
+      <path d="M0 80 Q120 50 260 78 T520 70 T800 76 V110 H0Z" fill="var(--dune)" opacity=".6"/>
+      <g fill="var(--oil)" opacity=".75"><path d="M120 76 l8-34 8 34z M124 60h8 M175 74 l6-24 6 24z"/><path d="M430 72 l7-30 7 30z"/></g>
+      <path d="M0 96 Q200 74 400 94 T800 90 V110 H0Z" fill="var(--sand2)"/>
+    </svg>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <aside class="panel">
+    <div class="card" id="info"></div>
+    <div class="card">
+      <h2>שדרוגים</h2>
+      <div class="acts" id="ups"></div>
+    </div>
+    <div class="card">
+      <h2>יומן</h2>
+      <ul class="log" id="log"></ul>
+    </div>
+    <button class="reset" id="reset">התחל משחק חדש</button>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="win"><div class="card"><p class="big" id="winT">מיליונר!</p><p id="winP">מצאת מספיק נפט כדי להפוך למיליונר. היעד הבא: 10 מיליון.</p><div class="acts"><button class="go" id="winOk">ממשיכים לקדוח</button></div></div></div>
+
+<script>
+{
+const COLS=8,ROWS=6,N=COLS*ROWS,KEY='oilTycoon1';
+const GOALS=[1e6,1e7,1e8,1e9];
+const $=id=>document.getElementById(id);
+const fmt=n=>'$'+Math.floor(n).toLocaleString('en-US');
+const num=n=>Math.floor(n).toLocaleString('en-US');
+
+function newMap(){
+  const c=[];for(let i=0;i<5;i++)c.push({x:Math.random()*COLS,y:Math.random()*ROWS,a:3000+Math.random()*7000,s:.8+Math.random()*.7});
+  return Array.from({length:N},(_,i)=>{
+    const x=i%COLS+.5,y=Math.floor(i/COLS)+.5;let r=0;
+    for(const k of c)r+=k.a*Math.exp(-((x-k.x)**2+(y-k.y)**2)/(2*k.s*k.s));
+    r=r<700?0:Math.round(r*(.8+Math.random()*.4));
+    return{r,st:'h',left:r,lvl:1,prog:0};
+  });
+}
+function fresh(){return{money:6000,price:70,hist:[70],tank:0,cap:400,capLvl:1,auto:false,drills:0,tiles:newMap(),sel:0,goal:0,earned:0,log:[]}}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.tiles||S.tiles.length!==N)S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const surveyCost=()=>250;
+const drillCost=()=>1500+S.drills*600;
+const pumpCost=t=>Math.round(1200*Math.pow(2.2,t.lvl-1));
+const rate=t=>Math.max(3,t.r/80)*Math.pow(1.6,t.lvl-1);
+const tankCost=()=>Math.round(1500*Math.pow(2.4,S.capLvl-1));
+const AUTO=40000;
+const hint=r=>r===0?['אין סימנים','#8a7a66']:r<2000?['סימנים חלשים','#c98a2b']:r<5000?['סימנים טובים','#d4611e']:['מאגר ענק!','#b0201a'];
+
+const sand=i=>`<g fill="#0002"><circle cx="${20+i*7%50}" cy="${30+i*13%40}" r="2"/><circle cx="${60+i*5%25}" cy="${60+i*11%25}" r="1.6"/><path d="M15 ${80-i%9} q15 -6 30 0" stroke="#0002" stroke-width="2" fill="none"/></g>`;
+const flag=c=>`<line x1="50" y1="22" x2="50" y2="82" stroke="#3a2a1a" stroke-width="3"/><path d="M50 22 L80 31 L50 40Z" fill="${c}"/><ellipse cx="50" cy="83" rx="12" ry="3" fill="#0003"/>`;
+const rig=`<g class="rig"><path d="M34 86 L50 14 L66 86 M38 68 H62 M42 50 H58 M45 34 H55 M38 68 L58 50 M42 50 L55 34" stroke="var(--oil)" stroke-width="3" fill="none"/><rect x="28" y="84" width="44" height="5" fill="#3a2a1a"/></g>`;
+const pump=on=>`<ellipse cx="50" cy="86" rx="30" ry="5" fill="#000${on?'5':'2'}"/><rect x="18" y="80" width="64" height="6" rx="2" fill="#3a2a1a"/><path d="M42 80 L50 46 L58 80" stroke="#2b2b2b" stroke-width="4" fill="none"/><circle cx="30" cy="68" r="8" fill="${on?'#4a4a4a':'#777'}"/><g class="beam"><rect x="20" y="42" width="56" height="8" rx="3" fill="${on?'var(--red)':'#8d8d8d'}"/><path d="M74 37 q12 9 0 18z" fill="${on?'var(--red)':'#8d8d8d'}"/><line x1="80" y1="54" x2="80" y2="80" stroke="#222" stroke-width="1.5"/></g><circle cx="50" cy="46" r="3" fill="var(--gold)"/>`;
+const dry=`<ellipse cx="50" cy="62" rx="18" ry="7" fill="#3a2a1a"/><path d="M30 78 l10 -6 6 8 10 -9 8 7" stroke="#0004" stroke-width="2" fill="none"/><path d="M42 54 L58 70 M58 54 L42 70" stroke="#ffe" stroke-width="3" opacity=".7"/>`;
+
+function tileSvg(t,i){
+  let g=sand(i);
+  if(t.st==='s')g+=flag(hint(t.r)[1]);
+  if(t.st==='x')g+=rig;
+  if(t.st==='w')g+=pump(t.left>0);
+  if(t.st==='d')g+=dry;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
+}
+const label=(t,i)=>{const n=`חלקה ${i+1}`;return t.st==='h'?n+', לא נבדקה':t.st==='s'?n+', '+hint(t.r)[0]:t.st==='x'?n+', בקידוח':t.st==='w'?n+(t.left>0?', באר פעילה':', באר שהתרוקנה'):n+', יבשה'};
+
+function renderGrid(){
+  $('grid').innerHTML=S.tiles.map((t,i)=>`<button class="t ${t.st}${t.st==='w'&&t.left>0?' on':''}${t.st==='x'?' drill':''}${i===S.sel?' sel':''}" data-i="${i}" id="t${i}" aria-label="${label(t,i)}">${tileSvg(t,i)}${t.st==='x'||t.st==='w'?'<span class="pb"><i></i></span>':''}</button>`).join('');
+  updateBars();
+}
+function updateBars(){
+  S.tiles.forEach((t,i)=>{const b=document.querySelector('#t'+i+' .pb i');if(!b)return;
+    b.style.width=(t.st==='x'?t.prog*100:t.r?t.left/t.r*100:0)+'%'});
+}
+
+function btn(act,txt,cost,cls){return `<button data-a="${act}" class="${cls||''}" ${cost!=null&&S.money<cost?'disabled':''}><span>${txt}</span>${cost!=null?`<span class="c">${fmt(cost)}</span>`:''}</button>`}
+function renderInfo(){
+  const t=S.tiles[S.sel],i=S.sel;let h=`<h2>חלקה ${i+1}</h2>`;
+  if(t.st==='h'){h+=`<p>חול, אבנים, ואולי הון מתחת. סקר סייסמי יגלה אם יש סימני נפט.</p><div class="acts">${btn('survey','סקר סייסמי',surveyCost())}${btn('drill','קדח כאן',drillCost(),'go')}</div>`}
+  else if(t.st==='s'){const[hn,c]=hint(t.r);h+=`<p>תוצאות הסקר: <span class="hint" style="background:${c}">${hn}</span></p><div class="acts">${btn('drill','קדח כאן',drillCost(),'go')}</div>`}
+  else if(t.st==='x'){h+=`<p>המקדח יורד לעומק… ${Math.round(t.prog*100)}%</p>`}
+  else if(t.st==='d'){h+=`<p>באר יבשה. לא נמצא כאן נפט. נסה חלקה אחרת.</p>`}
+  else{
+    h+=t.left>0?`<p>באר פעילה: <b>${rate(t).toFixed(1)}</b> חביות בשנייה</p><p>נותרו במאגר: <b>${num(t.left)}</b> מתוך ${num(t.r)} חביות</p><p>משאבה רמה ${t.lvl}</p><div class="acts">${btn('pump','שדרג משאבה (מהירות ×1.6)',pumpCost(t))}</div>`
+    :`<p>הבאר הזאת התרוקנה אחרי שהפיקה ${num(t.r)} חביות. זמן לחפש מאגר חדש.</p>`}
+  $('info').innerHTML=h;
+}
+function renderUps(){
+  $('ups').innerHTML=btn('tank',`הגדל מיכל ל-${num(S.cap*2)} חביות`,tankCost())+(S.auto?`<p>מוכר אוטומטי פעיל: מוכר כשהמיכל מלא</p>`:btn('auto','מוכר אוטומטי',AUTO));
+}
+function renderLog(){$('log').innerHTML=S.log.map(l=>`<li>${l}</li>`).join('')}
+function renderTop(){
+  $('money').textContent=fmt(S.money);
+  const p=$('price'),h=S.hist,prev=h[h.length-2]??S.price;
+  p.textContent='$'+S.price.toFixed(2);p.className=S.price>=prev?'up':'dn';
+  $('tankTxt').textContent=num(S.tank)+' / '+num(S.cap);
+  $('tankBar').style.width=Math.min(100,S.tank/S.cap*100)+'%';
+  $('sell').disabled=S.tank<1;
+  $('sell').textContent=S.tank<1?'מכור הכל':'מכור ב-'+fmt(S.tank*S.price);
+  const lo=Math.min(...h),hi=Math.max(...h),sp=hi-lo||1;
+  $('spark').innerHTML=`<path d="${h.map((v,i)=>(i?'L':'M')+(i*90/Math.max(1,h.length-1)).toFixed(1)+' '+(28-(v-lo)/sp*26).toFixed(1)).join(' ')}" fill="none" stroke="#f5b700" stroke-width="2"/>`;
+  const g=GOALS[Math.min(S.goal,GOALS.length-1)];
+  $('goalTxt').textContent=`יעד: ${fmt(g)} · הרווחת עד כה ${fmt(S.earned)}`;
+  $('goalBar').style.width=Math.min(100,S.money/g*100)+'%';
+}
+const renderAll=()=>{renderGrid();renderInfo();renderUps();renderLog();renderTop()};
+
+function log(m){S.log.unshift(m);S.log=S.log.slice(0,30);renderLog()}
+let tt;function toast(m){const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2600)}
+function pop(txt,el){const r=(el||$('money')).getBoundingClientRect(),p=document.createElement('div');p.className='pop';p.textContent=txt;p.style.left=(r.left+r.width/2-30)+'px';p.style.top=(r.top)+'px';document.body.appendChild(p);setTimeout(()=>p.remove(),1300)}
+function pay(c){if(S.money<c)return false;S.money-=c;return true}
+
+function sell(auto){
+  if(S.tank<1)return;const v=S.tank*S.price;S.money+=v;S.earned+=v;
+  if(!auto)log(`מכרת ${num(S.tank)} חביות ב-${fmt(v)}`);
+  pop('+'+fmt(v),$('sell'));S.tank=0;renderTop();renderInfo();renderUps();checkGoal();
+}
+function checkGoal(){
+  if(S.goal<GOALS.length&&S.money>=GOALS[S.goal]){
+    const g=GOALS[S.goal];S.goal++;
+    $('winT').textContent=g>=1e9?'מיליארדר!':g>=1e6&&g<1e7?'מיליונר!':fmt(g)+'!';
+    $('winP').textContent=S.goal<GOALS.length?`הגעת ל-${fmt(g)}. היעד הבא: ${fmt(GOALS[S.goal])}.`:'כבשת את כל היעדים. אתה ברון הנפט של המדבר.';
+    $('win').classList.add('show');log('🏆 הגעת ל-'+fmt(g));save();
+  }
+}
+
+function act(a){
+  const t=S.tiles[S.sel],i=S.sel;
+  if(a==='survey'&&t.st==='h'&&pay(surveyCost())){t.st='s';log(`סקר בחלקה ${i+1}: ${hint(t.r)[0]}`)}
+  else if(a==='drill'&&(t.st==='h'||t.st==='s')){const c=drillCost();if(!pay(c))return;S.drills++;t.st='x';t.prog=0;log(`התחלת קידוח בחלקה ${i+1} (${fmt(c)})`)}
+  else if(a==='pump'&&t.st==='w'&&t.left>0&&pay(pumpCost(t))){t.lvl++;log(`משאבה בחלקה ${i+1} שודרגה לרמה ${t.lvl}`)}
+  else if(a==='tank'&&pay(tankCost())){S.cap*=2;S.capLvl++;log(`המיכל הוגדל ל-${num(S.cap)} חביות`)}
+  else if(a==='auto'&&!S.auto&&pay(AUTO)){S.auto=true;log('קנית מוכר אוטומטי')}
+  else return;
+  renderAll();save();
+}
+
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.t');if(!b)return;S.sel=+b.dataset.i;
+  document.querySelectorAll('.t.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');renderInfo()});
+$('grid').addEventListener('dblclick',e=>{const b=e.target.closest('.t');if(!b)return;const t=S.tiles[+b.dataset.i];if(t.st==='h'||t.st==='s')act('drill')});
+document.addEventListener('keydown',e=>{
+  const k={ArrowRight:-1,ArrowLeft:1,ArrowUp:-COLS,ArrowDown:COLS}[e.key];
+  if(k!=null&&e.target.closest&&e.target.closest('.grid')){e.preventDefault();S.sel=(S.sel+k+N)%N;renderGrid();renderInfo();$('t'+S.sel).focus()}
+});
+$('info').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)});
+$('ups').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)});
+$('sell').addEventListener('click',()=>{sell(false);save()});
+$('winOk').addEventListener('click',()=>$('win').classList.remove('show'));
+let armed=0;
+$('reset').addEventListener('click',()=>{
+  if(!armed){armed=1;$('reset').textContent='בטוח? לחץ שוב כדי למחוק הכל';setTimeout(()=>{armed=0;$('reset').textContent='התחל משחק חדש'},3000);return}
+  armed=0;S=fresh();$('reset').textContent='התחל משחק חדש';save();renderAll();log('מפה חדשה. בהצלחה, צייד!');
+});
+
+const EVENTS=[
+  [1.35,'סערה במפרץ! מחיר הנפט מזנק'],[1.2,'חורף קר באירופה, הביקוש עולה'],
+  [.7,'עודף נפט בשוק, המחירים צונחים'],[.8,'מכוניות חשמליות בכותרות, המחיר יורד']];
+let secs=0,dirty=false;
+setInterval(()=>{
+  const dt=.25;
+  S.tiles.forEach((t,i)=>{
+    if(t.st==='x'){t.prog+=dt/2.6;if(t.prog>=1){
+      if(t.r>0){t.st='w';log(`💥 נפט בחלקה ${i+1}! מאגר של כ-${num(t.r)} חביות`);toast(`נפט! מצאת מאגר של ${num(t.r)} חביות`);
+        setTimeout(()=>{const el=$('t'+i);if(el){el.classList.add('gush');setTimeout(()=>el.classList.remove('gush'),2300)}},30)}
+      else{t.st='d';log(`חלקה ${i+1}: יבש. רק חול.`);toast('יבש… אין כאן נפט')}
+      dirty=true}}
+    else if(t.st==='w'&&t.left>0){
+      const room=S.cap-S.tank;let p=Math.min(rate(t)*dt,t.left,room);
+      if(room<=0&&S.auto){sell(true);p=Math.min(rate(t)*dt,t.left)}
+      S.tank+=p;t.left-=p;if(t.left<=.5){t.left=0;log(`הבאר בחלקה ${i+1} התרוקנה`);dirty=true}
+    }
+  });
+  secs+=dt;
+  if(secs%1===0){
+    let p=S.price+(70-S.price)*.03+(Math.random()-.5)*4;
+    if(Math.random()<.012){const[m,txt]=EVENTS[Math.floor(Math.random()*EVENTS.length)];p*=m;toast(txt);log('📰 '+txt)}
+    S.price=Math.max(25,Math.min(160,p));S.hist.push(S.price);if(S.hist.length>60)S.hist.shift();
+    if(S.sel!=null&&S.tiles[S.sel].st!=='h'&&S.tiles[S.sel].st!=='s')renderInfo();
+  }
+  if(secs%3===0){save();renderUps()}
+  if(dirty){dirty=false;renderGrid();renderInfo();renderUps()}
+  updateBars();renderTop();checkGoal();
+},250);
+
+renderAll();
+if(!S.log.length)log('ברוך הבא למדבר! בחר חלקה, סקור וקדח. מצא נפט ומכור אותו במחיר הטוב ביותר.');
+}
+</script>
+</body>
+</html>
