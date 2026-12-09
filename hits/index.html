@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>שירים עם משמעות</title>
-<meta name="claude:search" content="A Hebrew right-to-left mobile app for finding new and classic hit songs with deep meaning. Browse new chart hits or classics by decade, filter by language, genre and theme, and save favorites. Each song shows why it was a hit, what the artist said versus interpretation, a 1–5 depth score, sources with dates, and listen links. Dark mode, large buttons.">
+<meta name="claude:search" content="A Hebrew right-to-left mobile app for finding new and classic hit songs with deep meaning. Browse new chart hits or classics by decade, filter by language, genre and theme, and save favorites. Each song shows why it was a hit, what the artist said versus interpretation, a 1–5 depth score combining meaning and lyrical craft, sources with dates, and listen links. Dark mode, large buttons.">
 <style>
   :root {
     --bg: #111318; --surface: #1b1e25; --surface2: #252933; --line: #343947;
@@ -118,7 +118,7 @@ const SONGS = [
     whyHit: "מקום 1 בבילבורד Hot 100 בתחילת אוקטובר 2026 (שבועיים), וחזר לעשירייה הראשונה בנובמבר.",
     artistSaid: "לפי דיווח של IBTimes, סוויפט ייחסה את השיר לשיחה בין חברות, ולא אישרה שהוא עוסק באקס מסוים.",
     interpretation: "לפי סיקורי מוזיקה: השיר עוסק ביציאה ממערכת יחסים פוגענית, בהחלמה, ובאזהרה לאישה אחרת שעלולה לעבור את אותו הדבר. \"מטופלת אפס\" היא המטאפורה: הראשונה שנפגעה. הקישורים לאקסים מסוימים הם תיאוריות מעריצים בלבד.",
-    depth: 4, depthWhy: "הופך כאב אישי לסולידריות ולאזהרה כלפי אחרות, ולא רק לנקמה.",
+    depth: 4, meaning: 4, craft: 3, craftNote: "מטאפורה רפואית בכותרת: \"מטופלת אפס\", מי שנדבקה ראשונה, הופכת את הפרידה לאזהרה על \"מחלה\" שעוברת הלאה. לא ניתחנו את כל המילים לעומק, ולכן ציון הכתיבה זמני.", depthWhy: "מטאפורה חכמה שמארגנת את השיר, ומשמעות של סולידריות במקום נקמה.",
     sources: [
       { name: "Official Charts – Billboard Hot 100", date: "14.10.2026", url: "https://www.officialcharts.com/charts/billboard-hot-100-chart/20261014/hot100/" },
       { name: "Billboard – Hot 100 Top 10, 21.11.2026", date: "21.11.2026", url: "https://www.billboard.com/video/billboard-hot-100-top-10-countdown-for-november-21st-2026/" },
@@ -132,7 +132,7 @@ const SONGS = [
     whyHit: "השיר שהוביל את בילבורד Hot 100 הכי הרבה שבועות ב-2026: לפי הדיווחים 30 שבועות במקום 1, כולל אוקטובר–נובמבר 2026. ירד למקום 7 בתחילת דצמבר מול שירי חג המולד.",
     artistSaid: "לנגלי סיפרה שהשיר \"נפל\" בקלות בסשן כתיבה עם מירנדה למברט, ושהיא לא יודעת להסביר למה הוא נגע בכל כך הרבה אנשים, וזה מרגיש לה סוריאליסטי. היא לא אישרה אם הוא מבוסס על אדם אמיתי.",
     interpretation: "לפי סיקורים: ההבנה הכואבת שאדם שאוהבים כבר בחר רגשית במקום אחר ובמישהי אחרת. טקסס היא סמל, ולא העיקר (Texas Monthly ציין שאפשר להחליף אותה בכל מקום אחר).",
-    depth: 3, depthWhy: "תיאור כן ומדויק של אובדן ושל השלמה, אבל נשאר בעיקר ברמת סיפור הפרידה.",
+    depth: 4, meaning: 3, craft: 4, craftNote: "מקום במקום אדם: היא לא מאבדת אותו לאישה אחרת אלא ל\"טקסס\". ההסטה הזו הופכת את הכאב לעדין ולא ישיר, וזה גם ההוק של השיר.", depthWhy: "השורה המרכזית בנויה היטב, אבל המשמעות נשארת בגבולות סיפור פרידה.",
     sources: [
       { name: "Ratings Game Music – Hot 100", date: "07.12.2026", url: "https://ratingsgamemusic.com/2026/12/07/top-5-singles-billboard-hot-100-december-7-2026-mariah-carey/" },
       { name: "Billboard – Hot 100 Top 10, 31.10.2026", date: "31.10.2026", url: "https://www.billboard.com/video/billboard-hot-100-top-10-countdown-october-31-2026/" },
@@ -162,7 +162,7 @@ const SONGS = [
     whyHit: "הגרסה של Peter, Paul and Mary הגיעה למקום 2 בבילבורד Hot 100 ב-1963, והשיר הפך להמנון של התנועה לזכויות האזרח.",
     artistSaid: null,
     interpretation: "סדרת שאלות על מלחמה, חירות וכבוד האדם, שהתשובות עליהן ידועות לכולם ובכל זאת לא נענות.",
-    depth: 5, depthWhy: "שואל שאלות מוסריות פתוחות במקום להטיף, ולכן נשאר רלוונטי בכל דור.",
+    depth: 5, meaning: 5, craft: 4, craftNote: "שרשרת של שאלות רטוריות בלי אף תשובה, ופזמון שנשאר בכוונה עמום. הצורה עצמה היא המסר: התשובה \"באוויר\" וכולם מתעלמים ממנה.", depthWhy: "שאלות מוסריות פתוחות, בצורה שמשאירה את העבודה למאזין.",
     sources: [{ name: "Wikipedia – Blowin' in the Wind", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Blowin%27_in_the_Wind" }]
   },
   {
@@ -171,7 +171,7 @@ const SONGS = [
     whyHit: "6 שבועות במקום 1 בבילבורד Hot 100, וזכה בגראמי לתקליט השנה ולשיר השנה.",
     artistSaid: "פול סיימון סיפר שההשראה הגיעה ממוזיקת גוספל, ובמיוחד משורה בשיר של להקת Swan Silvertones.",
     interpretation: "הבטחה להיות שם בשביל מישהו כשהכל קורס: נאמנות ונחמה ללא תנאים.",
-    depth: 4, depthWhy: "שיר על נתינה טהורה, עם שורשים רוחניים בגוספל.",
+    depth: 4, meaning: 4, craft: 4, craftNote: "מטאפורה אחת פשוטה, \"גשר\", שמחזיקה את כל השיר ונבנית בהדרגה מבית לבית, יחד עם העיבוד שהולך וגדל.", depthWhy: "דימוי אחד מדויק שנושא רגש גדול של נתינה.",
     sources: [{ name: "Wikipedia – Bridge over Troubled Water (song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Bridge_over_Troubled_Water_(song)" }]
   },
   {
@@ -180,7 +180,7 @@ const SONGS = [
     whyHit: "מקום 3 בבילבורד Hot 100 (1971), ומקום 1 בבריטניה ב-1981 אחרי רצח לנון.",
     artistSaid: "לנון אמר בראיון ל-Playboy (1980) שהשיר כמעט \"נגד הדת, נגד הלאומיות ונגד המוסכמות\", אבל מתקבל כי הוא \"מצופה סוכר\". ב-2017 יוקו אונו הוכרה רשמית ככותבת שותפה.",
     interpretation: "חזון של עולם בלי גבולות ומחיצות. רבים אוהבים את התקווה שבו, ורבים חולקים על הדחייה של דת ושל רכוש.",
-    depth: 4, depthWhy: "מעלה שאלות גדולות על מה שמפריד בין בני אדם, גם אם התשובה שלו שנויה במחלוקת.",
+    depth: 4, meaning: 4, craft: 4, craftNote: "מילים פשוטות מאוד, ומבנה של הזמנה (\"דמיינו\") במקום פקודה. כך רעיון רדיקלי נשמע רך, ולנון עצמו הסביר שזה מכוון.", depthWhy: "רעיון גדול ושנוי במחלוקת, שנארז בפשטות מחושבת.",
     sources: [{ name: "Wikipedia – Imagine (John Lennon song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Imagine_(John_Lennon_song)" }]
   },
   {
@@ -189,7 +189,7 @@ const SONGS = [
     whyHit: "מקום 1 בבילבורד Hot 100 בדצמבר 1974. השיר מבוסס על שיר שכתבה אשתו, סנדרה צ'אפין.",
     artistSaid: null,
     interpretation: "אב שאין לו זמן לבנו, עד שהבן גדל ונעשה בדיוק כמוהו. מעגל שחוזר על עצמו בין הדורות.",
-    depth: 5, depthWhy: "מראה בחדות איך הבחירות היומיומיות שלנו מעצבות את הילדים שלנו.",
+    depth: 5, meaning: 5, craft: 5, craftNote: "היפוך תפקידים בבית האחרון: הבן עונה לאב כמעט באותן מילים שהאב אמר לו בילדותו. התפנית מגיעה בלי הסבר, והמאזין מבין לבד.", depthWhy: "תפנית מבנית מבריקה שמעבירה את המסר בלי להטיף.",
     sources: [{ name: "Wikipedia – Cat's in the Cradle", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Cat%27s_in_the_Cradle" }]
   },
   {
@@ -198,7 +198,7 @@ const SONGS = [
     whyHit: "לא היה להיט כשיצא. הפך לקלאסיקה דרך גרסאות כיסוי (בעיקר של ג'ף באקלי, 1994), וגרסת אלכסנדרה בורק הגיעה למקום 1 בבריטניה ב-2008.",
     artistSaid: "כהן סיפר שכתב עשרות בתים לשיר במשך שנים, לפני שבחר את הגרסה הסופית.",
     interpretation: "\"הללויה\" שבורה: שבח שנולד מתוך כישלון, תשוקה ואכזבה, ולא מתוך שלמות.",
-    depth: 5, depthWhy: "מחבר בין אמונה לבין חולשה אנושית בלי לבחור צד אחד.",
+    depth: 5, meaning: 5, craft: 5, craftNote: "השיר מתאר את עצמו: המילים מתארות את מהלך האקורדים בדיוק כשהם מתנגנים. בנוסף, דימויים מהתנ\"ך (דוד, שמשון) מתערבבים עם אהבה ואכזבה אנושית.", depthWhy: "שכבות של תנ\"ך, מוזיקה ואהבה, עם הומור עצמי באמצע.",
     sources: [{ name: "Wikipedia – Hallelujah (Leonard Cohen song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Hallelujah_(Leonard_Cohen_song)" }]
   },
   {
@@ -207,7 +207,7 @@ const SONGS = [
     whyHit: "מקום 6 בבילבורד Hot 100 (1988). גרסת הכיסוי של לוק קומבס (2023) הפכה את צ'פמן לאישה הראשונה שזכתה לבד בפרס \"שיר השנה\" של CMA.",
     artistSaid: null,
     interpretation: "ניסיון לברוח מעוני ומאחריות על הורה מכור, והחשש שהבריחה רק משחזרת את אותו מעגל.",
-    depth: 5, depthWhy: "סיפור אישי שחושף מעגלי עוני ומשפחה בלי סיסמאות.",
+    depth: 5, meaning: 5, craft: 5, craftNote: "סיפור שמתקדם לאורך שנים, והמכונית חוזרת כסמל שמשנה משמעות: בהתחלה בריחה, ובסוף מלכודת. אותו פזמון נשמע אחרת בכל פעם.", depthWhy: "סמל אחד שמשנה משמעות לאורך הסיפור, וחושף מעגל של עוני.",
     sources: [{ name: "Wikipedia – Fast Car", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Fast_Car" }]
   },
   {
@@ -216,7 +216,7 @@ const SONGS = [
     whyHit: "מקום 1 בבילבורד Hot 100 (1988). נכתב על ידי סידה גארט וגלן באלארד.",
     artistSaid: null,
     interpretation: "שינוי בעולם מתחיל בשינוי של האדם עצמו. האחריות היא קודם כל אישית.",
-    depth: 4, depthWhy: "מעביר את האחריות מ\"העולם\" אל המאזין עצמו.",
+    depth: 4, meaning: 4, craft: 3, craftNote: "דימוי המראה הופך את \"לשנות את העולם\" לפעולה פרטית ומיידית. המילים ישירות, והכוח בעיקר בבנייה ההדרגתית של השירה והמקהלה.", depthWhy: "רעיון חזק בדימוי ברור, בכתיבה פשוטה למדי.",
     sources: [{ name: "Wikipedia – Man in the Mirror", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Man_in_the_Mirror" }]
   },
   {
@@ -225,7 +225,7 @@ const SONGS = [
     whyHit: "מקום 2 בבילבורד Hot 100, ו-3 פרסי גראמי (1993).",
     artistSaid: "קלפטון כתב את השיר עם וויל ג'נינגס אחרי מות בנו קונור, בן 4, ב-1991, ותיאר את המוזיקה כחלק מתהליך ההחלמה שלו.",
     interpretation: "שאלה של אב שכול: האם נפגש שוב, ואיך ממשיכים לחיות עד אז.",
-    depth: 5, depthWhy: "אבל אמיתי ופשוט, בלי קישוטים, ששואל על החיים שאחרי המוות.",
+    depth: 4, meaning: 5, craft: 3, craftNote: "שאלות קצרות וישירות, כמעט בלי דימויים. הפשטות כאן היא בחירה: אבל אמיתי לא מתקשט.", depthWhy: "משמעות עמוקה מאוד, בכתיבה פשוטה בכוונה.",
     sources: [{ name: "Wikipedia – Tears in Heaven", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Tears_in_Heaven" }]
   },
   {
@@ -234,7 +234,7 @@ const SONGS = [
     whyHit: "12 שבועות במקום 1 בבילבורד Hot 100. שיר הראפ הראשון שזכה באוסקר לשיר המקורי הטוב ביותר.",
     artistSaid: null,
     interpretation: "על ההזדמנות האחת לשנות את החיים, והאומץ לקחת אותה למרות פחד ועוני.",
-    depth: 3, depthWhy: "מסר חזק של התמודדות, אבל ממוקד בהצלחה אישית יותר מבשאלות עמוקות.",
+    depth: 4, meaning: 3, craft: 5, craftNote: "חרוזים פנימיים צפופים ורב-הברתיים, ומעבר מגוף שלישי בבית הראשון (\"הוא\") לגוף ראשון. כך הסיפור נהיה אישי.", depthWhy: "טכניקה יוצאת דופן, עם מסר שממוקד בהצלחה אישית.",
     sources: [{ name: "Wikipedia – Lose Yourself", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Lose_Yourself" }]
   },
   {
@@ -243,7 +243,7 @@ const SONGS = [
     whyHit: "6 שבועות במקום 1 בבריטניה ומקום 8 בבילבורד Hot 100.",
     artistSaid: null,
     interpretation: "שאלה על שנאה, טרור, גזענות ואדישות. נכתב באווירה שאחרי 11 בספטמבר (רקע שדווח, לא ציטוט של הלהקה).",
-    depth: 4, depthWhy: "מעלה נושאים חברתיים קשים בשפה ישירה ונגישה.",
+    depth: 4, meaning: 4, craft: 3, craftNote: "פזמון שבנוי כשאלה אחת שחוזרת, ובתים שמונים בעיות חברתיות זו אחר זו. ישיר ונגיש, פחות מתוחכם.", depthWhy: "נושאים חברתיים קשים בשפה פשוטה.",
     sources: [{ name: "Wikipedia – Where Is the Love?", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Where_Is_the_Love%3F" }]
   },
   {
@@ -252,7 +252,7 @@ const SONGS = [
     whyHit: "מקום 1 בבילבורד Hot 100 ובבריטניה (2011).",
     artistSaid: "אדל סיפרה שכתבה אותו אחרי פרידה, כדי להשלים עם הסוף.",
     interpretation: "השלמה כואבת: לאחל לאחר טוב, ולהודות שזה עדיין כואב.",
-    depth: 3, depthWhy: "רגש עז ומדויק, אבל בעיקר סיפור אהבה אישי.",
+    depth: 3, meaning: 3, craft: 3, craftNote: "כתיבה ישירה ושיחתית, עם תפנית רגשית של לאחל לאחר טוב. הכוח בעיקר בלחן ובביצוע.", depthWhy: "רגש מדויק, אבל בלי חידוש מיוחד בכתיבה.",
     sources: [{ name: "Wikipedia – Someone like You (Adele song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Someone_like_You_(Adele_song)" }]
   },
 
@@ -263,7 +263,7 @@ const SONGS = [
     whyHit: "נכתב לפסטיבל הזמר 1967 לבקשת ראש העיר טדי קולק. אחרי מלחמת ששת הימים הוסיפה שמר בית, והשיר הפך לאחד המזוהים ביותר עם ישראל.",
     artistSaid: null,
     interpretation: "געגוע עתיק לירושלים, שמחבר בין תפילה, היסטוריה וזהות לאומית.",
-    depth: 4, depthWhy: "שואב משפת המקורות ומבטא כמיהה של דורות.",
+    depth: 5, meaning: 4, craft: 5, craftNote: "הכותרת לקוחה מהתלמוד: \"ירושלים של זהב\" הוא התכשיט שרבי עקיבא הבטיח לאשתו. השיר גם מהפך שורה של רבי יהודה הלוי (\"אני כינור לשירייך\"). שפה עתיקה בלחן חדש.", depthWhy: "הפניות מדויקות למקורות הופכות געגוע אישי לשיחה עם דורות.",
     sources: [{ name: "ויקיפדיה – ירושלים של זהב", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D_%D7%A9%D7%9C_%D7%96%D7%94%D7%91" }]
   },
   {
@@ -272,7 +272,7 @@ const SONGS = [
     whyHit: "שיר מחאה שהפך לסמל. יצחק רבין שר אותו בעצרת ב-4 בנובמבר 1995, ודף עם מילותיו נמצא בכיסו אחרי הרצח.",
     artistSaid: null,
     interpretation: "קריאה לשיר על שלום כאן ועכשיו, ולא רק להתאבל על הנופלים.",
-    depth: 5, depthWhy: "מתעמת עם שכול ועם מלחמה, ומבקש לשנות כיוון.",
+    depth: 5, meaning: 5, craft: 4, craftNote: "לפי הפרשנות המקובלת, השיר נכתב בקולם של הנופלים, שפונים אל החיים. הקול הזה הוא מה שהופך אותו לטעון כל כך.", depthWhy: "נקודת מבט נועזת שמתעמתת עם שכול.",
     sources: [{ name: "ויקיפדיה – שיר לשלום", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%A9%D7%99%D7%A8_%D7%9C%D7%A9%D7%9C%D7%95%D7%9D" }]
   },
   {
@@ -281,7 +281,7 @@ const SONGS = [
     whyHit: "אחד השירים המזוהים ביותר עם אריק איינשטיין, ומושר עד היום בטקסים ובאירועים.",
     artistSaid: null,
     interpretation: "תקווה צנועה: שני אנשים יכולים לנסות לשנות, גם אם אחרים כבר ניסו ולא הצליחו.",
-    depth: 3, depthWhy: "פשוט ואופטימי. הכוח שלו בצניעות, פחות בעומק.",
+    depth: 3, meaning: 3, craft: 3, craftNote: "שפה של שיחה בין שני אנשים, שמודה בגלוי שאחרים כבר אמרו את זה לפני. ההודאה הזו נותנת לתקווה כנות.", depthWhy: "פשוט וצנוע, עם רגע חכם אחד של כנות.",
     sources: [{ name: "ויקיפדיה – אני ואתה (שיר)", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%90%D7%A0%D7%99_%D7%95%D7%90%D7%AA%D7%94_(%D7%A9%D7%99%D7%A8)" }]
   },
   {
@@ -290,7 +290,7 @@ const SONGS = [
     whyHit: "נכתב בזמן מלחמת יום כיפור והפך לשיר המזוהה עם התקופה.",
     artistSaid: null,
     interpretation: "תפילה בזמן משבר: בקשה שכל מה שמקווים לו אכן יתקיים.",
-    depth: 5, depthWhy: "תקווה ואמונה שנכתבו בתוך פחד ואבדן, לא אחריהם.",
+    depth: 5, meaning: 5, craft: 4, craftNote: "\"לו יהי\" הוא תרגום ל-Let It Be של הביטלס, שהופך כאן לנוסחה של תפילה. שמר כתבה בתחילה מילים עבריות ללחן של הביטלס ואחר כך לחן משלה.", depthWhy: "תפילה בזמן מלחמה, עם משחק חכם בין שיר פופ לשפת תפילה.",
     sources: [{ name: "ויקיפדיה – לו יהי", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%9C%D7%95_%D7%99%D7%94%D7%99" }]
   },
   {
@@ -299,7 +299,7 @@ const SONGS = [
     whyHit: "זכה באירוויזיון 1979 בירושלים, ומושר מאז בכל העולם.",
     artistSaid: null,
     interpretation: "הודיה פשוטה על העולם ועל החיים, שאינה שייכת לדת אחת.",
-    depth: 3, depthWhy: "מסר אוניברסלי של הודיה, בלי מורכבות רבה.",
+    depth: 3, meaning: 3, craft: 2, craftNote: "כתיבה פשוטה ורחבה, בנויה כדי להתאים לכל קהל ושפה. הכוח בעיקר בלחן ובפזמון.", depthWhy: "מסר אוניברסלי של הודיה, בלי עומק מיוחד בכתיבה.",
     sources: [{ name: "ויקיפדיה – הללויה (שיר)", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%94%D7%9C%D7%9C%D7%95%D7%99%D7%94_(%D7%A9%D7%99%D7%A8)" }]
   }
 ];
@@ -344,7 +344,7 @@ function card(s) {
   const l = listenLinks(s);
   const isFav = favs.has(s.id);
   const depth = s.depth
-    ? `<div class="depth" aria-label="ציון עומק ${s.depth} מתוך 5"><div class="dots">${"●".repeat(s.depth)}${"○".repeat(5 - s.depth)}</div><small>עומק ${s.depth}/5</small></div>`
+    ? `<div class="depth" aria-label="ציון עומק ${s.depth} מתוך 5"><div class="dots">${"●".repeat(s.depth)}${"○".repeat(5 - s.depth)}</div><small>עומק ${s.depth}/5</small><small>משמעות ${s.meaning} · כתיבה ${s.craft}</small></div>`
     : `<div class="depth"><span class="pending">ממתין לאימות</span></div>`;
   return `
   <article class="card">
@@ -367,9 +367,11 @@ function card(s) {
     ${s.pending ? `<h3>הערת אמינות</h3><p class="none">${esc(s.pending)}</p>` : `
     <h3>מה האמן/הכותב אמר</h3>
     <p class="${s.artistSaid ? "said" : "none"}">${esc(s.artistSaid || "לא מצאנו אמירה מאומתת של האמן על משמעות השיר.")}</p>
-    <h3>פרשנות</h3>
+    <h3>פרשנות למשמעות</h3>
     <p class="interp">${esc(s.interpretation)}</p>
-    <h3>למה ${s.depth}/5</h3>
+    <h3>מה מיוחד בכתיבה</h3>
+    <p class="interp">${esc(s.craftNote)}</p>
+    <h3>למה עומק ${s.depth}/5</h3>
     <p>${esc(s.depthWhy)}</p>`}
 
     <div class="actions">
@@ -408,7 +410,8 @@ function render() {
     ? `להיטים מ-3 החודשים האחרונים · עודכן ${DATA_UPDATED.split("-").reverse().join(".")}`
     : state.tab === "classic" ? "קלאסיקות לפי עשור" : "השירים ששמרת (נשמר רק במכשיר הזה)";
 
-  const notice = state.tab === "new" ? `<div class="notice">מוצגים רק שירים שמצאנו להם מקור מצעד עדכני. בתחילת דצמבר מצעד בילבורד מלא בשירי חג המולד, ולכן הם לא נכללו. לחצו על "מקורות" בכל שיר כדי לבדוק.</div>` : "";
+  const about = `<details class="notice"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">איך מחושב ציון העומק?</summary><p>העומק הוא ממוצע של שני ציונים מ-1 עד 5: <b>משמעות</b> (כמה השיר אומר משהו אמיתי על החיים) ו<b>כתיבה</b> (בחירת מילים, מטאפורות, משחקי מילים, הפניות למקורות, מבנה ותפנית). הציונים וההסבר על הכתיבה הם הערכה שלנו. עובדות, כמו מקור של שורה, מסומנות במקורות.</p></details>`;
+  const notice = about + (state.tab === "new" ? `<div class="notice">מוצגים רק שירים שמצאנו להם מקור מצעד עדכני. בתחילת דצמבר מצעד בילבורד מלא בשירי חג המולד, ולכן הם לא נכללו. לחצו על "מקורות" בכל שיר כדי לבדוק.</div>` : "");
 
   $("#list").innerHTML = notice + (items.length ? items.map(card).join("")
     : `<div class="empty">${state.tab === "fav" && !favs.size ? "עדיין לא שמרת שירים. לחצו ☆ שמירה על שיר כדי להוסיף אותו." : "אין שירים שמתאימים לסינון הזה."}</div>`);
