@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>שירים עם משמעות</title>
+<style>
+  :root {
+    --bg: #111318; --surface: #1b1e25; --surface2: #252933; --line: #343947;
+    --text: #eef0f4; --muted: #a3a9b8; --accent: #f2b84b; --accent-ink: #1b1400;
+    --good: #6fcf97; --warn: #f2994a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    font-size: 17px; line-height: 1.55;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  header { padding: calc(14px + env(safe-area-inset-top)) 16px 6px; }
+  h1 { font-size: 22px; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+
+  /* Tabs */
+  .tabs { position: fixed; bottom: 0; inset-inline: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  .tabs button { min-height: 64px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 17px; font-weight: 600; }
+  .tabs button[aria-selected="true"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+
+  /* Filters */
+  .filters { padding: 8px 16px 4px; display: grid; gap: 10px; }
+  .row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .label { font-size: 13px; color: var(--muted); margin-bottom: -4px; }
+  .chip { flex: none; min-height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+  .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  select { min-height: 48px; width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+    color: var(--text); font: inherit; padding: 0 12px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  main { padding: 8px 16px; display: grid; gap: 14px; }
+  .notice { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: 14px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+
+  /* Card */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .title { font-size: 20px; font-weight: 700; margin: 0; }
+  .meta { color: var(--muted); font-size: 15px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .tag { font-size: 13px; background: var(--surface2); padding: 3px 10px; border-radius: 999px; color: var(--muted); }
+  .depth { text-align: center; flex: none; }
+  .dots { letter-spacing: 2px; color: var(--accent); font-size: 18px; white-space: nowrap; }
+  .depth small { display: block; color: var(--muted); font-size: 12px; }
+  .pending { color: var(--warn); font-size: 13px; font-weight: 600; }
+  h3 { font-size: 14px; color: var(--accent); margin: 14px 0 2px; font-weight: 700; }
+  p { margin: 0; }
+  .said { border-inline-start: 3px solid var(--good); padding-inline-start: 10px; }
+  .interp { border-inline-start: 3px solid var(--line); padding-inline-start: 10px; }
+  .none { color: var(--muted); font-style: italic; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .btn { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--text);
+    font: inherit; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+  details.src { margin-top: 12px; font-size: 14px; color: var(--muted); }
+  details.src summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+  details.src a { color: var(--text); word-break: break-word; }
+  details.src li { margin-bottom: 6px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>שירים עם משמעות</h1>
+  <p class="sub" id="sub"></p>
+</header>
+
+<section class="filters" aria-label="סינון">
+  <div class="label">שפה</div>
+  <div class="row" id="langRow"></div>
+  <div class="label">נושא</div>
+  <div class="row" id="topicRow"></div>
+  <div class="two">
+    <select id="genreSel" aria-label="ז'אנר"></select>
+    <select id="decadeSel" aria-label="עשור"></select>
+  </div>
+</section>
+
+<main id="list" aria-live="polite"></main>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="new">חדשים</button>
+  <button role="tab" data-tab="classic">קלאסיים</button>
+  <button role="tab" data-tab="fav">מועדפים</button>
+</nav>
+
+<script>
+/* ============================================================
+   נתונים. כל שיר כאן מבוסס על מקור שמופיע ברשומה שלו.
+   artistSaid = מה שהאמן/הכותב אמר (בפרפרזה, לא ציטוט מילים).
+   interpretation = פרשנות (של כותבי ביקורת או של העורך), מסומנת ככזו.
+   אין כאן מילות שירים.
+   ============================================================ */
+const DATA_UPDATED = "2026-12-09";
+
+const SONGS = [
+  /* ---------- חדשים (ספטמבר–דצמבר 2026) ---------- */
+  {
+    id: "patient-zero", period: "new", lang: "en", genre: "פופ", topics: ["זהות", "תקווה"],
+    title: "Patient Zero", artist: "Taylor Swift", year: 2026,
+    whyHit: "מקום 1 בבילבורד Hot 100 בתחילת אוקטובר 2026 (שבועיים), וחזר לעשירייה הראשונה בנובמבר.",
+    artistSaid: "לפי דיווח של IBTimes, סוויפט ייחסה את השיר לשיחה בין חברות, ולא אישרה שהוא עוסק באקס מסוים.",
+    interpretation: "לפי סיקורי מוזיקה: השיר עוסק ביציאה ממערכת יחסים פוגענית, בהחלמה, ובאזהרה לאישה אחרת שעלולה לעבור את אותו הדבר. \"מטופלת אפס\" היא המטאפורה: הראשונה שנפגעה. הקישורים לאקסים מסוימים הם תיאוריות מעריצים בלבד.",
+    depth: 4, depthWhy: "הופך כאב אישי לסולידריות ולאזהרה כלפי אחרות, ולא רק לנקמה.",
+    sources: [
+      { name: "Official Charts – Billboard Hot 100", date: "14.10.2026", url: "https://www.officialcharts.com/charts/billboard-hot-100-chart/20261014/hot100/" },
+      { name: "Billboard – Hot 100 Top 10, 21.11.2026", date: "21.11.2026", url: "https://www.billboard.com/video/billboard-hot-100-top-10-countdown-for-november-21st-2026/" },
+      { name: "IBTimes – Swift on Patient Zero", date: "2026", url: "https://www.ibtimes.co.uk/taylor-swift-explains-patient-zero-inspiration-1822032" },
+      { name: "Hola – פרשנות השיר", date: "25.09.2026", url: "https://www.hola.com/us/entertainment/20260925925520/taylor-swift-unhealthy-relationship-escaping-toxic-love/" }
+    ]
+  },
+  {
+    id: "choosin-texas", period: "new", lang: "en", genre: "קאנטרי", topics: ["אובדן"],
+    title: "Choosin' Texas", artist: "Ella Langley", year: 2025,
+    whyHit: "השיר שהוביל את בילבורד Hot 100 הכי הרבה שבועות ב-2026: לפי הדיווחים 30 שבועות במקום 1, כולל אוקטובר–נובמבר 2026. ירד למקום 7 בתחילת דצמבר מול שירי חג המולד.",
+    artistSaid: "לנגלי סיפרה שהשיר \"נפל\" בקלות בסשן כתיבה עם מירנדה למברט, ושהיא לא יודעת להסביר למה הוא נגע בכל כך הרבה אנשים, וזה מרגיש לה סוריאליסטי. היא לא אישרה אם הוא מבוסס על אדם אמיתי.",
+    interpretation: "לפי סיקורים: ההבנה הכואבת שאדם שאוהבים כבר בחר רגשית במקום אחר ובמישהי אחרת. טקסס היא סמל, ולא העיקר (Texas Monthly ציין שאפשר להחליף אותה בכל מקום אחר).",
+    depth: 3, depthWhy: "תיאור כן ומדויק של אובדן ושל השלמה, אבל נשאר בעיקר ברמת סיפור הפרידה.",
+    sources: [
+      { name: "Ratings Game Music – Hot 100", date: "07.12.2026", url: "https://ratingsgamemusic.com/2026/12/07/top-5-singles-billboard-hot-100-december-7-2026-mariah-carey/" },
+      { name: "Billboard – Hot 100 Top 10, 31.10.2026", date: "31.10.2026", url: "https://www.billboard.com/video/billboard-hot-100-top-10-countdown-october-31-2026/" },
+      { name: "Whiskey Riff – ראיון", date: "27.03.2026", url: "https://www.whiskeyriff.com/2026/03/27/ella-langley-says-she-doesnt-know-why-choosin-texas-has-resonated-with-so-many-people-it-feels-surreal/" },
+      { name: "Texas Monthly", date: "2026", url: "https://www.texasmonthly.com/culture/texas-daily-ella-langley-choosin-texas/" }
+    ]
+  },
+  {
+    id: "matrix", period: "new", lang: "he", genre: "פופ", topics: [],
+    title: "מטריקס", artist: "מור רביעי (כפי שנכתב בדיווח)", year: 2026,
+    whyHit: "לפי דיווחים על נתוני מדיה פורסט: השיר הישראלי המושמע ביותר ברדיו (172 השמעות ב-16 תחנות בשבוע אחד), ומקום 1 במצעד הרשמי (הליסט).",
+    artistSaid: null,
+    interpretation: null,
+    pending: "לא מצאתי מקור אמין שמסביר על מה השיר, לכן לא מוצגים פרשנות וציון עומק. גם שם האמן נלקח מדיווח בלבד וטרם אומת מול המצעד עצמו.",
+    depth: null, depthWhy: null,
+    sources: [
+      { name: "ice – מדדים ומחקרים", date: "נובמבר 2026", url: "https://www.ice.co.il/research/news/article/1137798" },
+      { name: "ice – תרבות ופנאי", date: "נובמבר 2026", url: "https://www.ice.co.il/culture/news/article/1139691" },
+      { name: "mako – חדשות מוזיקה", date: "2026", url: "https://www.mako.co.il/music-news/Article-77972562f1ac1a1026.htm" }
+    ]
+  },
+
+  /* ---------- קלאסיים: אנגלית ---------- */
+  {
+    id: "blowin", period: "classic", lang: "en", genre: "פולק", topics: ["חברה"],
+    title: "Blowin' in the Wind", artist: "Bob Dylan", year: 1963,
+    whyHit: "הגרסה של Peter, Paul and Mary הגיעה למקום 2 בבילבורד Hot 100 ב-1963, והשיר הפך להמנון של התנועה לזכויות האזרח.",
+    artistSaid: null,
+    interpretation: "סדרת שאלות על מלחמה, חירות וכבוד האדם, שהתשובות עליהן ידועות לכולם ובכל זאת לא נענות.",
+    depth: 5, depthWhy: "שואל שאלות מוסריות פתוחות במקום להטיף, ולכן נשאר רלוונטי בכל דור.",
+    sources: [{ name: "Wikipedia – Blowin' in the Wind", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Blowin%27_in_the_Wind" }]
+  },
+  {
+    id: "bridge", period: "classic", lang: "en", genre: "פופ", topics: ["תקווה", "חברה"],
+    title: "Bridge Over Troubled Water", artist: "Simon & Garfunkel", year: 1970,
+    whyHit: "6 שבועות במקום 1 בבילבורד Hot 100, וזכה בגראמי לתקליט השנה ולשיר השנה.",
+    artistSaid: "פול סיימון סיפר שההשראה הגיעה ממוזיקת גוספל, ובמיוחד משורה בשיר של להקת Swan Silvertones.",
+    interpretation: "הבטחה להיות שם בשביל מישהו כשהכל קורס: נאמנות ונחמה ללא תנאים.",
+    depth: 4, depthWhy: "שיר על נתינה טהורה, עם שורשים רוחניים בגוספל.",
+    sources: [{ name: "Wikipedia – Bridge over Troubled Water (song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Bridge_over_Troubled_Water_(song)" }]
+  },
+  {
+    id: "imagine", period: "classic", lang: "en", genre: "רוק", topics: ["תקווה", "חברה", "אמונה"],
+    title: "Imagine", artist: "John Lennon", year: 1971,
+    whyHit: "מקום 3 בבילבורד Hot 100 (1971), ומקום 1 בבריטניה ב-1981 אחרי רצח לנון.",
+    artistSaid: "לנון אמר בראיון ל-Playboy (1980) שהשיר כמעט \"נגד הדת, נגד הלאומיות ונגד המוסכמות\", אבל מתקבל כי הוא \"מצופה סוכר\". ב-2017 יוקו אונו הוכרה רשמית ככותבת שותפה.",
+    interpretation: "חזון של עולם בלי גבולות ומחיצות. רבים אוהבים את התקווה שבו, ורבים חולקים על הדחייה של דת ושל רכוש.",
+    depth: 4, depthWhy: "מעלה שאלות גדולות על מה שמפריד בין בני אדם, גם אם התשובה שלו שנויה במחלוקת.",
+    sources: [{ name: "Wikipedia – Imagine (John Lennon song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Imagine_(John_Lennon_song)" }]
+  },
+  {
+    id: "cats-cradle", period: "classic", lang: "en", genre: "פולק", topics: ["משפחה"],
+    title: "Cat's in the Cradle", artist: "Harry Chapin", year: 1974,
+    whyHit: "מקום 1 בבילבורד Hot 100 בדצמבר 1974. השיר מבוסס על שיר שכתבה אשתו, סנדרה צ'אפין.",
+    artistSaid: null,
+    interpretation: "אב שאין לו זמן לבנו, עד שהבן גדל ונעשה בדיוק כמוהו. מעגל שחוזר על עצמו בין הדורות.",
+    depth: 5, depthWhy: "מראה בחדות איך הבחירות היומיומיות שלנו מעצבות את הילדים שלנו.",
+    sources: [{ name: "Wikipedia – Cat's in the Cradle", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Cat%27s_in_the_Cradle" }]
+  },
+  {
+    id: "hallelujah", period: "classic", lang: "en", genre: "פולק", topics: ["אמונה", "אובדן"],
+    title: "Hallelujah", artist: "Leonard Cohen", year: 1984,
+    whyHit: "לא היה להיט כשיצא. הפך לקלאסיקה דרך גרסאות כיסוי (בעיקר של ג'ף באקלי, 1994), וגרסת אלכסנדרה בורק הגיעה למקום 1 בבריטניה ב-2008.",
+    artistSaid: "כהן סיפר שכתב עשרות בתים לשיר במשך שנים, לפני שבחר את הגרסה הסופית.",
+    interpretation: "\"הללויה\" שבורה: שבח שנולד מתוך כישלון, תשוקה ואכזבה, ולא מתוך שלמות.",
+    depth: 5, depthWhy: "מחבר בין אמונה לבין חולשה אנושית בלי לבחור צד אחד.",
+    sources: [{ name: "Wikipedia – Hallelujah (Leonard Cohen song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Hallelujah_(Leonard_Cohen_song)" }]
+  },
+  {
+    id: "fast-car", period: "classic", lang: "en", genre: "פולק", topics: ["משפחה", "חברה", "תקווה"],
+    title: "Fast Car", artist: "Tracy Chapman", year: 1988,
+    whyHit: "מקום 6 בבילבורד Hot 100 (1988). גרסת הכיסוי של לוק קומבס (2023) הפכה את צ'פמן לאישה הראשונה שזכתה לבד בפרס \"שיר השנה\" של CMA.",
+    artistSaid: null,
+    interpretation: "ניסיון לברוח מעוני ומאחריות על הורה מכור, והחשש שהבריחה רק משחזרת את אותו מעגל.",
+    depth: 5, depthWhy: "סיפור אישי שחושף מעגלי עוני ומשפחה בלי סיסמאות.",
+    sources: [{ name: "Wikipedia – Fast Car", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Fast_Car" }]
+  },
+  {
+    id: "man-mirror", period: "classic", lang: "en", genre: "פופ", topics: ["זהות", "חברה"],
+    title: "Man in the Mirror", artist: "Michael Jackson", year: 1988,
+    whyHit: "מקום 1 בבילבורד Hot 100 (1988). נכתב על ידי סידה גארט וגלן באלארד.",
+    artistSaid: null,
+    interpretation: "שינוי בעולם מתחיל בשינוי של האדם עצמו. האחריות היא קודם כל אישית.",
+    depth: 4, depthWhy: "מעביר את האחריות מ\"העולם\" אל המאזין עצמו.",
+    sources: [{ name: "Wikipedia – Man in the Mirror", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Man_in_the_Mirror" }]
+  },
+  {
+    id: "tears-heaven", period: "classic", lang: "en", genre: "רוק", topics: ["אובדן", "אמונה", "משפחה"],
+    title: "Tears in Heaven", artist: "Eric Clapton", year: 1992,
+    whyHit: "מקום 2 בבילבורד Hot 100, ו-3 פרסי גראמי (1993).",
+    artistSaid: "קלפטון כתב את השיר עם וויל ג'נינגס אחרי מות בנו קונור, בן 4, ב-1991, ותיאר את המוזיקה כחלק מתהליך ההחלמה שלו.",
+    interpretation: "שאלה של אב שכול: האם נפגש שוב, ואיך ממשיכים לחיות עד אז.",
+    depth: 5, depthWhy: "אבל אמיתי ופשוט, בלי קישוטים, ששואל על החיים שאחרי המוות.",
+    sources: [{ name: "Wikipedia – Tears in Heaven", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Tears_in_Heaven" }]
+  },
+  {
+    id: "lose-yourself", period: "classic", lang: "en", genre: "היפ הופ", topics: ["זהות", "תקווה"],
+    title: "Lose Yourself", artist: "Eminem", year: 2002,
+    whyHit: "12 שבועות במקום 1 בבילבורד Hot 100. שיר הראפ הראשון שזכה באוסקר לשיר המקורי הטוב ביותר.",
+    artistSaid: null,
+    interpretation: "על ההזדמנות האחת לשנות את החיים, והאומץ לקחת אותה למרות פחד ועוני.",
+    depth: 3, depthWhy: "מסר חזק של התמודדות, אבל ממוקד בהצלחה אישית יותר מבשאלות עמוקות.",
+    sources: [{ name: "Wikipedia – Lose Yourself", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Lose_Yourself" }]
+  },
+  {
+    id: "where-love", period: "classic", lang: "en", genre: "היפ הופ", topics: ["חברה", "אמונה"],
+    title: "Where Is the Love?", artist: "The Black Eyed Peas", year: 2003,
+    whyHit: "6 שבועות במקום 1 בבריטניה ומקום 8 בבילבורד Hot 100.",
+    artistSaid: null,
+    interpretation: "שאלה על שנאה, טרור, גזענות ואדישות. נכתב באווירה שאחרי 11 בספטמבר (רקע שדווח, לא ציטוט של הלהקה).",
+    depth: 4, depthWhy: "מעלה נושאים חברתיים קשים בשפה ישירה ונגישה.",
+    sources: [{ name: "Wikipedia – Where Is the Love?", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Where_Is_the_Love%3F" }]
+  },
+  {
+    id: "someone-like-you", period: "classic", lang: "en", genre: "פופ", topics: ["אובדן", "זהות"],
+    title: "Someone Like You", artist: "Adele", year: 2011,
+    whyHit: "מקום 1 בבילבורד Hot 100 ובבריטניה (2011).",
+    artistSaid: "אדל סיפרה שכתבה אותו אחרי פרידה, כדי להשלים עם הסוף.",
+    interpretation: "השלמה כואבת: לאחל לאחר טוב, ולהודות שזה עדיין כואב.",
+    depth: 3, depthWhy: "רגש עז ומדויק, אבל בעיקר סיפור אהבה אישי.",
+    sources: [{ name: "Wikipedia – Someone like You (Adele song)", date: "עיון: 12/2026", url: "https://en.wikipedia.org/wiki/Someone_like_You_(Adele_song)" }]
+  },
+
+  /* ---------- קלאסיים: עברית ---------- */
+  {
+    id: "yerushalayim", period: "classic", lang: "he", genre: "זמר עברי", topics: ["זהות", "אמונה"],
+    title: "ירושלים של זהב", artist: "נעמי שמר (ביצוע: שולי נתן)", year: 1967,
+    whyHit: "נכתב לפסטיבל הזמר 1967 לבקשת ראש העיר טדי קולק. אחרי מלחמת ששת הימים הוסיפה שמר בית, והשיר הפך לאחד המזוהים ביותר עם ישראל.",
+    artistSaid: null,
+    interpretation: "געגוע עתיק לירושלים, שמחבר בין תפילה, היסטוריה וזהות לאומית.",
+    depth: 4, depthWhy: "שואב משפת המקורות ומבטא כמיהה של דורות.",
+    sources: [{ name: "ויקיפדיה – ירושלים של זהב", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D_%D7%A9%D7%9C_%D7%96%D7%94%D7%91" }]
+  },
+  {
+    id: "shir-lashalom", period: "classic", lang: "he", genre: "זמר עברי", topics: ["תקווה", "אובדן", "חברה"],
+    title: "שיר לשלום", artist: "להקת הנח\"ל (מילים: יענקל רוטבלית, לחן: יאיר רוזנבלום)", year: 1969,
+    whyHit: "שיר מחאה שהפך לסמל. יצחק רבין שר אותו בעצרת ב-4 בנובמבר 1995, ודף עם מילותיו נמצא בכיסו אחרי הרצח.",
+    artistSaid: null,
+    interpretation: "קריאה לשיר על שלום כאן ועכשיו, ולא רק להתאבל על הנופלים.",
+    depth: 5, depthWhy: "מתעמת עם שכול ועם מלחמה, ומבקש לשנות כיוון.",
+    sources: [{ name: "ויקיפדיה – שיר לשלום", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%A9%D7%99%D7%A8_%D7%9C%D7%A9%D7%9C%D7%95%D7%9D" }]
+  },
+  {
+    id: "ani-veata", period: "classic", lang: "he", genre: "רוק ישראלי", topics: ["תקווה", "חברה"],
+    title: "אני ואתה", artist: "אריק איינשטיין (לחן: מיקי גבריאלוב)", year: 1971,
+    whyHit: "אחד השירים המזוהים ביותר עם אריק איינשטיין, ומושר עד היום בטקסים ובאירועים.",
+    artistSaid: null,
+    interpretation: "תקווה צנועה: שני אנשים יכולים לנסות לשנות, גם אם אחרים כבר ניסו ולא הצליחו.",
+    depth: 3, depthWhy: "פשוט ואופטימי. הכוח שלו בצניעות, פחות בעומק.",
+    sources: [{ name: "ויקיפדיה – אני ואתה (שיר)", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%90%D7%A0%D7%99_%D7%95%D7%90%D7%AA%D7%94_(%D7%A9%D7%99%D7%A8)" }]
+  },
+  {
+    id: "lu-yehi", period: "classic", lang: "he", genre: "זמר עברי", topics: ["תקווה", "אמונה", "אובדן"],
+    title: "לו יהי", artist: "נעמי שמר (ביצוע: חוה אלברשטיין)", year: 1973,
+    whyHit: "נכתב בזמן מלחמת יום כיפור והפך לשיר המזוהה עם התקופה.",
+    artistSaid: null,
+    interpretation: "תפילה בזמן משבר: בקשה שכל מה שמקווים לו אכן יתקיים.",
+    depth: 5, depthWhy: "תקווה ואמונה שנכתבו בתוך פחד ואבדן, לא אחריהם.",
+    sources: [{ name: "ויקיפדיה – לו יהי", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%9C%D7%95_%D7%99%D7%94%D7%99" }]
+  },
+  {
+    id: "halleluyah-he", period: "classic", lang: "he", genre: "פופ", topics: ["אמונה", "תקווה"],
+    title: "הללויה", artist: "גלי עטרי וחלב ודבש (מילים: שמרית אור, לחן: קובי אושרת)", year: 1979,
+    whyHit: "זכה באירוויזיון 1979 בירושלים, ומושר מאז בכל העולם.",
+    artistSaid: null,
+    interpretation: "הודיה פשוטה על העולם ועל החיים, שאינה שייכת לדת אחת.",
+    depth: 3, depthWhy: "מסר אוניברסלי של הודיה, בלי מורכבות רבה.",
+    sources: [{ name: "ויקיפדיה – הללויה (שיר)", date: "עיון: 12/2026", url: "https://he.wikipedia.org/wiki/%D7%94%D7%9C%D7%9C%D7%95%D7%99%D7%94_(%D7%A9%D7%99%D7%A8)" }]
+  }
+];
+
+/* ============================================================ */
+const LANGS = [["all", "הכל"], ["he", "עברית"], ["en", "אנגלית"]];
+const TOPICS = ["הכל", "אמונה", "משפחה", "אובדן", "תקווה", "חברה", "זהות"];
+const FAV_KEY = "deepHits.favs";
+
+const state = { tab: "new", lang: "all", topic: "הכל", genre: "הכל", decade: "הכל" };
+let favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const decadeOf = y => Math.floor(y / 10) * 10;
+const decadeLabel = d => d >= 2000 ? `שנות ה-${d}` : `שנות ה-${String(d).slice(2)}`;
+
+function chipRow(el, items, key) {
+  el.innerHTML = items.map(([v, l]) =>
+    `<button class="chip" data-v="${esc(v)}" aria-pressed="${state[key] === v}">${esc(l)}</button>`).join("");
+  el.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state[key] = b.dataset.v; render();
+  };
+}
+
+function fillSelect(sel, label, values, key, fmt = v => v) {
+  sel.innerHTML = `<option value="הכל">${label}: הכל</option>` +
+    values.map(v => `<option value="${esc(v)}">${esc(fmt(v))}</option>`).join("");
+  if (![...sel.options].some(o => o.value === String(state[key]))) state[key] = "הכל";
+  sel.value = state[key];
+  sel.onchange = () => { state[key] = sel.value; render(); };
+}
+
+function listenLinks(s) {
+  const q = encodeURIComponent(`${s.title} ${s.artist.replace(/\(.*?\)/g, "")}`);
+  return { yt: `https://music.youtube.com/search?q=${q}`, sp: `https://open.spotify.com/search/${q}` };
+}
+
+function card(s) {
+  const l = listenLinks(s);
+  const isFav = favs.has(s.id);
+  const depth = s.depth
+    ? `<div class="depth" aria-label="ציון עומק ${s.depth} מתוך 5"><div class="dots">${"●".repeat(s.depth)}${"○".repeat(5 - s.depth)}</div><small>עומק ${s.depth}/5</small></div>`
+    : `<div class="depth"><span class="pending">ממתין לאימות</span></div>`;
+  return `
+  <article class="card">
+    <div class="top">
+      <div>
+        <h2 class="title">${esc(s.title)}</h2>
+        <div class="meta">${esc(s.artist)} · ${s.year}</div>
+      </div>
+      ${depth}
+    </div>
+    <div class="tags">
+      <span class="tag">${s.lang === "he" ? "עברית" : "אנגלית"}</span>
+      <span class="tag">${esc(s.genre)}</span>
+      ${s.topics.map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+    </div>
+
+    <h3>למה נחשב להיט</h3>
+    <p>${esc(s.whyHit)}</p>
+
+    ${s.pending ? `<h3>הערת אמינות</h3><p class="none">${esc(s.pending)}</p>` : `
+    <h3>מה האמן/הכותב אמר</h3>
+    <p class="${s.artistSaid ? "said" : "none"}">${esc(s.artistSaid || "לא מצאנו אמירה מאומתת של האמן על משמעות השיר.")}</p>
+    <h3>פרשנות</h3>
+    <p class="interp">${esc(s.interpretation)}</p>
+    <h3>למה ${s.depth}/5</h3>
+    <p>${esc(s.depthWhy)}</p>`}
+
+    <div class="actions">
+      <a class="btn primary" href="${l.yt}" target="_blank" rel="noopener">▶ האזנה</a>
+      <button class="btn" data-fav="${s.id}" aria-pressed="${isFav}">${isFav ? "★ במועדפים" : "☆ שמירה"}</button>
+    </div>
+    <a class="btn" style="margin-top:8px" href="${l.sp}" target="_blank" rel="noopener">פתיחה ב-Spotify</a>
+
+    <details class="src">
+      <summary>מקורות (${s.sources.length})</summary>
+      <ul>${s.sources.map(x => `<li><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a> · ${esc(x.date)}</li>`).join("")}</ul>
+    </details>
+  </article>`;
+}
+
+function render() {
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+
+  const pool = state.tab === "fav" ? SONGS.filter(s => favs.has(s.id))
+             : SONGS.filter(s => s.period === state.tab);
+
+  chipRow($("#langRow"), LANGS, "lang");
+  chipRow($("#topicRow"), TOPICS.map(t => [t, t]), "topic");
+  fillSelect($("#genreSel"), "ז'אנר", [...new Set(pool.map(s => s.genre))].sort(), "genre");
+  const decades = [...new Set(pool.map(s => decadeOf(s.year)))].sort();
+  $("#decadeSel").hidden = state.tab === "new";
+  fillSelect($("#decadeSel"), "עשור", decades.map(String), "decade", d => decadeLabel(+d));
+
+  const items = pool.filter(s =>
+    (state.lang === "all" || s.lang === state.lang) &&
+    (state.topic === "הכל" || s.topics.includes(state.topic)) &&
+    (state.genre === "הכל" || s.genre === state.genre) &&
+    (state.tab === "new" || state.decade === "הכל" || decadeOf(s.year) === +state.decade));
+
+  $("#sub").textContent = state.tab === "new"
+    ? `להיטים מ-3 החודשים האחרונים · עודכן ${DATA_UPDATED.split("-").reverse().join(".")}`
+    : state.tab === "classic" ? "קלאסיקות לפי עשור" : "השירים ששמרת (נשמר רק במכשיר הזה)";
+
+  const notice = state.tab === "new" ? `<div class="notice">מוצגים רק שירים שמצאנו להם מקור מצעד עדכני. בתחילת דצמבר מצעד בילבורד מלא בשירי חג המולד, ולכן הם לא נכללו. לחצו על "מקורות" בכל שיר כדי לבדוק.</div>` : "";
+
+  $("#list").innerHTML = notice + (items.length ? items.map(card).join("")
+    : `<div class="empty">${state.tab === "fav" && !favs.size ? "עדיין לא שמרת שירים. לחצו ☆ שמירה על שיר כדי להוסיף אותו." : "אין שירים שמתאימים לסינון הזה."}</div>`);
+}
+
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest("[data-fav]"); if (!b) return;
+  const id = b.dataset.fav;
+  favs.has(id) ? favs.delete(id) : favs.add(id);
+  localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
+  render();
+});
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.tab = b.dataset.tab; state.genre = "הכל"; state.decade = "הכל";
+  render(); window.scrollTo(0, 0);
+});
+render();
+</script>
+</body>
+</html>
