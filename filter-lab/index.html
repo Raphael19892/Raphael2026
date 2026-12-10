@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Active filter designer</title>
+<meta name="claude:search" content="An engineering tool that designs Sallen-Key active low-pass and high-pass filters (Butterworth, Bessel, Chebyshev, orders 2 to 8), picks standard E-series resistor and capacitor values, and draws each stage's schematic. It plots the Bode magnitude with a Monte Carlo tolerance band, the phase and the step response, and exports a bill of materials and a SPICE netlist. Styled like a clean component datasheet. Also called a filter calculator or op-amp filter wizard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: an engineering tool to show in an interview, precise and calm
+   IDEA a component datasheet: white page, black ink, fine rules, typical-performance graphs in one strong ink
+   PICTURE the live Bode plot of the designed filter with its tolerance band, large, beside the controls
+   COLOUR white ground, ink #10131a, carmine for the magnitude, prussian blue for phase and step; night #0f1217
+   TYPE IBM Plex Sans Condensed for titles, IBM Plex Sans for text, Plex Mono for component values
+   LAYOUT laptop: controls column left, metrics and Bode right, then schematics, phase and step, BOM and netlist; phone: title, plot, metrics, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf1);--mut:light-dark(#566070,#9aa3b2);--rule:light-dark(#d8dce4,#2a303b);--soft:light-dark(#f4f6f9,#161b23);--red:light-dark(#c1121f,#ff5f69);--blue:light-dark(#0b4f8a,#72b4ff);--band:light-dark(#c1121f26,#ff5f6933)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"IBM Plex Sans Condensed","Arial Narrow",sans-serif;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:30px;margin-bottom:6px}
+p{margin:0}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
+.top p{color:var(--mut);max-width:40em}
+.main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-areas:"ctl met" "ctl plot";gap:18px 32px;align-items:start}
+.ctl{grid-area:ctl;display:grid;gap:14px}.met{grid-area:met}.plot{grid-area:plot}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
+legend,.lb{font-size:14px;font-weight:600;padding:0;margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;font-size:15px;border-left:1px solid var(--rule)}
+.seg label:first-child span{border-left:0}
+.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--red);outline-offset:-3px}
+select,input[type=number]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 10px;width:100%}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fin{display:flex;align-items:center;gap:8px}.fin span{color:var(--mut)}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--soft);border:1px solid var(--rule);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+.met{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.m{padding:12px 14px;border-left:1px solid var(--rule)}.m:first-child{border-left:0;padding-left:0}
+.m b{display:block;font:600 clamp(22px,2.4vw,30px)/1.1 "IBM Plex Sans Condensed",sans-serif;white-space:nowrap}
+.m span{font-size:13px;color:var(--mut)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.big{height:min(440px,56vh)}
+.cap{font-size:14px;color:var(--mut);margin-top:6px}
+svg text{font:13px "IBM Plex Sans",sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.grid line{stroke:var(--rule)}
+.stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+.st{border:1px solid var(--rule);border-radius:10px;padding:12px;background:var(--soft)}
+.st svg{width:100%;height:auto;display:block}
+.st svg text{stroke:var(--soft)}
+.st .v{font-family:"IBM Plex Mono",monospace;font-size:12px;fill:var(--ink)}
+.st .w{stroke:var(--ink);stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 32px}
+.scroll{overflow-x:auto}
+@media(min-width:1100px){.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--mut);border-bottom:2px solid var(--ink);padding:8px 10px;white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--rule)}
+td.n,th.n{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.bad{color:var(--red)}
+pre{overflow-x:auto;background:var(--soft);border:1px solid var(--rule);border-radius:8px;padding:12px;font:13px/1.5 "IBM Plex Mono",monospace;margin:8px 0 0;max-height:340px}
+.hd{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin-top:12px}
+.how p{color:var(--mut);margin-top:6px}.how h3{margin:0;font-size:17px}
+code{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--rule)}
+@media(max-width:760px){.stages{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"plot" "met" "ctl"}.cols,.how{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.met{grid-template-columns:repeat(2,minmax(0,1fr))}.m:nth-child(3){border-left:0;padding-left:0}.m{border-top:1px solid var(--rule)}.big{height:340px}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <h1>Active filter designer</h1>
+    <p>Sallen-Key low-pass and high-pass filters from 2nd to 8th order, built from standard parts and checked against their tolerances.</p>
+  </div>
+  <div class="main">
+    <form class="ctl" id="f" autocomplete="off">
+      <fieldset><legend>Type</legend><div class="seg"><label><input type="radio" name="type" value="lp" id="t-lp"><span>Low-pass</span></label><label><input type="radio" name="type" value="hp" id="t-hp"><span>High-pass</span></label></div></fieldset>
+      <div class="two">
+        <label><div class="lb">Response</div><select id="resp"><option value="butter">Butterworth</option><option value="bessel">Bessel</option><option value="cheby">Chebyshev</option></select></label>
+        <label id="ripw"><div class="lb">Ripple</div><select id="rip"><option>0.5</option><option selected>1</option><option>2</option><option>3</option></select></label>
+      </div>
+      <fieldset><legend>Order</legend><div class="seg" id="ord">
+        <label><input type="radio" name="n" value="2" id="n2"><span>2</span></label><label><input type="radio" name="n" value="4" id="n4"><span>4</span></label><label><input type="radio" name="n" value="6" id="n6"><span>6</span></label><label><input type="radio" name="n" value="8" id="n8"><span>8</span></label></div></fieldset>
+      <label><div class="lb">Corner frequency</div><div class="fin"><input type="number" id="fc" min="1" max="200000" step="any" inputmode="decimal"><span>Hz</span></div></label>
+      <input type="range" id="fcr" min="1" max="5" step="0.001" aria-label="Corner frequency, log scale">
+      <div class="two">
+        <label><div class="lb">Resistors</div><select id="rs"><option value="E24">E24</option><option value="E96">E96</option></select></label>
+        <label><div class="lb">Capacitors</div><select id="cs"><option value="E6">E6</option><option value="E12">E12</option></select></label>
+        <label><div class="lb">R tolerance</div><select id="tr"><option value="0.001">0.1%</option><option value="0.01">1%</option><option value="0.05">5%</option></select></label>
+        <label><div class="lb">C tolerance</div><select id="tc"><option value="0.01">1%</option><option value="0.05">5%</option><option value="0.1">10%</option></select></label>
+      </div>
+      <div><div class="lb">Presets</div><div class="pre" id="pre"></div></div>
+    </form>
+    <div class="met" id="met"></div>
+    <div class="plot">
+      <div class="fig big"><svg id="bode" role="img" aria-label="Bode magnitude plot"></svg></div>
+      <p class="cap" id="bcap"></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Schematic</h2><p style="color:var(--mut)">Unity-gain stages in cascade, lowest Q first so the peaking stages never clip on large signals.</p>
+  <div class="stages" id="stages"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols c3">
+  <div><h2>Passband close-up</h2><div class="fig"><svg id="zoom" role="img" aria-label="Magnitude near the corner with tolerance band"></svg></div><p class="cap">Shaded: every one of the 300 builds.</p></div>
+  <div><h2>Phase</h2><div class="fig"><svg id="phase" role="img" aria-label="Phase response"></svg></div></div>
+  <div><h2>Step response</h2><div class="fig"><svg id="step" role="img" aria-label="Step response"></svg></div><p class="cap" id="scap"></p></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div><div class="hd"><h2>Bill of materials</h2><button type="button" id="cpb">Copy CSV</button></div>
+    <div class="scroll"><table><thead><tr><th>Ref</th><th class="n">Value</th><th>Part</th><th class="n">Tol.</th><th>Stage</th></tr></thead><tbody id="bom"></tbody></table></div></div>
+  <div><div class="hd"><h2>Stage check</h2><button type="button" id="cpn">Copy SPICE netlist</button></div>
+    <div class="scroll"><table><thead><tr><th>Stage</th><th class="n">f₀ target</th><th class="n">f₀ built</th><th class="n">Q target</th><th class="n">Q built</th></tr></thead><tbody id="chk"></tbody></table></div>
+    <pre id="net"></pre></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>How it works</h2>
+  <div class="how">
+    <div><h3>1. Prototype poles</h3><p>Butterworth and Chebyshev poles come from their closed forms; Bessel poles are the roots of the reverse Bessel polynomial, found numerically and scaled so the −3 dB point lands on the corner. Each conjugate pair becomes one stage with its own <code>f₀</code> and <code>Q</code>.</p></div>
+    <div><h3>2. Stage design</h3><p>Low-pass: <code>ω₀² = 1/(R1·R2·C1·C2)</code>, <code>1/(ω₀Q) = C2·(R1+R2)</code>, so <code>C1 ≥ 4Q²·C2</code>. High-pass uses equal capacitors: <code>Rf = 1/(2ω₀QC)</code>, <code>Rg = 2Q/(ω₀C)</code>. Capacitors are chosen first so resistors land near 10 kΩ.</p></div>
+    <div><h3>3. Real parts</h3><p>Values snap to E-series, and every curve is computed from the snapped parts, not the ideal ones. 300 Monte Carlo builds with random part tolerances give the shaded band and the corner spread. Op-amp GBW follows the 100 × Q × f₀ rule.</p></div>
+  </div>
+</div></section>
+<footer class="band" style="padding-block:20px"><div class="wrap">All maths runs in your browser. Ideal op-amps are assumed in the plots; the GBW figure says how fast a real one must be.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TAU=2*Math.PI;
+const SER={E6:[1,1.5,2.2,3.3,4.7,6.8],E12:[1,1.2,1.5,1.8,2.2,2.7,3.3,3.9,4.7,5.6,6.8,8.2],
+E24:[1,1.1,1.2,1.3,1.5,1.6,1.8,2,2.2,2.4,2.7,3,3.3,3.6,3.9,4.3,4.7,5.1,5.6,6.2,6.8,7.5,8.2,9.1],
+E96:[...Array(96)].map((_,i)=>{const v=+(10**(i/96)).toPrecision(3);return v===9.19?9.2:v})};
+const nearest=(v,s)=>{const d=10**Math.floor(Math.log10(v)),m=v/d;let b=1,bd=1e9;for(const c of [...SER[s],10]){const x=Math.abs(Math.log(m/c));if(x<bd){bd=x;b=c}}return b*d};
+const ceilE=(v,s)=>{const d=10**Math.floor(Math.log10(v)),m=v/d;for(const c of [...SER[s],10])if(c>=m*(1-1e-9))return c*d};
+// complex
+const cm=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+const cd=(a,b)=>{const q=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/q,(a[1]*b[0]-a[0]*b[1])/q]};
+const pev=(c,z)=>{let r=[0,0];for(let k=c.length-1;k>=0;k--){r=cm(r,z);r[0]+=c[k]}return r};
+const fact=n=>n<2?1:n*fact(n-1);
+const ab=z=>Math.hypot(z[0],z[1]);
+function bessel(n){
+  const a=[...Array(n+1)].map((_,k)=>fact(2*n-k)/(2**(n-k)*fact(k)*fact(n-k)));
+  const mon=a.map(x=>x/a[n]);
+  let z=[...Array(n)].map((_,i)=>{let w=[1,0];for(let j=0;j<i;j++)w=cm(w,[.4,.9]);return w});
+  for(let it=0;it<400;it++)z=z.map((zi,i)=>{let den=[1,0];z.forEach((zj,j)=>{if(j!==i)den=cm(den,[zi[0]-zj[0],zi[1]-zj[1]])});const q=cd(pev(mon,zi),den);return[zi[0]-q[0],zi[1]-q[1]]});
+  const mag=w=>a[0]/ab(pev(a,[0,w]));
+  let lo=.1,hi=10;for(let i=0;i<80;i++){const m=Math.sqrt(lo*hi);mag(m)>Math.SQRT1_2?lo=m:hi=m}
+  const w3=Math.sqrt(lo*hi);
+  return z.filter(p=>p[1]>1e-9).map(p=>({w:ab(p)/w3,q:ab(p)/(2*Math.abs(p[0]))}));
+}
+function protos(resp,n,rip){
+  const out=[];
+  if(resp==='bessel')return bessel(n).sort((x,y)=>x.q-y.q);
+  const eps=Math.sqrt(10**(rip/10)-1),a=Math.asinh(1/eps)/n;
+  for(let k=1;k<=n/2;k++){const th=Math.PI*(2*k-1)/(2*n);
+    if(resp==='butter')out.push({w:1,q:1/(2*Math.sin(th))});
+    else{const s=Math.sinh(a)*Math.sin(th),w=Math.cosh(a)*Math.cos(th),w0=Math.hypot(s,w);out.push({w:w0,q:w0/(2*s)})}}
+  return out.sort((x,y)=>x.q-y.q);
+}
+const CAPS=[];for(let e=-11;e<=-6;e++)for(const c of SER.E12)CAPS.push(+(c*10**e).toPrecision(3));
+function coef(type,v){return type==='lp'?{a2:v.s1*v.s2*v.fb*v.sh,a1:v.sh*(v.s1+v.s2)}:{a2:v.fb*v.sh*v.s1*v.s2,a1:v.fb*(v.s1+v.s2)}}
+function design(S){
+  const ps=protos(S.resp,S.n,S.rip);let nr=0,nc=0;
+  return ps.map((p,i)=>{
+    const f0=S.type==='lp'?S.fc*p.w:S.fc/p.w,w0=TAU*f0,q=p.q;let best=null;
+    for(const C of CAPS.filter(c=>SER[S.cs].some(x=>Math.abs(c/10**Math.floor(Math.log10(c))-x)<1e-6))){
+      let v;
+      if(S.type==='lp'){const C1=ceilE(4*q*q*C,S.cs);if(C1>1e-5)continue;const Sm=1/(q*w0*C),P=1/(w0*w0*C1*C),d=Math.sqrt(Math.max(0,Sm*Sm-4*P));v={s1:(Sm+d)/2,s2:(Sm-d)/2,fb:C1,sh:C}}
+      else v={s1:C,s2:C,fb:1/(2*C*w0*q),sh:2*q/(w0*C)};
+      const R=S.type==='lp'?[v.s1,v.s2]:[v.fb,v.sh];
+      const sc=Math.abs(Math.log10(Math.sqrt(R[0]*R[1])/1e4))+(Math.min(...R)<1e3?.6:0)+(Math.max(...R)>2e5?.6:0);
+      if(!best||sc<best.sc)best={sc,v};
+    }
+    const v={...best.v};const kinds=S.type==='lp'?{s1:'R',s2:'R',fb:'C',sh:'C'}:{s1:'C',s2:'C',fb:'R',sh:'R'};
+    const parts={};for(const r of ['s1','s2','fb','sh']){const k=kinds[r];parts[r]={k,v:k==='R'?nearest(v[r],S.rs):v[r],ref:k==='R'?'R'+(++nr):'C'+(++nc)}}
+    const vals=Object.fromEntries(Object.entries(parts).map(([r,o])=>[r,o.v]));const c=coef(S.type,vals);
+    return {i:i+1,f0,q,parts,c,f0b:1/(TAU*Math.sqrt(c.a2)),qb:Math.sqrt(c.a2)/c.a1};
+  });
+}
+const sH=(type,c,w)=>{const D=[1-c.a2*w*w,c.a1*w];return cd(type==='lp'?[1,0]:[-c.a2*w*w,0],D)};
+const cascade=(type,cs,f)=>{let h=[1,0];for(const c of cs)h=cm(h,sH(type,c,TAU*f));return h};
+const db=h=>20*Math.log10(Math.max(ab(h),1e-12));
+function corner(fs,m,edge,type){
+  if(type==='lp'){for(let i=fs.length-2;i>=0;i--)if(m[i]>=-edge){const t=(m[i]+edge)/(m[i]-m[i+1]);return fs[i]*(fs[i+1]/fs[i])**t}}
+  else{for(let i=1;i<fs.length;i++)if(m[i]>=-edge){const t=(-edge-m[i-1])/(m[i]-m[i-1]);return fs[i-1]*(fs[i]/fs[i-1])**t}}
+  return NaN;
+}
+// formatting
+const sig=(x,d=3)=>{const s=(+x.toPrecision(d)).toString();return s};
+const fmt=(v,u,us)=>{for(const[m,p]of us)if(Math.abs(v)>=m*.9995)return sig(v/m)+' '+p+u;return sig(v)+' '+u};
+const fR=v=>fmt(v,'Ω',[[1e6,'M'],[1e3,'k'],[1,'']]);
+const fC=v=>fmt(v,'F',[[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']]);
+const fF=v=>fmt(v,'Hz',[[1e6,'M'],[1e3,'k'],[1,'']]);
+const fT=v=>fmt(v,'s',[[1,''],[1e-3,'m'],[1e-6,'µ']]);
+const val=p=>p.k==='R'?fR(p.v):fC(p.v);
+// rng
+let seed=1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+const PRE=[
+ {name:"ADC anti-alias",type:'lp',resp:'butter',n:4,fc:10000,rip:1,rs:'E96',cs:'E12',tr:'0.01',tc:'0.05'},
+ {name:"Audio rumble cut",type:'hp',resp:'butter',n:4,fc:20,rip:1,rs:'E24',cs:'E6',tr:'0.01',tc:'0.05'},
+ {name:"Pulse-friendly",type:'lp',resp:'bessel',n:6,fc:1000,rip:1,rs:'E96',cs:'E12',tr:'0.01',tc:'0.05'},
+ {name:"Steep cutoff",type:'lp',resp:'cheby',n:8,fc:1000,rip:1,rs:'E96',cs:'E12',tr:'0.001',tc:'0.01'}
+];
+$('pre').innerHTML=PRE.map((p,i)=>`<button type="button" data-i="${i}">${p.name}</button>`).join('');
+
+function setForm(S){$('t-'+S.type).checked=true;$('resp').value=S.resp;$('rip').value=String(S.rip);$('n'+S.n).checked=true;$('fc').value=S.fc;$('fcr').value=Math.log10(S.fc);$('rs').value=S.rs;$('cs').value=S.cs;$('tr').value=S.tr;$('tc').value=S.tc}
+function getForm(){let fc=parseFloat($('fc').value);if(!(fc>=1&&fc<=2e5))fc=null;
+  return{type:$('f').type.value,resp:$('resp').value,n:+$('f').n.value,fc,rip:+$('rip').value,rs:$('rs').value,cs:$('cs').value,tr:$('tr').value,tc:$('tc').value}}
+let saved=null;try{saved=JSON.parse(localStorage.getItem('filterlab.v1'))}catch(e){}
+setForm(saved&&saved.type?saved:PRE[0]);
+
+let D=null;
+function compute(S){
+  const st=design(S),cs=st.map(s=>s.c),N=241,fs=[...Array(N)].map((_,i)=>S.fc*10**(-2+4*i/(N-1)));
+  const H=fs.map(f=>cascade(S.type,cs,f)),mag=H.map(db);
+  let ph=fs.map(f=>{let p=0;for(const c of cs){const w=TAU*f,a=-Math.atan2(c.a1*w,1-c.a2*w*w);p+=(S.type==='lp'?a:a+Math.PI)}return p*180/Math.PI});
+  const edge=S.resp==='cheby'?0:3.0103,fcB=corner(fs,mag,edge,S.type);
+  const fz=[...Array(121)].map((_,i)=>S.fc*10**(-.5+i/120)),mz=fz.map(f=>db(cascade(S.type,cs,f))),loz=mz.map(()=>1e9),hiz=mz.map(()=>-1e9);
+  // Monte Carlo
+  seed=12345;const tR=+S.tr,tC=+S.tc,lo=mag.map(()=>1e9),hi=mag.map(()=>-1e9),cor=[];
+  for(let r=0;r<300;r++){
+    const pc=st.map(s=>{const v={};for(const[k,p]of Object.entries(s.parts))v[k]=p.v*(1+(p.k==='R'?tR:tC)*(2*rnd()-1));return coef(S.type,v)});
+    const m=fs.map(f=>db(cascade(S.type,pc,f)));m.forEach((x,i)=>{if(x<lo[i])lo[i]=x;if(x>hi[i])hi[i]=x});cor.push(corner(fs,m,edge,S.type));fz.forEach((f,i)=>{const x=db(cascade(S.type,pc,f));if(x<loz[i])loz[i]=x;if(x>hiz[i])hiz[i]=x});
+  }
+  const cv=cor.filter(isFinite);const spread=Math.max(Math.abs(Math.min(...cv)/fcB-1),Math.abs(Math.max(...cv)/fcB-1));
+  const fa=S.type==='lp'?S.fc*10:S.fc/10,att=-db(cascade(S.type,cs,fa));
+  const gbw=Math.max(...st.map(s=>100*s.qb*s.f0b));
+  // step response, bilinear biquads
+  const T=S.n*1.6/S.fc*(S.type==='hp'?.6:1),Ns=1500,dt=T/Ns,K=2/dt;
+  let x=Array(Ns).fill(1);
+  for(const c of cs){const b=S.type==='lp'?[1,0,0]:[0,0,c.a2];
+    const D0=1+c.a1*K+c.a2*K*K,D1=2-2*c.a2*K*K,D2=1-c.a1*K+c.a2*K*K,N0=b[0]+b[2]*K*K,N1=2*b[0]-2*b[2]*K*K,N2=b[0]+b[2]*K*K;
+    const y=[];let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<Ns;i++){const v=(N0*x[i]+N1*x1+N2*x2-D1*y1-D2*y2)/D0;y.push(v);x2=x1;x1=x[i];y2=y1;y1=v}x=y}
+  const ts=x.map((_,i)=>i*dt);
+  return{fz,mz,loz,hiz,S,st,fs,mag,ph,lo,hi,fcB,spread,fa,att,gbw,ts,step:x,edge};
+}
+
+// plotting
+function nice(r,n){const raw=r/n,p=10**Math.floor(Math.log10(raw)),f=raw/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
+function plot(svg,o){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const L=52,R=14,T=12,B=32,pw=W-L-R,ph=H-T-B,sm=W<520;
+  const lx=o.log?(v=>L+pw*(Math.log10(v/o.x0)/Math.log10(o.x1/o.x0))):(v=>L+pw*(v-o.x0)/(o.x1-o.x0));
+  const ly=v=>T+ph*(1-(Math.min(o.y1,Math.max(o.y0,v))-o.y0)/(o.y1-o.y0));
+  let g='<g class="grid">';
+  for(let v=Math.ceil(o.y0/o.ys)*o.ys;v<=o.y1+1e-9;v+=o.ys)g+=`<line x1="${L}" x2="${W-R}" y1="${ly(v)}" y2="${ly(v)}"/><text x="${L-8}" y="${ly(v)+4}" text-anchor="end" style="stroke-width:0">${o.yf(v)}</text>`;
+  if(o.log){let d=10**Math.floor(Math.log10(o.x0)),k=0;for(;d<=o.x1;d*=10)for(let m=1;m<10;m++){const v=d*m;if(v<o.x0*.999||v>o.x1*1.001)continue;g+=`<line x1="${lx(v)}" x2="${lx(v)}" y1="${T}" y2="${T+ph}" style="opacity:${m===1?1:.45}"/>`;const nar=Math.log10(o.x1/o.x0)<1.5,lab=nar?[1,2,5].includes(m):m===1;if(lab&&(!sm||nar||k++%2===0)){const X=lx(v);g+=`<text x="${X}" y="${H-10}" text-anchor="${X>W-R-30?'end':X<L+20?'start':'middle'}" style="stroke-width:0">${fF(v)}</text>`}}}
+  else{const st=nice(o.x1-o.x0,sm?3:6);for(let v=0;v<=o.x1+1e-12;v+=st)g+=`<line x1="${lx(v)}" x2="${lx(v)}" y1="${T}" y2="${T+ph}"/><text x="${lx(v)}" y="${H-10}" text-anchor="middle" style="stroke-width:0">${o.xf(v)}</text>`}
+  g+='</g>';
+  if(o.band){const up=o.x.map((v,i)=>`${lx(v)},${ly(o.band[1][i])}`),dn=o.x.map((v,i)=>`${lx(v)},${ly(o.band[0][i])}`).reverse();g+=`<polygon points="${up.concat(dn).join(' ')}" fill="var(--band)"/>`}
+  for(const h of o.h||[])g+=`<line x1="${L}" x2="${W-R}" y1="${ly(h.y)}" y2="${ly(h.y)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${W-R-4}" y="${ly(h.y)-6}" text-anchor="end">${h.t}</text>`;
+  for(const v of o.v||[])g+=`<line x1="${lx(v.x)}" x2="${lx(v.x)}" y1="${T}" y2="${T+ph}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/><text x="${lx(v.x)+6}" y="${T+16}">${v.t}</text>`;
+  g+=`<polyline points="${o.x.map((v,i)=>`${lx(v).toFixed(1)},${ly(o.y[i]).toFixed(1)}`).join(' ')}" fill="none" stroke="${o.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  svg.innerHTML=g;
+}
+function drawCharts(){if(!D)return;const{S,fs,mag,ph,lo,hi,ts,step}=D;
+  const ymax=Math.max(5,Math.ceil((Math.max(...hi)+1)/5)*5);
+  plot($('bode'),{log:1,x0:fs[0],x1:fs[fs.length-1],y0:-100,y1:ymax,ys:20,yf:v=>v+' dB',x:fs,y:mag,band:[lo,hi],c:'var(--red)',h:[{y:-D.edge,t:D.edge?'−3 dB':'0 dB, ripple edge'}],v:[{x:S.fc,t:'fc '+fF(S.fc)}]});
+  const zt=Math.max(3,Math.ceil(Math.max(...D.hiz)+1));plot($('zoom'),{log:1,x0:D.fz[0],x1:D.fz.at(-1),y0:-15,y1:zt,ys:3,yf:v=>v+' dB',x:D.fz,y:D.mz,band:[D.loz,D.hiz],c:'var(--red)',h:[{y:-D.edge,t:D.edge?'−3 dB':'0 dB'}],v:[{x:S.fc,t:'fc'}]});
+  const p0=Math.floor(Math.min(...ph)/90)*90,p1=Math.ceil(Math.max(...ph)/90)*90;
+  plot($('phase'),{log:1,x0:fs[0],x1:fs[fs.length-1],y0:p0,y1:p1,ys:p1-p0>360?180:90,yf:v=>v+'°',x:fs,y:ph,c:'var(--blue)',v:[{x:S.fc,t:'fc'}]});
+  const s0=Math.min(0,...step),s1=Math.max(1,...step),ys=nice(s1-s0,4);
+  plot($('step'),{x0:0,x1:ts[ts.length-1],y0:Math.floor(s0/ys)*ys,y1:Math.ceil(s1/ys)*ys,ys,yf:v=>sig(v,2),xf:fT,x:ts,y:step,c:'var(--blue)',h:S.type==='lp'?[{y:1,t:'1 V'}]:[]});
+}
+
+// schematic
+function comp(k,x1,y1,x2,y2){const L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,P=(u,v)=>`${(x1+u*ux-v*uy).toFixed(1)},${(y1+u*uy+v*ux).toFixed(1)}`;
+  if(k==='R'){const a=(L-36)/2;let pts=[P(0,0),P(a,0)];for(let i=0;i<6;i++)pts.push(P(a+3+i*6,i%2?7:-7));pts.push(P(L-a,0),P(L,0));return`<polyline class="w" points="${pts.join(' ')}"/>`}
+  const m=L/2;return`<polyline class="w" points="${P(0,0)} ${P(m-3,0)}"/><polyline class="w" points="${P(m+3,0)} ${P(L,0)}"/><polyline class="w" style="stroke-width:2.6" points="${P(m-3,-11)} ${P(m-3,11)}"/><polyline class="w" style="stroke-width:2.6" points="${P(m+3,-11)} ${P(m+3,11)}"/>`}
+function schem(s,last){const p=s.parts,w=(pts)=>`<polyline class="w" points="${pts}"/>`,dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="3.2" fill="var(--ink)"/>`;
+  const lab=(x,y,a,o)=>`<text x="${x}" y="${y}" text-anchor="${a}">${o.ref}</text><text class="v" x="${x}" y="${y+14}" text-anchor="${a}">${val(o)}</text>`;
+  return`<svg viewBox="0 0 380 216" role="img" aria-label="Stage ${s.i} schematic"><text x="6" y="16" style="fill:var(--ink);font-weight:600">Stage ${s.i}</text><text x="70" y="16">f₀ ${fF(s.f0b)} · Q ${sig(s.qb)}</text>
+  ${w('6,120 24,120')}<text x="4" y="110">${s.i===1?'in':''}</text>${comp(p.s1.k,24,120,84,120)}${w('84,120 130,120')}${dot(110,120)}
+  ${comp(p.s2.k,130,120,190,120)}${w('190,120 250,120')}${dot(220,120)}
+  ${w('110,120 110,100')}${comp(p.fb.k,110,100,110,50)}${w('110,50 110,32 345,32 345,135')}
+  ${w('220,120 220,140')}${comp(p.sh.k,220,140,220,180)}${w('220,180 220,190')}${w('206,190 234,190')}${w('211,195 229,195')}${w('216,200 224,200')}
+  <polygon points="250,100 250,170 315,135" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/><text x="256" y="125" style="fill:var(--ink)">+</text><text x="256" y="155" style="fill:var(--ink)">−</text><text x="272" y="140" style="fill:var(--ink)">U${s.i}</text>
+  ${w('250,150 236,150 236,208 345,208 345,135')}${w('315,135 374,135')}${dot(345,135)}<text x="350" y="127">${last?'out':'next'}</text>
+  ${lab(54,92,'middle',p.s1)}${lab(160,92,'middle',p.s2)}${lab(124,62,'start',p.fb)}${lab(210,156,'end',p.sh)}</svg>`}
+
+function render(){
+  const S=getForm();if(!S.fc){$('fc').setCustomValidity('1 Hz to 200 kHz');return}$('fc').setCustomValidity('');
+  try{localStorage.setItem('filterlab.v1',JSON.stringify(S))}catch(e){}
+  $('ripw').style.visibility=S.resp==='cheby'?'visible':'hidden';
+  D=compute(S);const{st}=D,err=D.fcB/S.fc-1;
+  $('met').innerHTML=[[fF(D.fcB),`corner as built, ${err>=0?'+':''}${sig(err*100,2)}%`],[`±${sig(D.spread*100,2)}%`,'corner spread, 300 builds'],[`${sig(D.att,3)} dB`,`attenuation at ${fF(D.fa)}`],[fF(D.gbw),'op-amp GBW needed']].map(([b,s])=>`<div class="m"><b>${b}</b><span>${s}</span></div>`).join('');
+  const names={butter:'Butterworth',bessel:'Bessel',cheby:`Chebyshev ${S.rip} dB`};
+  $('bcap').textContent=`${S.n}th-order ${names[S.resp]} ${S.type==='lp'?'low-pass':'high-pass'}, ${fF(S.fc)}. Red line from the chosen parts; shaded band covers 300 builds at ${+S.tr*100}% resistors and ${+S.tc*100}% capacitors.`;
+  $('stages').innerHTML=st.map((s,i)=>`<div class="st">${schem(s,i===st.length-1)}</div>`).join('');
+  const mx=Math.max(...D.step);
+  $('scap').textContent=S.type==='lp'?`Overshoot ${sig(Math.max(0,mx-1)*100,2)}% to a 1 V step.`:`A high-pass passes the edge and then decays to zero.`;
+  const rows=[];st.forEach(s=>{for(const r of ['s1','s2','fb','sh']){const p=s.parts[r];rows.push([p.ref,val(p),p.k==='R'?'Resistor, thin film':'Capacitor, C0G/NP0',(p.k==='R'?+S.tr:+S.tc)*100+'%',s.i])}rows.push(['U'+s.i,'GBW ≥ '+fF(100*s.qb*s.f0b),'Op-amp, unity-gain stable','',s.i])});
+  rows.sort((a,b)=>a[0][0].localeCompare(b[0][0])||parseInt(a[0].slice(1))-parseInt(b[0].slice(1)));
+  $('bom').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+  D.csv='Ref,Value,Part,Tolerance,Stage\n'+rows.map(r=>r.map(x=>`"${x}"`).join(',')).join('\n');
+  $('chk').innerHTML=st.map(s=>{const e=s.f0b/s.f0-1,eq=s.qb/s.q-1;return`<tr><td>${s.i}</td><td class="n">${fF(s.f0)}</td><td class="n${Math.abs(e)>.02?' bad':''}">${fF(s.f0b)}</td><td class="n">${sig(s.q)}</td><td class="n${Math.abs(eq)>.02?' bad':''}">${sig(s.qb)}</td></tr>`}).join('');
+  let net=`* ${S.n}th-order ${names[S.resp]} ${S.type==='lp'?'low-pass':'high-pass'}, fc = ${fF(S.fc)}\nV1 n0 0 AC 1\n`;
+  const sv=v=>+v.toPrecision(4);
+  st.forEach((s,i)=>{const a=`a${i+1}`,b=`b${i+1}`,o=`n${i+1}`,I=`n${i}`,p=s.parts;
+    net+=`* stage ${s.i}: f0 = ${fF(s.f0b)}, Q = ${sig(s.qb)}\n${p.s1.ref} ${I} ${a} ${sv(p.s1.v)}\n${p.s2.ref} ${a} ${b} ${sv(p.s2.v)}\n${p.fb.ref} ${a} ${o} ${sv(p.fb.v)}\n${p.sh.ref} ${b} 0 ${sv(p.sh.v)}\nE${s.i} ${o} 0 ${b} ${o} 1e6\n`});
+  net+=`.ac dec 100 ${sv(D.fs[0])} ${sv(D.fs[D.fs.length-1])}\n.end`;
+  $('net').textContent=net;D.net=net;
+  drawCharts();
+}
+const copy=async(btn,txt)=>{const t=btn.textContent;try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch(e){btn.textContent='Copy blocked'}setTimeout(()=>btn.textContent=t,1600)};
+$('cpb').addEventListener('click',e=>copy(e.target,D.csv));
+$('cpn').addEventListener('click',e=>copy(e.target,D.net));
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setForm(PRE[+b.dataset.i]);render()}});
+$('fcr').addEventListener('input',()=>{$('fc').value=+(10**+$('fcr').value).toPrecision(3);render()});
+$('fc').addEventListener('input',()=>{const v=parseFloat($('fc').value);if(v>0)$('fcr').value=Math.log10(v);render()});
+$('f').addEventListener('change',e=>{if(e.target.id!=='fc')render()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+const ro=new ResizeObserver(drawCharts);['bode','zoom','phase','step'].forEach(id=>ro.observe($(id)));
+render();
+window.__fl={design,protos,compute};
+}
+</script>
+</body>
+</html>
