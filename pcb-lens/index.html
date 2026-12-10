@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCB Lens</title>
+<meta name="claude:search" content="PCB Lens identifies the parts on a printed circuit board from a photo. Upload or take a picture of a board and Claude marks each component with a numbered point on the image, says what it is, reads its markings and explains its role on the board. You can zoom into a spot for a closer identification and ask questions about the board. Electronics component identifier, board inspector, reverse engineering helper, in Hebrew.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise bench instrument, calm and technical, Hebrew first.
+   IDEA: an inspection microscope over a board: the photo is the stage, the parts get reticle pins.
+   PICTURE: the board photo itself, large, with numbered pins colour-coded by part family.
+   COLOUR and TYPE: solder-mask green field, silkscreen white, copper accent; Heebo + Plex Mono for designators.
+   LAYOUT: stage (photo) beside a parts list with the selected part's card; stacked on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1ec,#0b1110);--panel:light-dark(#ffffff,#131b19);--ink:light-dark(#16201d,#e9eee9);--mute:light-dark(#5a6862,#93a39c);
+--line:light-dark(#d6ddd8,#24302c);--mask:light-dark(#0f4d3c,#0c3a2e);--silk:#f3f0e6;--cu:#d38a3c;--cu-ink:light-dark(#9a5a19,#e8a865);
+--ic:#5b8def;--pas:#d38a3c;--con:#9b6bd6;--pwr:#e0525a;--semi:#22a884;--osc:#d6b42a;--oth:#8a9792}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--mask);color:var(--silk);padding:22px max(5vw,16px) 20px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:800}
+.top p{margin:6px 0 0;color:#c9d8cf;max-width:60ch}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.cu{background:var(--cu);border-color:var(--cu);color:#1b1208}
+.top .btn:not(.cu){background:transparent;color:var(--silk);border-color:#4c7d6c}
+.btn:focus-visible,.pin:focus-visible,.row:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.on{background:var(--silk);color:var(--mask)}
+main{max-width:1320px;margin:0 auto;padding:20px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+.stage{background:var(--mask);border-radius:14px;padding:12px;position:relative}
+.view{position:relative;line-height:0;border-radius:8px;overflow:hidden;background:#06221a}
+.view img,.view svg.demo{width:100%;height:auto;display:block}
+.view.zoom{cursor:crosshair}
+.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;color:#fff;font:600 12px/24px 'IBM Plex Mono',monospace;text-align:center;cursor:pointer;padding:0;box-shadow:0 2px 6px #0008;transition:transform .15s}
+.pin.sel{transform:translate(-50%,-50%) scale(1.35);z-index:3;box-shadow:0 0 0 4px #fff6,0 2px 8px #000a}
+.pin.dim{opacity:.25}
+.scan{position:absolute;inset:0;pointer-events:none;display:none}
+.scan.go{display:block;background:linear-gradient(180deg,transparent 0,#d38a3c55 48%,#f3f0e6aa 50%,#d38a3c55 52%,transparent 100%);background-size:100% 220%;animation:scan 1.8s linear infinite}
+@keyframes scan{from{background-position:0 100%}to{background-position:0 -100%}}
+@media(prefers-reduced-motion:reduce){.scan.go{animation:none;background:#d38a3c22}.pin{transition:none}}
+.status{color:var(--silk);font-size:15px;line-height:1.5;padding:10px 4px 2px;min-height:34px}
+.status b{color:#f0c38f}
+.legend{display:flex;flex-wrap:wrap;gap:8px;padding:8px 4px 2px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #4c7d6c;color:var(--silk);background:transparent;border-radius:99px;padding:0 12px;min-height:36px;font:inherit;font-size:14px;cursor:pointer}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip.off{opacity:.45;text-decoration:line-through}
+aside{display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{margin:0 0 6px;font-size:20px;line-height:1.25}
+.mute{color:var(--mute);font-size:14px}
+.detail .ref{font:600 14px 'IBM Plex Mono',monospace;color:var(--cu-ink)}
+.detail h3{margin:2px 0 10px;font-size:24px;line-height:1.2}
+.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+.detail dt{color:var(--mute);font-size:14px}.detail dd{margin:0}
+.mark{font-family:'IBM Plex Mono',monospace;background:light-dark(#f1ede2,#1c2624);padding:1px 6px;border-radius:4px;direction:ltr;unicode-bidi:isolate}
+.list{max-height:520px;overflow:auto;margin:8px -6px 0;padding:0 6px}
+.row{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 4px;font:inherit;color:inherit;cursor:pointer}
+.row:hover,.row.sel{background:light-dark(#f3f6f2,#18221f)}
+.row .n{width:26px;height:26px;border-radius:50%;color:#fff;font:600 12px/26px 'IBM Plex Mono',monospace;text-align:center}
+.row small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.conf{font-size:12px;color:var(--mute);white-space:nowrap}
+.ask{display:flex;gap:8px;margin-top:10px}
+.ask input{flex:1;font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink)}
+.answer{white-space:pre-wrap;margin-top:10px;line-height:1.6}
+.sum{margin:4px 0 0}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+input[type=file]{display:none}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.list{max-height:none}}
+@media(max-width:600px){.top{padding-top:18px}.pin{width:24px;height:24px;font-size:11px;line-height:20px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>PCB Lens</h1>
+    <p>מצלמים לוח, ו‑Claude מסמן כל רכיב בתמונה, קורא את הסימון שלו ומסביר מה הוא עושה בלוח.</p>
+  </div>
+  <div class="acts">
+    <label class="btn cu" for="file" id="pick">צלם או העלה לוח</label>
+    <button class="btn" id="zoomBtn" type="button" aria-pressed="false">זום על נקודה</button>
+    <button class="btn" id="copyBtn" type="button">העתק רשימה</button>
+  </div>
+  <input type="file" id="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+</header>
+
+<main>
+  <section class="stage" aria-label="תמונת הלוח">
+    <div class="view" id="view"></div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <aside>
+    <div class="card detail" id="detail"></div>
+    <div class="card">
+      <h2 id="boardTitle">רכיבים</h2>
+      <p class="sum" id="boardSum"></p>
+      <div class="list" id="list" role="list"></div>
+    </div>
+    <div class="card">
+      <h2>שאל על הלוח</h2>
+      <form class="ask" id="askForm">
+        <input id="q" placeholder="למשל: איך מזינים את הלוח? מה המתח שלו?" autocomplete="off">
+        <button class="btn cu" id="askBtn">שאל</button>
+      </form>
+      <div class="answer" id="answer"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+{
+const KINDS = {
+  ic:   ['מעגל משולב', 'var(--ic)'],
+  passive: ['פסיבי (R / C / L)', 'var(--pas)'],
+  connector: ['מחבר', 'var(--con)'],
+  power: ['ספק / הגנה', 'var(--pwr)'],
+  semi: ['דיודה / טרנזיסטור / LED', 'var(--semi)'],
+  osc:  ['גביש / מתנד', 'var(--osc)'],
+  other:['אחר', 'var(--oth)']
+};
+const CONF = {high: 'ודאות גבוהה', medium: 'ודאות בינונית', low: 'השערה'};
+
+// Sample board, drawn here so the page works before any photo is taken.
+const DEMO = {
+  board: {title: 'לוח לדוגמה: בקר עם USB', summary: 'לוח פיתוח קטן: מיקרו‑בקר עם גביש, ממיר מתח מ‑USB ל‑3.3V, LED, לחצן ופסי פינים. זה ציור לדוגמה; צלמו לוח אמיתי כדי לנתח אותו.'},
+  parts: [
+    {ref:'U1', kind:'ic', name:'מיקרו‑בקר (MCU)', marking:'ATMEGA32U4', what:'מעבד קטן עם זיכרון, ADC ו‑USB מובנה, במארז QFN/TQFP של 44 פינים.', role:'המוח של הלוח: מריץ את הקוד ומדבר עם המחשב ב‑USB.', x:.50, y:.44, conf:'high'},
+    {ref:'Y1', kind:'osc', name:'גביש 16MHz', marking:'16.000', what:'גביש קוורץ שנותן תדר מדויק.', role:'שעון לבקר; USB דורש תדר מדויק.', x:.30, y:.44, conf:'high'},
+    {ref:'C1–C2', kind:'passive', name:'קבלי עומס לגביש', marking:'', what:'קבלים קרמיים קטנים, כנראה 18–22pF.', role:'משלימים את מעגל התנודה של הגביש.', x:.30, y:.60, conf:'medium'},
+    {ref:'C3–C6', kind:'passive', name:'קבלי ניתוק (decoupling)', marking:'', what:'קבלים קרמיים 100nF ליד פיני ההזנה.', role:'מסננים רעשים בהזנה של הבקר.', x:.66, y:.30, conf:'medium'},
+    {ref:'J1', kind:'connector', name:'מחבר USB‑C', marking:'', what:'שקע USB‑C להזנה ונתונים.', role:'כניסת 5V מהמחשב וקווי הנתונים D+/D−.', x:.05, y:.44, conf:'high'},
+    {ref:'U2', kind:'power', name:'וסת מתח LDO', marking:'AMS1117‑3.3', what:'וסת לינארי במארז SOT‑223.', role:'מוריד 5V מה‑USB ל‑3.3V יציב.', x:.18, y:.78, conf:'high'},
+    {ref:'C7', kind:'passive', name:'קבל אלקטרוליטי', marking:'10µF 16V', what:'קבל קיבול גבוה עם קוטביות.', role:'מייצב את יציאת הווסת ובולע קפיצות.', x:.35, y:.80, conf:'medium'},
+    {ref:'F1', kind:'power', name:'נתיך מתאפס (PTC)', marking:'', what:'נתיך פולימרי שמתאפס לבד.', role:'מגן על ה‑USB של המחשב מקצר בלוח.', x:.13, y:.25, conf:'medium'},
+    {ref:'D1', kind:'semi', name:'LED', marking:'', what:'נורית LED קטנה במארז 0603.', role:'נורית חיווי שהקוד יכול להדליק.', x:.80, y:.73, conf:'high'},
+    {ref:'R1–R2', kind:'passive', name:'נגדים', marking:'102 / 221', what:'נגדי SMD: 1kΩ ו‑220Ω לפי הקוד המודפס.', role:'הגבלת זרם ל‑LED ומשיכה (pull‑up) לרגל RESET.', x:.69, y:.73, conf:'medium'},
+    {ref:'SW1', kind:'other', name:'לחצן RESET', marking:'', what:'מתג לחיצה טקטילי.', role:'מאתחל את הבקר.', x:.60, y:.78, conf:'high'},
+    {ref:'J2', kind:'connector', name:'פס פינים', marking:'', what:'פינים בפסיעה 2.54mm.', role:'מוציא את רגלי הבקר לחיבור חיישנים ומטריצה.', x:.62, y:.09, conf:'high'}
+  ]
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S = {data: DEMO, demo: true, file: null, imgEl: null, sel: 0, off: new Set(), zoom: false, busy: false};
+let sample = null;
+
+function demoSvg() {
+  const pins = (x, y, n, dx, dy, w, h) => Array.from({length: n}, (_, i) => `<rect x="${x + i*dx}" y="${y + i*dy}" width="${w}" height="${h}" fill="#c9c9c9"/>`).join('');
+  const smd = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r||0})"><rect x="-9" y="-5" width="18" height="10" fill="#c7a77a"/><rect x="-9" y="-5" width="4" height="10" fill="#ddd"/><rect x="5" y="-5" width="4" height="10" fill="#ddd"/></g>`;
+  const res = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-9" y="-5" width="18" height="10" fill="#1d1d1d"/><rect x="-9" y="-5" width="3" height="10" fill="#ddd"/><rect x="6" y="-5" width="3" height="10" fill="#ddd"/></g>`;
+  const silk = (x, y, t) => `<text x="${x}" y="${y}" fill="#f3f0e6" font-family="IBM Plex Mono,monospace" font-size="12">${t}</text>`;
+  return `<svg class="demo" viewBox="0 0 800 520" role="img" aria-label="ציור של לוח לדוגמה">
+  <rect width="800" height="520" fill="#0a2a21"/>
+  <rect x="14" y="14" width="772" height="492" rx="18" fill="#12634b"/>
+  <g fill="none" stroke="#1d7a5d" stroke-width="3">${Array.from({length: 9}, (_, i) => `<path d="M${260 + i*14} 168 V100 H${430 + i*28} V54"/>`).join('')}<path d="M70 228 H190 L230 188 H300"/><path d="M70 236 H186 L226 276 H300"/><path d="M150 404 H240 V340 H330"/></g>
+  ${[[34,34],[766,34],[34,486],[766,486]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="10" fill="#0a2a21" stroke="#d9b36c" stroke-width="4"/>`).join('')}
+  <g>${Array.from({length: 13}, (_, i) => `<rect x="${330 + i*28}" y="34" width="22" height="22" fill="#111"/><circle cx="${341 + i*28}" cy="45" r="5" fill="#d9b36c"/>`).join('')}</g>${silk(330, 78, 'J2')}
+  <g transform="translate(400 228)"><rect x="-64" y="-64" width="128" height="128" fill="#1b1b1b"/>${pins(-58,-74,11,11,0,5,10)}${pins(-58,64,11,11,0,5,10)}${pins(-74,-58,11,0,11,10,5)}${pins(64,-58,11,0,11,10,5)}<circle cx="-48" cy="-48" r="5" fill="#333"/><text x="0" y="4" fill="#9a9a9a" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13">ATMEGA32U4</text></g>${silk(330, 316, 'U1')}
+  <g transform="translate(240 228)"><rect x="-34" y="-14" width="68" height="28" rx="14" fill="#d0d0d0" stroke="#8d8d8d" stroke-width="2"/><text x="0" y="5" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" fill="#555">16.000</text></g>${silk(220, 204, 'Y1')}
+  ${smd(222, 312)}${smd(258, 312)}${silk(224, 336, 'C1 C2')}
+  ${smd(500, 156, 90)}${smd(530, 156, 90)}${smd(500, 300, 90)}${smd(530, 300, 90)}${silk(546, 160, 'C3-C6')}
+  <g transform="translate(40 228)"><rect x="-28" y="-40" width="52" height="80" rx="8" fill="#b7b7b7" stroke="#7c7c7c" stroke-width="3"/><rect x="-14" y="-28" width="26" height="56" rx="6" fill="#555"/></g>${silk(18, 290, 'J1')}
+  <g transform="translate(104 130)"><rect x="-16" y="-9" width="32" height="18" fill="#2a2a2a"/><rect x="-16" y="-9" width="5" height="18" fill="#ddd"/><rect x="11" y="-9" width="5" height="18" fill="#ddd"/></g>${silk(88, 158, 'F1')}
+  <g transform="translate(146 404)"><rect x="-40" y="-26" width="80" height="44" fill="#262626"/><rect x="-24" y="-46" width="48" height="20" fill="#cfcfcf"/>${pins(-32,18,3,26,0,12,16)}<text x="0" y="2" text-anchor="middle" fill="#8f8f8f" font-family="IBM Plex Mono,monospace" font-size="10">AMS1117</text></g>${silk(110, 456, 'U2')}
+  <g transform="translate(280 414)"><rect x="-30" y="-30" width="60" height="60" fill="#262626"/><circle r="27" fill="#2d3e8a"/><circle r="20" fill="#c9c9c9"/><path d="M-20 -20 A28 28 0 0 1 20 -20 Z" fill="#2d3e8a"/></g>${silk(258, 462, 'C7')}
+  <g transform="translate(480 404)"><rect x="-30" y="-30" width="60" height="60" fill="#d4d4d4" stroke="#8d8d8d" stroke-width="2"/><circle r="16" fill="#202020"/></g>${silk(458, 456, 'SW1')}
+  ${res(552, 380)}${res(552, 404)}${silk(538, 432, 'R1 R2')}
+  <g transform="translate(640 380)"><rect x="-10" y="-6" width="20" height="12" fill="#f4f4ef"/><rect x="-5" y="-6" width="10" height="12" fill="#ffd34d"/></g>${silk(628, 406, 'D1')}
+  </svg>`;
+}
+
+function setStatus(html) { $('status').innerHTML = html; }
+
+function renderStage() {
+  const v = $('view');
+  v.innerHTML = '';
+  if (S.demo) v.insertAdjacentHTML('beforeend', demoSvg());
+  else v.append(S.imgEl);
+  v.insertAdjacentHTML('beforeend', '<div class="scan" id="scan"></div>');
+  S.data.parts.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pin' + (i === S.sel ? ' sel' : '') + (S.off.has(p.kind) ? ' dim' : '');
+    b.style.left = (clamp(p.x) * 100) + '%';
+    b.style.top = (clamp(p.y) * 100) + '%';
+    b.style.background = kind(p)[1];
+    b.textContent = i + 1;
+    b.setAttribute('aria-label', `${i + 1}: ${p.name}`);
+    b.onclick = e => { e.stopPropagation(); select(i); };
+    v.append(b);
+  });
+  v.classList.toggle('zoom', S.zoom);
+}
+const clamp = n => Math.min(0.98, Math.max(0.02, Number(n) || 0.5));
+const kind = p => KINDS[p.kind] || KINDS.other;
+
+function renderLegend() {
+  const used = [...new Set(S.data.parts.map(p => KINDS[p.kind] ? p.kind : 'other'))];
+  $('legend').innerHTML = used.map(k => `<button type="button" class="chip${S.off.has(k) ? ' off' : ''}" data-k="${k}" aria-pressed="${!S.off.has(k)}"><i style="background:${KINDS[k][1]}"></i>${KINDS[k][0]}</button>`).join('');
+  for (const c of $('legend').querySelectorAll('.chip')) c.onclick = () => {
+    const k = c.dataset.k;
+    S.off.has(k) ? S.off.delete(k) : S.off.add(k);
+    renderAll();
+  };
+}
+
+function renderList() {
+  const d = S.data;
+  $('boardTitle').textContent = d.board?.title || 'רכיבים';
+  $('boardSum').textContent = d.board?.summary || '';
+  $('list').innerHTML = d.parts.map((p, i) => S.off.has(KINDS[p.kind] ? p.kind : 'other') ? '' :
+    `<button type="button" class="row${i === S.sel ? ' sel' : ''}" data-i="${i}" role="listitem">
+      <span class="n" style="background:${kind(p)[1]}">${i + 1}</span>
+      <span><b>${esc(p.name)}</b> <span class="mark">${esc(p.ref)}</span><small>${esc(p.role)}</small></span>
+      <span class="conf">${esc(CONF[p.conf] || '')}</span></button>`).join('');
+  for (const r of $('list').querySelectorAll('.row')) r.onclick = () => select(+r.dataset.i);
+}
+
+function renderDetail() {
+  const p = S.data.parts[S.sel];
+  if (!p) { $('detail').innerHTML = '<h2>אין רכיבים עדיין</h2><p class="mute">צלמו או העלו תמונה של לוח.</p>'; return; }
+  $('detail').innerHTML = `<div class="ref">#${S.sel + 1} · ${esc(p.ref)} · ${esc(kind(p)[0])}</div>
+    <h3>${esc(p.name)}</h3>
+    <dl>${p.marking ? `<dt>סימון</dt><dd><span class="mark">${esc(p.marking)}</span></dd>` : ''}
+    <dt>מה זה</dt><dd>${esc(p.what)}</dd>
+    <dt>תפקיד בלוח</dt><dd>${esc(p.role)}</dd>
+    <dt>ודאות</dt><dd>${esc(CONF[p.conf] || '—')}</dd></dl>
+    ${S.demo ? '<p class="note">זה לוח לדוגמה מצויר. צלמו לוח אמיתי כדי לזהות את הרכיבים שלו.</p>' : '<p class="note">המיקום בתמונה משוער. לזיהוי מדויק של רכיב קטן: זום על נקודה, ואז הקישו עליו.</p>'}`;
+}
+
+function renderAll() { renderStage(); renderLegend(); renderList(); renderDetail(); }
+function select(i) { S.sel = i; renderAll(); }
+
+const PROMPT = `You are an expert electronics engineer looking at a photo of a printed circuit board.
+Identify the components you can see. Reply with ONLY a JSON object, all human-readable text in Hebrew (part numbers, values and designators stay as printed):
+{"board":{"title":"short Hebrew title of what this board is","summary":"2-3 Hebrew sentences: what the board does, how it is powered, notable features"},
+ "parts":[{"ref":"designator printed on the silkscreen, or a sensible one like U1/C3","kind":"ic|passive|connector|power|semi|osc|other","name":"short Hebrew name","marking":"text you can actually read on the part, else empty","what":"one Hebrew sentence: what the component is (type, package, value)","role":"one Hebrew sentence: what it does on THIS board","x":0.0,"y":0.0,"conf":"high|medium|low"}]}
+x and y are the CENTRE of the part as fractions of the image width and height (0 = left/top, 1 = right/bottom). Be careful with positions.
+List up to 25 parts, most important first (ICs, connectors, power parts, crystals, then passives). Group many identical small passives into one entry placed at a representative one (ref like "C3–C9").
+kind: power = regulators, converters, fuses, protection; semi = diodes, transistors, MOSFETs, LEDs; osc = crystals and oscillators.
+Never invent a marking you cannot read; say in "what" when a part is a guess. If the image is not a circuit board, return {"board":{"title":"לא זוהה לוח","summary":"explain in Hebrew"},"parts":[]}.`;
+
+const ERR = {
+  not_granted: 'לא ניתן אישור לשימוש ב‑Claude בעמוד הזה.', rate_limited: 'יותר מדי בקשות כרגע. נסו שוב בעוד רגע.',
+  image_rejected: 'התמונה לא נתמכת. נסו JPEG או PNG.', refused: 'Claude לא ניתח את התמונה הזו.',
+  invalid_json: 'התשובה לא הגיעה בפורמט הנכון. נסו שוב.', session_expired: 'צריך להתחבר מחדש ל‑Claude.',
+  images_unavailable: 'בתצוגה הזו אי אפשר לשלוח תמונות ל‑Claude.', cancelled: 'בוטל.'
+};
+const errText = e => ERR[e?.code] || 'משהו השתבש. נסו שוב.';
+
+function busy(on, msg) {
+  S.busy = on;
+  $('scan')?.classList.toggle('go', on);
+  for (const id of ['askBtn', 'zoomBtn']) $(id).disabled = on;
+  if (msg) setStatus(msg);
+}
+
+async function analyse(file) {
+  if (!sample) { setStatus('הניתוח עובד כשהעמוד פתוח בתוך Claude.'); return; }
+  busy(true, '<b>מנתח את הלוח…</b> זה לוקח בדרך כלל 20–60 שניות.');
+  try {
+    const out = await sample.json(PROMPT, {images: [file]});
+    const parts = Array.isArray(out?.parts) ? out.parts.filter(p => p && p.name) : [];
+    S.data = {board: out?.board || {}, parts};
+    S.sel = 0; S.off.clear();
+    renderAll();
+    setStatus(parts.length ? `זוהו <b>${parts.length}</b> רכיבים. הקישו על נקודה או על שורה ברשימה.` : esc(out?.board?.summary || 'לא זוהו רכיבים.'));
+  } catch (e) { setStatus(esc(errText(e))); }
+  busy(false);
+}
+
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  $('file').value = '';
+  if (!f) return;
+  const img = new Image();
+  img.alt = 'הלוח שצולם';
+  img.src = URL.createObjectURL(f);
+  await img.decode().catch(() => {});
+  S.file = f; S.imgEl = img; S.demo = false;
+  S.data = {board: {title: 'מנתח…', summary: ''}, parts: []};
+  S.sel = 0; $('answer').textContent = '';
+  renderAll();
+  analyse(f);
+};
+
+// Zoom: crop a square around the tapped point from the full-resolution photo
+// and ask about that one spot, so small markings are readable.
+$('zoomBtn').onclick = () => {
+  if (S.demo) { setStatus('זום עובד על תמונה אמיתית. צלמו או העלו לוח קודם.'); return; }
+  S.zoom = !S.zoom;
+  $('zoomBtn').classList.toggle('on', S.zoom);
+  $('zoomBtn').setAttribute('aria-pressed', S.zoom);
+  $('view').classList.toggle('zoom', S.zoom);
+  setStatus(S.zoom ? 'הקישו על הרכיב שרוצים לזהות.' : '');
+};
+$('view').addEventListener('click', async e => {
+  if (!S.zoom || S.busy || S.demo || !sample) return;
+  const r = $('view').getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  S.zoom = false; $('zoomBtn').classList.remove('on'); $('zoomBtn').setAttribute('aria-pressed', 'false');
+  const bmp = await createImageBitmap(S.file).catch(() => null);
+  if (!bmp) { setStatus('לא הצלחתי לקרוא את התמונה.'); return; }
+  const side = Math.round(Math.min(bmp.width, bmp.height) * 0.22);
+  const sx = Math.max(0, Math.min(bmp.width - side, Math.round(fx * bmp.width - side / 2)));
+  const sy = Math.max(0, Math.min(bmp.height - side, Math.round(fy * bmp.height - side / 2)));
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.min(side, 1100);
+  c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, c.width, c.height);
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+  busy(true, '<b>בוחן את הנקודה מקרוב…</b>');
+  try {
+    const p = await sample.json(`This is a close-up crop of a circuit board. Identify the single component at the CENTRE of the image and read its markings carefully (decode SMD resistor/capacitor codes and top-marks if you can).
+Reply with ONLY JSON, human text in Hebrew: {"ref":"designator if printed, else ?","kind":"ic|passive|connector|power|semi|osc|other","name":"short Hebrew name","marking":"exact text read, else empty","what":"Hebrew: type, package, value, and the likely exact part if the marking allows","role":"Hebrew: its likely job on a board like this","conf":"high|medium|low"}`, {images: [blob]});
+    if (!p?.name) throw {code: 'invalid_json'};
+    S.data.parts.push({...p, x: fx, y: fy});
+    select(S.data.parts.length - 1);
+    setStatus(`נוסף רכיב <b>#${S.data.parts.length}</b> מהזום.`);
+  } catch (err) { setStatus(esc(errText(err))); }
+  busy(false);
+});
+
+$('askForm').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  if (!sample) { $('answer').textContent = 'שאלות עובדות כשהעמוד פתוח בתוך Claude.'; return; }
+  const ctx = JSON.stringify({board: S.data.board, parts: S.data.parts.map(({ref, name, marking, role}) => ({ref, name, marking, role}))});
+  $('answer').textContent = 'חושב…';
+  busy(true);
+  try {
+    await sample(`You are an electronics engineer helping someone understand a circuit board. ${S.demo ? 'The board is a drawn sample described below.' : 'The photo of the board is attached.'}
+Components already identified (JSON): ${ctx}
+Answer in Hebrew, practically and concisely (up to ~150 words, plain text, no markdown headings). Question: ${q}`,
+      Object.assign({cache: false, onText: ({text}) => { $('answer').textContent = text; }}, S.demo ? {} : {images: [S.file]}));
+  } catch (err) { $('answer').textContent = (err.text ? err.text + '\n\n' : '') + errText(err); }
+  busy(false);
+};
+
+$('copyBtn').onclick = async () => {
+  const t = [S.data.board?.title, S.data.board?.summary, '', ...S.data.parts.map((p, i) =>
+    `${i + 1}. ${p.ref} – ${p.name}${p.marking ? ` [${p.marking}]` : ''}: ${p.what} ${p.role}`)].join('\n');
+  try { await navigator.clipboard.writeText(t); setStatus('הרשימה הועתקה.'); }
+  catch { setStatus('ההעתקה נחסמה בדפדפן הזה.'); }
+};
+
+renderAll();
+setStatus('זה לוח לדוגמה. <b>צלמו או העלו לוח</b> כדי לזהות את הרכיבים שלו.');
+
+(async () => {
+  const sm = await window.claude?.use?.('sample').catch(() => null) ?? null;
+  const lim = sm ? await sm.limits().catch(() => null) : null;
+  sample = sm;
+  if (!lim?.images) {
+    $('pick').setAttribute('aria-disabled', 'true');
+    $('pick').style.opacity = .55;
+    $('file').disabled = true;
+    setStatus('ניתוח תמונות זמין כשהעמוד פתוח בתוך Claude. בינתיים אפשר לעיין בלוח לדוגמה.');
+  }
+})();
+}
+</script>
+</body>
+</html>
