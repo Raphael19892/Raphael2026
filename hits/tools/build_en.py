@@ -12,13 +12,13 @@ Output: one row per song that reached the top 40:
 import csv, json, sys, ast, re
 from collections import Counter
 
-GENRES = ["פופ", "רוק", "היפ הופ", "R&B וסול", "קאנטרי", "דאנס ואלקטרוני", "פולק", "לטיני", "ג'אז ובלוז", "לא ידוע"]
+GENRES = ["פופ", "רוק", "היפ הופ", "R&B וסול", "קאנטרי", "דאנס ואלקטרוני", "פולק", "לטיני", "ג'אז ובלוז", "לא ידוע", "מטאל ורוק כבד"]
 # keyword -> genre index. Checked against every Spotify artist-genre tag; the most-hit category wins.
 RULES = [
     (("hip hop", "rap", "trap", "drill", "crunk", "bounce", "g funk"), 2),
     (("country", "bluegrass", "honky"), 4),
     (("r&b", "soul", "funk", "motown", "quiet storm", "new jack", "doo-wop", "gospel"), 3),
-    (("rock", "metal", "punk", "grunge", "british invasion", "alternative", "indie", "new wave", "emo", "surf"), 1),
+    (("rock", "punk", "grunge", "british invasion", "alternative", "indie", "new wave", "emo", "surf"), 1),
     (("latin", "reggaeton", "salsa", "bachata", "mexican", "tropical"), 7),
     (("edm", "house", "dance", "electro", "techno", "disco", "trance", "dubstep", "eurodance", "hi-nrg"), 5),
     (("folk", "singer-songwriter", "americana"), 6),
@@ -26,7 +26,14 @@ RULES = [
     (("pop", "adult standards", "boy band", "girl group", "easy listening", "bubblegum"), 0),
 ]
 
+HEAVY = ("metal", "hard rock", "thrash", "stoner rock")
+SOFT = ("soft rock", "mellow gold", "yacht rock", "neo mellow", "funk metal")
+
 def genre_of(tags):
+    # Metal / hard rock: any heavy tag, unless the artist also carries soft-rock tags
+    # (Spotify tags Journey or The Doobie Brothers "hard rock" too).
+    if any(h in t for t in tags for h in HEAVY) and not any(x in t for t in tags for x in SOFT):
+        return 10
     score = Counter()
     for t in tags:
         for kws, g in RULES:
