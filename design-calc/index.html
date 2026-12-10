@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Calc</title>
+<meta name="claude:search" content="Design Calc is an electronics design calculator in Hebrew. It sizes buck and boost converters, RC and RLC filters with Bode plots, LED resistors, transistor switches, voltage dividers from standard E-series values, and PCB trace widths and vias by IPC-2221, with live charts and drawings. Some designs can be copied into the Circuit Lab simulator. Engineering calculator, power supply design, resistor picker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineer's notebook that does the arithmetic: exact, compact, trustworthy.
+   IDEA: a datasheet page per design: inputs on the left margin, the answer as a big figure, then the working.
+   PICTURE: each tool's live drawing: inductor current waveform, Bode plot, trace cross-section, schematic.
+   COLOUR and TYPE: solder-mask green band, white sheet, copper accent for results; Heebo + Plex Mono for numbers.
+   LAYOUT: tab row; per tool two columns (inputs | result + chart + table); stacks below 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1ed,#0b100f);--panel:light-dark(#fff,#131a18);--ink:light-dark(#17211e,#e7ece8);--mute:light-dark(#5d6b65,#93a29b);
+--line:light-dark(#d5dcd7,#25302c);--cu:#d98a3a;--cu-ink:light-dark(#9a5a19,#eaa866);--mask:light-dark(#0f4d3c,#0c3a2e);--blue:light-dark(#2f6fcf,#6aa6f2);--warn:light-dark(#a8392f,#f08a7e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--mask);color:#f1efe6;padding:18px max(4vw,14px) 0}
+h1{margin:0;font-size:clamp(28px,3.6vw,40px);line-height:1.05;font-weight:800}
+header p{margin:4px 0 12px;color:#c7d6cd;max-width:70ch;font-size:15px}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
+nav a{flex:none;color:#d7e3dc;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav a.on{background:var(--bg);color:var(--ink)}
+nav a:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:20px max(3vw,12px) 40px}
+.tool{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+h2{margin:0 0 4px;font-size:22px;line-height:1.2}
+.lead{margin:0 0 12px;color:var(--mute);font-size:14.5px}
+.fld{display:grid;grid-template-columns:1fr 130px;align-items:center;gap:8px;margin:8px 0}
+.fld span{font-size:15px}.fld small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+input,select{font:16px 'IBM Plex Mono',monospace;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);direction:ltr;text-align:left;width:100%}
+input.bad{border-color:var(--warn)}
+.big{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline;margin-bottom:12px}
+.big div small{display:block;color:var(--mute);font-size:13.5px}
+.big b{font:600 clamp(26px,3.2vw,36px)/1.1 'IBM Plex Mono',monospace;color:var(--cu-ink);direction:ltr;display:inline-block}
+.fig{position:relative;height:260px;margin:6px 0 4px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;direction:ltr}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{font-family:'IBM Plex Mono',monospace;text-align:left;direction:ltr;white-space:nowrap}
+td small{color:var(--mute);display:block;font-size:12.5px}
+.warn{background:light-dark(#fbeceb,#2a1513);color:var(--warn);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14.5px}
+.note{color:var(--mute);font-size:13.5px;margin:10px 0 0}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;cursor:pointer}
+.btn.cu{background:var(--cu);border-color:var(--cu);color:#1c1207}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.alts{display:grid;gap:4px;margin-top:6px}
+.alts button{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);background:none;color:inherit;border-radius:8px;padding:6px 10px;font:14px 'IBM Plex Mono',monospace;cursor:pointer;direction:ltr;min-height:40px;align-items:center}
+.alts button.on{border-color:var(--cu);background:light-dark(#fbf3ea,#221a12)}
+svg text{font-family:'IBM Plex Mono',monospace;font-size:12px;fill:var(--mute)}
+@media(max-width:860px){.tool{grid-template-columns:minmax(0,1fr)}.fld{grid-template-columns:1fr 150px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Design Calc</h1>
+  <p>מחשבוני תכנון לאלקטרוניקה: ממירי מתח, מסננים, LED, טרנזיסטור, מחלק מתח וחישוב מסלולים במעגל מודפס. התוצאות מתעדכנות בזמן ההקלדה, עם ערכים תקניים מסדרות E.</p>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+
+<script>
+{
+// ------------------------------------------------------------- numbers
+const PFX = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+function fmt(v, u = '', d = 3) {
+  if (!isFinite(v)) return '—';
+  const a = Math.abs(v);
+  if (a < 1e-15) return '0 ' + u;
+  for (const [m, p] of PFX) if (a >= m * 0.9995) return (+(v / m).toPrecision(d)) + ' ' + p + u;
+  return (+(v / 1e-12).toPrecision(d)) + ' p' + u;
+}
+function parse(s) {
+  const m = String(s).trim().replace(',', '.').match(/^(-?\d*\.?\d+(?:e-?\d+)?)\s*(meg|[GMkKmuµnp])?/i);
+  if (!m) return NaN;
+  const mult = {G: 1e9, M: 1e6, meg: 1e6, MEG: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12};
+  return parseFloat(m[1]) * (m[2] ? (mult[m[2]] ?? mult[m[2].toLowerCase()] ?? 1) : 1);
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pct = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(2) + '%';
+
+// ------------------------------------------------------------- E-series
+const E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+const SERIES = {E6: E24.filter((_, i) => i % 4 === 0), E12: E24.filter((_, i) => i % 2 === 0), E24,
+  E96: Array.from({length: 96}, (_, i) => +(10 ** (i / 96)).toFixed(2))};
+function eValues(series, lo, hi) {
+  const out = [];
+  for (let dec = Math.floor(Math.log10(lo)) - 1; dec <= Math.ceil(Math.log10(hi)); dec++) for (const m of SERIES[series]) {
+    const v = +(m * 10 ** dec).toPrecision(3); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v);
+  }
+  return out;
+}
+function nearest(x, series, mode = 'near') {
+  if (!(x > 0)) return NaN;
+  const vals = eValues(series, x / 20, x * 20);
+  if (mode === 'up') return vals.find(v => v >= x * 0.9999) ?? vals[vals.length - 1];
+  if (mode === 'down') return [...vals].reverse().find(v => v <= x * 1.0001) ?? vals[0];
+  return vals.reduce((b, v) => Math.abs(Math.log(v / x)) < Math.abs(Math.log(b / x)) ? v : b, vals[0]);
+}
+const RATINGS = [0.125, 0.25, 0.5, 1, 2, 3, 5];
+const rating = p => RATINGS.find(r => r >= 2 * p) ?? NaN;
+
+// ------------------------------------------------------------- small SVG helpers
+function plot(svg, series, o = {}) {
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const narrow = W < 520, pl = narrow ? 50 : 64, pr = 56, pt = 28, pb = 30;
+  const w = W - pl - pr, h = H - pt - pb;
+  const xs = series.flatMap(s => s.pts.map(p => p[0]));
+  const [x0, x1] = o.xr || [Math.min(...xs), Math.max(...xs)];
+  const tx = x => o.logx ? pl + Math.log10(x / x0) / Math.log10(x1 / x0) * w : pl + (x - x0) / (x1 - x0) * w;
+  const range = ss => { const ys = ss.flatMap(s => s.pts.map(p => p[1])).filter(isFinite); let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1e-12) { lo -= 1; hi += 1; } const m = (hi - lo) * 0.08; return o.yr || [lo - m, hi + m]; };
+  const left = series.filter(s => !s.right), right = series.filter(s => s.right);
+  const [l0, l1] = range(left), [r0, r1] = right.length ? range(right) : [0, 1];
+  const ty = (y, r) => r ? pt + (r1 - y) / (r1 - r0) * h : pt + (l1 - y) / (l1 - l0) * h;
+  let g = '';
+  const nY = 5;
+  for (let i = 0; i <= nY; i++) {
+    const y = pt + h * i / nY;
+    g += `<line x1="${pl}" x2="${pl + w}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
+    g += `<text x="${pl - 6}" y="${y + 4}" text-anchor="end">${esc(o.fy ? o.fy(l1 - (l1 - l0) * i / nY) : fmt(l1 - (l1 - l0) * i / nY, o.uy || ''))}</text>`;
+    if (right.length) g += `<text x="${pl + w + 6}" y="${y + 4}" text-anchor="start">${esc(fmt(r1 - (r1 - r0) * i / nY, o.uy2 || '', 2))}</text>`;
+  }
+  const ticks = o.logx ? (() => { const t = []; for (let e = Math.ceil(Math.log10(x0)); e <= Math.floor(Math.log10(x1)); e++) t.push(10 ** e); return t; })() : Array.from({length: 6}, (_, i) => x0 + (x1 - x0) * i / 5);
+  for (const t of ticks) {
+    const x = tx(t);
+    g += `<line x1="${x}" x2="${x}" y1="${pt}" y2="${pt + h}" stroke="var(--line)"/>`;
+    if (!narrow || ticks.length < 7) g += `<text x="${x}" y="${H - 10}" text-anchor="middle">${esc(fmt(t, o.ux || ''))}</text>`;
+  }
+  for (const m of o.marks || []) { const x = tx(m.x); g += `<line x1="${x}" x2="${x}" y1="${pt}" y2="${pt + h}" stroke="var(--cu)" stroke-dasharray="4 3"/><text x="${x + 4}" y="${pt + 14}" fill="var(--cu-ink)">${esc(m.label)}</text>`; }
+  for (const s of series) {
+    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${tx(p[0]).toFixed(1)},${ty(p[1], s.right).toFixed(1)}`).join('');
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>`;
+  }
+  const leg = series.map((s, i) => `<g transform="translate(${pl + i * (narrow ? 120 : 160)},12)"><rect width="12" height="3" y="-4" fill="${s.color}"/><text x="16" y="0">${esc(s.name)}</text></g>`).join('');
+  svg.innerHTML = g + leg;
+}
+const C1 = 'var(--cu)', C2 = 'var(--blue)';
+
+// ------------------------------------------------------------- tools
+// Each tool: inputs [key, label, unit, default, hint]; calc(v) returns
+// {big: [[label, value]], rows: [[label, value, hint]], warn: [], draw(svg), sim}
+const TOOLS = [
+{id: 'buck', name: 'ממיר Buck', title: 'ממיר מוריד מתח (Buck)', lead: 'מצב הולכה רציפה (CCM). בוחרים גלים מותרים בזרם הסליל, והמחשבון בוחר סליל תקני (E6) ומחשב איתו מחדש.',
+  inputs: [['vin', 'מתח כניסה', 'V', 12], ['vout', 'מתח יציאה', 'V', 5], ['iout', 'זרם יציאה', 'A', 2], ['fsw', 'תדר מיתוג', 'Hz', 500e3], ['ripple', 'גלי זרם בסליל', '%', 30, 'אחוז מזרם היציאה, בדרך כלל 20–40%'], ['dv', 'גלי מתח ביציאה', 'V', 20e-3], ['eff', 'נצילות משוערת', '%', 90]],
+  calc(v) {
+    const eta = v.eff / 100, warn = [];
+    if (v.vout >= v.vin) warn.push('ב‑Buck מתח היציאה חייב להיות נמוך ממתח הכניסה.');
+    const D = Math.min(0.99, v.vout / (v.vin * eta));
+    const Lmin = (v.vin - v.vout) * D / (v.ripple / 100 * v.iout * v.fsw);
+    const L = nearest(Lmin, 'E6', 'up');
+    const dI = (v.vin - v.vout) * D / (L * v.fsw);
+    const ipk = v.iout + dI / 2, imin = v.iout - dI / 2;
+    const C = dI / (8 * v.fsw * v.dv);
+    if (imin < 0) warn.push('הזרם בסליל יורד לאפס (DCM): הגדילו את הסליל או הקטינו את אחוז הגלים.');
+    if (D > 0.9) warn.push('מחזור עבודה מעל 90%: רוב הבקרים לא יגיעו לזה. בדקו את זמן ה‑off המינימלי בדף הנתונים.');
+    return {
+      big: [['מחזור עבודה D', (D * 100).toFixed(1) + '%'], ['סליל', fmt(L, 'H')], ['קבל יציאה ≥', fmt(C, 'F')]],
+      rows: [['סליל מינימלי (לפני עיגול)', fmt(Lmin, 'H')], ['גלי זרם בפועל ΔI', fmt(dI, 'A'), `${(dI / v.iout * 100).toFixed(0)}% מזרם היציאה`],
+        ['זרם שיא בסליל', fmt(ipk, 'A'), 'זרם הרוויה של הסליל צריך להיות מעל זה, עם מרווח'], ['זרם RMS במתג', fmt(v.iout * Math.sqrt(D), 'A')],
+        ['זרם ממוצע בדיודה', fmt(v.iout * (1 - D), 'A'), 'בממיר סינכרוני: במתג התחתון'], ['זרם RMS בקבל הכניסה', fmt(v.iout * Math.sqrt(D * (1 - D)), 'A')],
+        ['ESR מקסימלי לקבל היציאה', fmt(v.dv / dI, 'Ω'), 'כדי שה‑ESR לבדו לא יעבור את הגלים'], ['גבול CCM', fmt(dI / 2, 'A'), 'מתחת לזרם עומס זה הממיר נכנס ל‑DCM'],
+        ['הספק כניסה', fmt(v.vout * v.iout / eta, 'W')], ['הפסדים משוערים', fmt(v.vout * v.iout * (1 / eta - 1), 'W')]],
+      warn,
+      draw: svg => wave(svg, v.fsw, D, imin, ipk, v.vin)
+    };
+  }},
+{id: 'boost', name: 'ממיר Boost', title: 'ממיר מעלה מתח (Boost)', lead: 'מצב הולכה רציפה (CCM). זרם הכניסה גדול מזרם היציאה פי Vout/Vin בערך, ולכן הסליל והמתג נושאים את זרם הכניסה.',
+  inputs: [['vin', 'מתח כניסה', 'V', 5], ['vout', 'מתח יציאה', 'V', 12], ['iout', 'זרם יציאה', 'A', 0.5], ['fsw', 'תדר מיתוג', 'Hz', 500e3], ['ripple', 'גלי זרם בסליל', '%', 30, 'אחוז מזרם הכניסה'], ['dv', 'גלי מתח ביציאה', 'V', 50e-3], ['eff', 'נצילות משוערת', '%', 88]],
+  calc(v) {
+    const eta = v.eff / 100, warn = [];
+    if (v.vout <= v.vin) warn.push('ב‑Boost מתח היציאה חייב להיות גבוה ממתח הכניסה.');
+    const D = Math.max(0, 1 - v.vin * eta / v.vout);
+    const iin = v.vout * v.iout / (v.vin * eta);
+    const Lmin = v.vin * D / (v.ripple / 100 * iin * v.fsw);
+    const L = nearest(Lmin, 'E6', 'up');
+    const dI = v.vin * D / (L * v.fsw);
+    const ipk = iin + dI / 2, imin = iin - dI / 2;
+    const C = v.iout * D / (v.fsw * v.dv);
+    if (D > 0.85) warn.push('מחזור עבודה מעל 85%: יחס המרה כזה לא מעשי ב‑Boost יחיד. שקלו שני שלבים או טופולוגיה אחרת.');
+    if (imin < 0) warn.push('הזרם בסליל יורד לאפס (DCM): הגדילו את הסליל.');
+    return {
+      big: [['מחזור עבודה D', (D * 100).toFixed(1) + '%'], ['סליל', fmt(L, 'H')], ['קבל יציאה ≥', fmt(C, 'F')]],
+      rows: [['זרם כניסה ממוצע', fmt(iin, 'A')], ['סליל מינימלי (לפני עיגול)', fmt(Lmin, 'H')], ['גלי זרם בפועל ΔI', fmt(dI, 'A')],
+        ['זרם שיא בסליל ובמתג', fmt(ipk, 'A'), 'קובע את זרם הרוויה של הסליל ואת גבול הזרם של הבקר'], ['זרם RMS במתג', fmt(iin * Math.sqrt(D), 'A')],
+        ['זרם ממוצע בדיודה', fmt(v.iout, 'A'), 'זרם השיא בדיודה שווה לזרם השיא בסליל'], ['מתח על המתג', fmt(v.vout, 'V'), 'פלוס קפיצת מתח; בחרו מתג עם מרווח של 30% לפחות'],
+        ['זרם RMS בקבל היציאה', fmt(v.iout * Math.sqrt(D / (1 - D)), 'A')], ['הפסדים משוערים', fmt(v.vout * v.iout * (1 / eta - 1), 'W')]],
+      warn,
+      draw: svg => wave(svg, v.fsw, D, imin, ipk, v.vout)
+    };
+  }},
+{id: 'filter', name: 'מסנן RC / RLC', title: 'מסנן RC או RLC', lead: 'בוחרים תדר קיטעון והמחשבון מחפש זוג R ו‑C מסדרות תקניות עם השגיאה הקטנה ביותר. לחיצה על חלופה מציגה את עקומת Bode שלה.',
+  inputs: [['type', 'סוג', '', 'lp', '', [['lp', 'RC מעביר נמוכים'], ['hp', 'RC מעביר גבוהים'], ['rlc', 'RLC מעביר נמוכים']]], ['fc', 'תדר קיטעון', 'Hz', 1e3], ['rmin', 'R מינימלי', 'Ω', 1e3], ['rmax', 'R מקסימלי', 'Ω', 100e3], ['cser', 'סדרת קבלים', '', 'E6', '', [['E6', 'E6'], ['E12', 'E12']]], ['q', 'Q רצוי (RLC)', '', 0.707, '0.707 = Butterworth, שטוח ללא שיא'], ['lval', 'סליל (RLC)', 'H', 10e-3]],
+  calc(v, st) {
+    const warn = [];
+    let alts = [];
+    if (v.type === 'rlc') {
+      // series R-L, shunt C: w0 = 1/sqrt(LC), Q = (1/R) sqrt(L/C)
+      const C = 1 / ((2 * Math.PI * v.fc) ** 2 * v.lval);
+      const Cs = nearest(C, v.cser), f0 = 1 / (2 * Math.PI * Math.sqrt(v.lval * Cs));
+      const R = Math.sqrt(v.lval / Cs) / v.q, Rs = nearest(R, 'E24'), Q = Math.sqrt(v.lval / Cs) / Rs;
+      alts = [{R: Rs, C: Cs, f: f0, Q}];
+    } else {
+      for (const C of eValues(v.cser, 1e-12, 1e-3)) {
+        const R = 1 / (2 * Math.PI * v.fc * C);
+        if (R < v.rmin * 0.5 || R > v.rmax * 2) continue;
+        const Rs = nearest(R, 'E24');
+        if (Rs < v.rmin || Rs > v.rmax) continue;
+        alts.push({R: Rs, C, f: 1 / (2 * Math.PI * Rs * C)});
+      }
+      alts.sort((a, b) => Math.abs(a.f / v.fc - 1) - Math.abs(b.f / v.fc - 1));
+      alts = alts.slice(0, 5);
+      if (!alts.length) warn.push('אין צירוף בטווח ה‑R שבחרתם. הרחיבו את הטווח.');
+    }
+    const a = alts[Math.min(st.pick || 0, alts.length - 1)] || {R: NaN, C: NaN, f: NaN};
+    const H = f => {
+      const w = 2 * Math.PI * f;
+      if (v.type === 'rlc') { const w0 = 1 / Math.sqrt(v.lval * a.C), x = w / w0; const re = 1 - x * x, im = x / a.Q; return [1 / Math.hypot(re, im), -Math.atan2(im, re)]; }
+      const x = w * a.R * a.C;
+      return v.type === 'lp' ? [1 / Math.hypot(1, x), -Math.atan(x)] : [x / Math.hypot(1, x), Math.PI / 2 - Math.atan(x)];
+    };
+    const rows = [['תדר בפועל', fmt(a.f, 'Hz'), 'שגיאה ' + pct(a.f / v.fc - 1)], ['קבוע זמן τ = RC', fmt(a.R * a.C, 's')]];
+    if (v.type === 'rlc') rows.push(['Q בפועל', a.Q.toFixed(3), a.Q > 0.8 ? 'Q גבוה: יש שיא לפני הקיטעון' : ''], ['שיא בתגובה', a.Q > 0.707 ? (20 * Math.log10(a.Q / Math.sqrt(1 - 1 / (4 * a.Q * a.Q)))).toFixed(2) + ' dB' : 'אין'], ['שיפוע מעל הקיטעון', '-40 dB/dec']);
+    else rows.push(['שיפוע', (v.type === 'lp' ? '-' : '+') + '20 dB/dec'], [`הנחתה ב‑${fmt(v.fc * 10, 'Hz')}`, (20 * Math.log10(H(v.fc * 10)[0])).toFixed(1) + ' dB'], ['עכבת עומס מומלצת', '≥ ' + fmt(a.R * 10, 'Ω'), 'עומס נמוך יותר מזיז את הקיטעון']);
+    return {
+      big: [['R', fmt(a.R, 'Ω')], ['C', fmt(a.C, 'F')], ...(v.type === 'rlc' ? [['L', fmt(v.lval, 'H')]] : []), ['fc', fmt(a.f, 'Hz')]],
+      alts: v.type === 'rlc' ? null : alts.map(x => [`R ${fmt(x.R, 'Ω')} · C ${fmt(x.C, 'F')}`, pct(x.f / v.fc - 1)]),
+      rows, warn,
+      draw: svg => {
+        const pts = Array.from({length: 161}, (_, i) => v.fc / 100 * 10 ** (i / 40));
+        plot(svg, [{name: 'הגבר dB', color: C1, pts: pts.map(f => [f, 20 * Math.log10(H(f)[0])])}, {name: 'פאזה °', color: C2, right: true, dash: true, pts: pts.map(f => [f, H(f)[1] * 180 / Math.PI])}],
+          {logx: true, ux: 'Hz', fy: y => y.toFixed(0) + ' dB', uy2: '°', marks: [{x: a.f, label: 'fc'}]});
+      },
+      sim: v.type === 'rlc' ? null : simFilter(v.type, a.R, a.C, a.f)
+    };
+  }},
+{id: 'led', name: 'נגד ל‑LED', title: 'נגד טורי ל‑LED', lead: 'כמה לדים בטור, מתח הזנה וזרם רצוי. בוחרים ערך תקני גבוה יותר (זרם מעט קטן יותר) כדי לא לעבור את זרם ה‑LED.',
+  inputs: [['vs', 'מתח הזנה', 'V', 5], ['color', 'צבע', '', '1.9', '', [['1.9', 'אדום (~1.9V)'], ['2.0', 'צהוב/כתום (~2.0V)'], ['2.1', 'ירוק (~2.1V)'], ['3.0', 'כחול/לבן (~3.0V)']]], ['vf', 'מפל מתח (אם ידוע)', 'V', '', 'ריק = לפי הצבע'], ['n', 'לדים בטור', '', 1], ['if', 'זרם רצוי', 'A', 10e-3], ['ser', 'סדרה', '', 'E12', '', [['E12', 'E12'], ['E24', 'E24']]]],
+  calc(v) {
+    const vf = v.vf > 0 ? v.vf : +v.color, warn = [];
+    const drop = v.vs - v.n * vf;
+    if (drop <= 0) return {big: [['R', '—']], rows: [], warn: [`מתח ההזנה (${fmt(v.vs, 'V')}) נמוך ממפל המתח של ${v.n} לדים (${fmt(v.n * vf, 'V')}). הורידו לדים או הגבירו את המתח.`]};
+    const R = drop / v.if, Rs = nearest(R, v.ser, 'up'), I = drop / Rs, P = I * I * Rs;
+    if (drop < 0.5) warn.push('מעט מתח נשאר על הנגד: הזרם יהיה רגיש מאוד לשינויי מתח וטמפרטורה. עדיף מקור זרם.');
+    return {
+      big: [['נגד', fmt(Rs, 'Ω')], ['זרם בפועל', fmt(I, 'A')], ['הספק נגד', fmt(P, 'W')]],
+      rows: [['ערך מחושב', fmt(R, 'Ω')], ['דירוג הספק מומלץ', fmt(rating(P), 'W'), 'פי 2 מרווח'], ['מתח על הנגד', fmt(drop, 'V')], ['הספק בלדים', fmt(v.n * vf * I, 'W')], ['נצילות', (v.n * vf / v.vs * 100).toFixed(0) + '%', 'החלק מההספק שמגיע ללדים']],
+      warn,
+      draw: svg => schematic(svg, 'led', {R: fmt(Rs, 'Ω'), V: fmt(v.vs, 'V'), n: v.n, I: fmt(I, 'A')}),
+      sim: simLed(v.vs, Rs, {1.9: 'red', 2.0: 'yellow', 2.1: 'green', 3.0: 'blue'}[v.color] || 'red', v.n)
+    };
+  }},
+{id: 'bjt', name: 'טרנזיסטור כמתג', title: 'טרנזיסטור NPN כמתג', lead: 'כדי להבטיח רוויה מתכננים עם β מאולץ (Ic/Ib) של בערך 10, הרבה מתחת ל‑β המינימלי בדף הנתונים.',
+  inputs: [['vcc', 'מתח העומס', 'V', 12], ['il', 'זרם העומס', 'A', 0.2], ['vdrv', 'מתח מהבקר', 'V', 3.3], ['bmin', 'β מינימלי (דף נתונים)', '', 100], ['bf', 'β מאולץ', '', 10, 'Ic/Ib בתכנון; 10 = רוויה בטוחה'], ['vbe', 'Vbe ברוויה', 'V', 0.75], ['vce', 'Vce ברוויה', 'V', 0.2]],
+  calc(v) {
+    const warn = [];
+    const ib = v.il / v.bf, R = (v.vdrv - v.vbe) / ib, Rs = nearest(R, 'E12', 'down'), ibA = (v.vdrv - v.vbe) / Rs;
+    if (v.vdrv <= v.vbe) warn.push('מתח הבקר נמוך מ‑Vbe: הטרנזיסטור לא ייפתח.');
+    if (v.bf > v.bmin / 2) warn.push('β המאולץ קרוב ל‑β המינימלי: הטרנזיסטור עלול לא להגיע לרוויה ולהתחמם.');
+    if (ibA > 0.02) warn.push(`זרם בסיס ${fmt(ibA, 'A')}: יותר ממה שרוב פיני הבקרים מספקים (בדרך כלל 8–20mA). שקלו MOSFET לוגי או דרלינגטון.`);
+    const pd = v.vce * v.il + v.vbe * ibA;
+    const part = v.il <= 0.1 ? 'BC547 / 2N3904 (עד 100–200mA)' : v.il <= 0.6 ? '2N2222 / PN2222 (עד 600mA)' : v.il <= 3 ? 'BD139 או MOSFET לוגי (AO3400, IRLZ44N)' : 'MOSFET לוגי (IRLZ44N) עם קירור';
+    return {
+      big: [['נגד בסיס', fmt(Rs, 'Ω')], ['זרם בסיס', fmt(ibA, 'A')], ['הספק בטרנזיסטור', fmt(pd, 'W')]],
+      rows: [['ערך מחושב', fmt(R, 'Ω'), 'עיגול כלפי מטה = יותר זרם בסיס, רוויה בטוחה'], ['β מאולץ בפועל', (v.il / ibA).toFixed(1)], ['זרם מהפין של הבקר', fmt(ibA, 'A')],
+        ['נגד משיכה לאדמה (בסיס)', '10 kΩ…100 kΩ', 'מחזיק את הטרנזיסטור כבוי כשהפין צף, למשל באתחול'], ['רכיב מתאים', part],
+        ['עומס השראתי (ממסר, מנוע)?', 'דיודת flyback', 'דיודה הפוכה על העומס, למשל 1N4148 או 1N4007']],
+      warn,
+      draw: svg => schematic(svg, 'bjt', {R: fmt(Rs, 'Ω'), V: fmt(v.vcc, 'V'), D: fmt(v.vdrv, 'V'), I: fmt(v.il, 'A')}),
+      sim: simBjt(v.vcc, v.il, v.vdrv, Rs)
+    };
+  }},
+{id: 'divider', name: 'מחלק מתח', title: 'מחלק מתח מערכים תקניים', lead: 'מחפש את זוג הנגדים התקניים הקרוב ביותר ליחס הרצוי, בתוך טווח התנגדות כוללת. מתאים גם לרשת משוב של ווסת (Vref ו‑Vout).',
+  inputs: [['vin', 'מתח כניסה', 'V', 12], ['vout', 'מתח יציאה רצוי', 'V', 3.3], ['rtmin', 'התנגדות כוללת מינ׳', 'Ω', 10e3], ['rtmax', 'התנגדות כוללת מקס׳', 'Ω', 200e3], ['ser', 'סדרה', '', 'E24', '', [['E12', 'E12'], ['E24', 'E24'], ['E96', 'E96 (1%)']]], ['rl', 'עומס על היציאה', 'Ω', '', 'ריק = ללא עומס']],
+  calc(v, st) {
+    const k = v.vout / v.vin, warn = [];
+    if (!(k > 0 && k < 1)) return {big: [['יחס', '—']], rows: [], warn: ['מתח היציאה חייב להיות בין 0 למתח הכניסה.']};
+    const vals = eValues(v.ser, 1, 10e6), alts = [];
+    for (const r2 of vals) {
+      const r1 = nearest(r2 * (1 - k) / k, v.ser);
+      const rt = r1 + r2;
+      if (rt < v.rtmin || rt > v.rtmax) continue;
+      alts.push({r1, r2, out: v.vin * r2 / rt});
+    }
+    alts.sort((a, b) => Math.abs(a.out - v.vout) - Math.abs(b.out - v.vout) || (a.r1 + a.r2) - (b.r1 + b.r2));
+    const uniq = []; for (const a of alts) if (!uniq.some(u => u.r1 === a.r1 && u.r2 === a.r2)) uniq.push(a);
+    const top = uniq.slice(0, 5);
+    if (!top.length) return {big: [['R1', '—']], rows: [], warn: ['אין צירוף בטווח. הרחיבו את טווח ההתנגדות.']};
+    const a = top[Math.min(st.pick || 0, top.length - 1)];
+    const rt = a.r1 + a.r2, i = v.vin / rt, rth = a.r1 * a.r2 / rt;
+    const loaded = v.rl > 0 ? v.vin * (a.r2 * v.rl / (a.r2 + v.rl)) / (a.r1 + a.r2 * v.rl / (a.r2 + v.rl)) : NaN;
+    if (v.rl > 0 && v.rl < 10 * rth) warn.push(`העומס (${fmt(v.rl, 'Ω')}) לא גבוה בהרבה מעכבת המוצא (${fmt(rth, 'Ω')}): המתח ייפול ל‑${fmt(loaded, 'V')}. הקטינו את הנגדים או הוסיפו חוצץ.`);
+    const tol = {E12: 0.05, E24: 0.05, E96: 0.01}[v.ser];
+    const wc = [v.vin * a.r2 * (1 - tol) / (a.r1 * (1 + tol) + a.r2 * (1 - tol)), v.vin * a.r2 * (1 + tol) / (a.r1 * (1 - tol) + a.r2 * (1 + tol))];
+    return {
+      big: [['R1 (עליון)', fmt(a.r1, 'Ω')], ['R2 (תחתון)', fmt(a.r2, 'Ω')], ['מתח יציאה', fmt(a.out, 'V')]],
+      alts: top.map(x => [`R1 ${fmt(x.r1, 'Ω')} · R2 ${fmt(x.r2, 'Ω')}`, pct(x.out / v.vout - 1)]),
+      rows: [['שגיאה', pct(a.out / v.vout - 1)], ['זרם במחלק', fmt(i, 'A')], ['הספק כולל', fmt(i * i * rt, 'W')], ['עכבת מוצא (Thevenin)', fmt(rth, 'Ω')],
+        [`טווח בגלל סבולת ${tol * 100}%`, `${fmt(wc[0], 'V')} … ${fmt(wc[1], 'V')}`, 'המקרה הגרוע'], ...(v.rl > 0 ? [['מתח עם העומס', fmt(loaded, 'V')]] : [])],
+      warn,
+      draw: svg => schematic(svg, 'div', {R1: fmt(a.r1, 'Ω'), R2: fmt(a.r2, 'Ω'), V: fmt(v.vin, 'V'), O: fmt(a.out, 'V')}),
+      sim: simDivider(v.vin, a.r1, a.r2)
+    };
+  }},
+{id: 'trace', name: 'רוחב מסלול', title: 'רוחב מסלול לפי IPC‑2221', lead: 'רוחב המסלול המינימלי לזרם נתון ועליית טמפרטורה מותרת, לפי I = k·ΔT^0.44·A^0.725 (A ב‑mil²). שכבות פנימיות מתקררות פחות ולכן צריכות מסלול רחב יותר.',
+  inputs: [['i', 'זרם', 'A', 2], ['dt', 'עליית טמפרטורה', '°C', 10], ['oz', 'עובי נחושת', '', '1', '', [['0.5', '0.5 oz (18µm)'], ['1', '1 oz (35µm)'], ['2', '2 oz (70µm)'], ['3', '3 oz (105µm)']]], ['layer', 'שכבה', '', 'ext', '', [['ext', 'חיצונית'], ['int', 'פנימית']]], ['len', 'אורך המסלול', 'mm', 50], ['ta', 'טמפרטורת סביבה', '°C', 25]],
+  calc(v) {
+    const k = v.layer === 'ext' ? 0.048 : 0.024, tmil = +v.oz * 1.378, tm = +v.oz * 34.79e-6;
+    const A = (v.i / (k * v.dt ** 0.44)) ** (1 / 0.725);
+    const wmil = A / tmil, wmm = wmil * 0.0254;
+    const rho = 1.724e-8 * (1 + 0.00393 * (v.ta + v.dt - 20));
+    const R = rho * (v.len / 1000) / (wmm / 1000 * tm);
+    const warn = [];
+    if (v.i > 35 || wmil > 400 || v.dt < 10 || v.dt > 100) warn.push('מחוץ לטווח שבו IPC‑2221 נמדד (עד 35A, רוחב עד 400mil, עלייה 10–100°C). התוצאה הערכה בלבד; IPC‑2152 מדויק יותר.');
+    return {
+      big: [['רוחב מינימלי', `${wmm.toFixed(2)} mm`], ['', `${wmil.toFixed(0)} mil`], ['ירידת מתח', fmt(v.i * R, 'V')]],
+      rows: [['שטח חתך', `${A.toFixed(0)} mil²`, `${(A * 6.4516e-4).toFixed(4)} mm²`], ['עובי נחושת', `${(tm * 1e6).toFixed(0)} µm`, `${tmil.toFixed(2)} mil`], ['התנגדות המסלול', fmt(R, 'Ω'), `בטמפרטורת עבודה ${v.ta + v.dt}°C`],
+        ['הספק שמתבזבז', fmt(v.i * v.i * R, 'W')], ['רוחב לשכבה הפנימית/החיצונית', v.layer === 'ext' ? `${(wmm * 2 ** (1 / 0.725)).toFixed(2)} mm פנימית` : `${(wmm / 2 ** (1 / 0.725)).toFixed(2)} mm חיצונית`]],
+      warn,
+      draw: svg => crossSection(svg, wmm, tm * 1000, v.layer)
+    };
+  }},
+{id: 'via', name: 'Via', title: 'כמה vias לזרם', lead: 'קנה ה‑via הוא גליל נחושת בעובי הציפוי. מחשבים את שטח החתך שלו ומפעילים את אותה נוסחת IPC‑2221 (כמו שכבה חיצונית).',
+  inputs: [['i', 'זרם', 'A', 3], ['d', 'קוטר קידוח', 'mm', 0.3], ['plate', 'עובי ציפוי', 'µm', 25], ['dt', 'עליית טמפרטורה', '°C', 10], ['h', 'עובי הלוח', 'mm', 1.6]],
+  calc(v) {
+    const t = v.plate * 1e-3, A_mm2 = Math.PI * (v.d + t) * t, A_mil = A_mm2 / 6.4516e-4;
+    const imax = 0.048 * v.dt ** 0.44 * A_mil ** 0.725, n = Math.ceil(v.i / imax);
+    const R = 1.9e-8 * (v.h / 1000) / (A_mm2 * 1e-6);
+    return {
+      big: [['vias נדרשים', String(n)], ['זרם ל‑via', fmt(imax, 'A')], ['התנגדות via', fmt(R, 'Ω')]],
+      rows: [['שטח חתך הקנה', `${A_mm2.toFixed(4)} mm²`, `${A_mil.toFixed(1)} mil²`], ['ירידת מתח על via אחד', fmt(v.i / n * R, 'V')], ['התנגדות כל ה‑vias במקביל', fmt(R / n, 'Ω')],
+        ['מומלץ', `${n + 1}–${Math.ceil(n * 1.5)} vias`, 'מרווח לעיגול, לפגמי ציפוי ולפיזור חום']],
+      warn: v.d < 0.2 ? ['קידוח מתחת ל‑0.2mm הוא בדרך כלל מעבר ליכולת של יצרנים זולים.'] : [],
+      draw: svg => viaDraw(svg, v.d, v.plate, v.h, n)
+    };
+  }}
+];
+
+// ------------------------------------------------------------- drawings
+function wave(svg, f, D, imin, ipk, vsw) {
+  const T = 1 / f, pts = [], sw = [];
+  for (let c = 0; c < 3; c++) { pts.push([c * T, imin], [(c + D) * T, ipk]); sw.push([c * T, vsw], [(c + D) * T, vsw], [(c + D) * T, 0], [(c + 1) * T, 0], [(c + 1) * T, vsw]); }
+  pts.push([3 * T, imin]);
+  plot(svg, [{name: 'זרם בסליל', color: C1, pts}, {name: 'צומת המיתוג', color: C2, right: true, dash: true, pts: sw}], {ux: 's', uy: 'A', uy2: 'V'});
+}
+function crossSection(svg, wmm, tmm, layer) {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const bw = Math.min(W - 40, 520), x0 = (W - bw) / 2, scale = Math.min(bw * 0.6 / wmm, 40);
+  const tw = wmm * scale, th = Math.max(4, tmm * scale * 6), by = H / 2 - 10;
+  const ty = layer === 'ext' ? by - th : by + 30;
+  svg.innerHTML = `<rect x="${x0}" y="${by}" width="${bw}" height="70" rx="4" fill="light-dark(#cdbf8f,#5d5530)" opacity=".7"/>
+    <text x="${x0 + 8}" y="${by + 60}">FR‑4</text>
+    <rect x="${(W - tw) / 2}" y="${ty}" width="${tw}" height="${th}" fill="var(--cu)"/>
+    <line x1="${(W - tw) / 2}" x2="${(W + tw) / 2}" y1="${by - th - 18}" y2="${by - th - 18}" stroke="var(--ink)"/>
+    <line x1="${(W - tw) / 2}" x2="${(W - tw) / 2}" y1="${by - th - 24}" y2="${by - th - 12}" stroke="var(--ink)"/><line x1="${(W + tw) / 2}" x2="${(W + tw) / 2}" y1="${by - th - 24}" y2="${by - th - 12}" stroke="var(--ink)"/>
+    <text x="${W / 2}" y="${by - th - 26}" text-anchor="middle" style="fill:var(--ink);font-size:14px">${wmm.toFixed(2)} mm</text>
+    <text x="${(W + tw) / 2 + 8}" y="${ty + th / 2 + 4}">${(tmm * 1000).toFixed(0)} µm ${layer === 'ext' ? '' : '(פנימית)'}</text>
+    <text x="${W / 2}" y="${H - 12}" text-anchor="middle">חתך רוחב, עובי הנחושת מוגדל פי 6</text>`;
+}
+function viaDraw(svg, d, plate, h, n) {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const s = Math.min((H - 70) / h, 140), cx = W / 2, top = 30, hh = h * s, dw = d * s, pw = Math.max(2, plate / 1000 * s * 4);
+  svg.innerHTML = `<rect x="${cx - 120}" y="${top}" width="240" height="${hh}" fill="light-dark(#cdbf8f,#5d5530)" opacity=".7"/>
+    <rect x="${cx - 150}" y="${top - 5}" width="300" height="5" fill="var(--cu)"/><rect x="${cx - 150}" y="${top + hh}" width="300" height="5" fill="var(--cu)"/>
+    <rect x="${cx - dw / 2 - pw}" y="${top}" width="${pw}" height="${hh}" fill="var(--cu)"/><rect x="${cx + dw / 2}" y="${top}" width="${pw}" height="${hh}" fill="var(--cu)"/>
+    <rect x="${cx - dw / 2}" y="${top}" width="${dw}" height="${hh}" fill="var(--panel)"/>
+    <text x="${cx}" y="${top + hh + 26}" text-anchor="middle" style="fill:var(--ink);font-size:14px">⌀ ${d} mm · ${plate} µm · ${n}×</text>
+    <text x="${cx + 130}" y="${top + hh / 2}" >${h} mm</text>`;
+}
+function schematic(svg, kind, o) {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const cx = W / 2, s = Math.min(1, W / 520);
+  const res = (x, y, vert, lab) => { const p = vert ? `M${x},${y}` + Array.from({length: 6}, (_, i) => ` L${x + (i % 2 ? 8 : -8)},${y + 6 + i * 8}`).join('') + ` L${x},${y + 50}` : ''; return `<path d="${p}" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="${x + 16}" y="${y + 30}" style="fill:var(--cu-ink);font-size:14px">${esc(lab)}</text>`; };
+  const ln = (pts) => `<path d="M${pts.map(p => p.join(',')).join(' L')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  const txt = (x, y, t, a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" style="fill:var(--ink);font-size:14px">${esc(t)}</text>`;
+  let g = '';
+  const x = cx - 40 * s;
+  if (kind === 'led' || kind === 'bjt') {
+    g += txt(x, 22, '+' + o.V) + ln([[x, 30], [x, 50]]) + res(x, 50, true, o.R ? (kind === 'led' ? o.R : 'עומס ' + o.I) : '');
+    g += ln([[x, 100], [x, 120]]);
+    if (kind === 'led') {
+      for (let k = 0; k < Math.min(o.n, 3); k++) { const y = 120 + k * 34; g += `<path d="M${x - 10},${y} L${x + 10},${y} L${x},${y + 18} Z M${x - 10},${y + 18} L${x + 10},${y + 18}" fill="var(--cu)" stroke="var(--ink)" stroke-width="1.5"/>` + ln([[x, y + 18], [x, y + 34]]); }
+      const yb = 120 + Math.min(o.n, 3) * 34;
+      g += ln([[x, yb], [x, yb + 10]]) + `<path d="M${x - 12},${yb + 10} h24 M${x - 7},${yb + 15} h14 M${x - 3},${yb + 20} h6" stroke="var(--ink)" stroke-width="2"/>` + txt(x + 40, 140, o.I, 'start');
+    } else {
+      g += `<circle cx="${x - 6}" cy="150" r="26" fill="none" stroke="var(--ink)" stroke-width="2"/>` + ln([[x, 120], [x, 132], [x - 16, 142]]) + ln([[x - 16, 136], [x - 16, 164]]) + ln([[x - 16, 158], [x, 168], [x, 190]]) + ln([[x - 16, 150], [x - 90, 150]]);
+      g += `<path d="M${x - 90},150 h-10" stroke="var(--ink)"/>` + `<g transform="translate(${x - 150},142)"><path d="M0,8 L8,0 L16,16 L24,0 L32,16 L40,0 L48,8" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`;
+      g += txt(x - 126, 132, o.R) + ln([[x - 150, 150], [x - 170, 150]]) + txt(x - 178, 155, o.D, 'end') + `<path d="M${x - 12},190 h24 M${x - 7},195 h14 M${x - 3},200 h6" stroke="var(--ink)" stroke-width="2"/>`;
+    }
+  } else {
+    g += txt(x, 22, '+' + o.V) + ln([[x, 30], [x, 50]]) + res(x, 50, true, 'R1 ' + o.R1) + ln([[x, 100], [x, 120]]) + res(x, 120, true, 'R2 ' + o.R2) + ln([[x, 170], [x, 185]]);
+    g += `<path d="M${x - 12},185 h24 M${x - 7},190 h14 M${x - 3},195 h6" stroke="var(--ink)" stroke-width="2"/>` + ln([[x, 110], [x + 90, 110]]) + `<circle cx="${x + 90}" cy="110" r="4" fill="var(--cu)"/>` + txt(x + 100, 115, o.O, 'start');
+  }
+  svg.innerHTML = `<g transform="translate(0,10)">${g}</g>`;
+}
+
+// ------------------------------------------------------------- Circuit Lab export
+// Circuits in the JSON shape Circuit Lab loads ("שמירה וטעינה").
+let pid = 0;
+const P = (t, a, b, o = {}) => ({id: ++pid, t, ...(b ? {x1: a[0], y1: a[1], x2: b[0], y2: b[1]} : {x: a[0], y: a[1], rot: 0, flip: false}), ...o});
+const W = (x1, y1, x2, y2) => P('wire', [x1, y1], [x2, y2]);
+const lab = (parts, chans, speed, dt, span) => JSON.stringify({parts, speed, dtMax: dt, span, chans: chans.map((c, i) => ({...c, color: ['#e8913a', '#5aa6f0', '#58cf98', '#e0607e'][i]})), preset: null});
+function simDivider(vin, r1, r2) { pid = 0; const o = P('probe', [10, 9], null, {label: 'Vout'}); return lab([P('v', [4, 4], [4, 14], {volt: vin}), W(4, 4, 10, 4), P('r', [10, 4], [10, 9], {ohm: r1}), P('r', [10, 9], [10, 14], {ohm: r2}), W(10, 14, 4, 14), P('gnd', [4, 14]), o], [{kind: 'probe', id: o.id}], 0.1, 1e-4, 0.5); }
+function simLed(vs, r, color, n) { pid = 0; const parts = [P('v', [4, 6], [4, 14], {volt: vs}), W(4, 6, 6, 6), P('sw', [6, 6], [10, 6], {on: true}), P('r', [10, 6], [14, 6], {ohm: r})]; let y = 6; const leds = []; for (let k = 0; k < n; k++) { const l = P('led', [16, y], [16, y + 4], {color}); leds.push(l); parts.push(l); y += 4; } parts.push(W(14, 6, 16, 6), W(16, y, 4, y), P('gnd', [4, y])); parts[0].y2 = y; return lab(parts, [{kind: 'i', id: leds[0].id}], 0.1, 1e-4, 0.5); }
+function simBjt(vcc, il, vd, rb) {
+  pid = 0; const q = P('npn', [14, 14], null, {beta: 100});
+  const parts = [P('v', [2, 6], [2, 20], {volt: vcc}), W(2, 6, 14, 6), P('r', [14, 6], [14, 12], {ohm: +(vcc / il).toPrecision(3)}), q, W(14, 16, 14, 20), W(14, 20, 2, 20), P('gnd', [2, 20]),
+    P('sq', [6, 14], [6, 20], {amp: vd, hz: 2}), W(6, 14, 8, 14), P('r', [8, 14], [12, 14], {ohm: rb})];
+  return lab(parts, [{kind: 'v', id: q.id}, {kind: 'i', id: q.id}], 1, 1e-4, 2);
+}
+function simFilter(type, r, c, f) {
+  pid = 0; const vi = P('probe', [4, 6], null, {label: 'Vin', left: true}), vo = P('probe', [14, 6], null, {label: 'Vout'});
+  const parts = type === 'lp' ? [P('ac', [4, 6], [4, 12], {amp: 1, hz: +f.toPrecision(3), off: 0}), W(4, 6, 7, 6), P('r', [7, 6], [11, 6], {ohm: r}), W(11, 6, 14, 6), P('c', [14, 6], [14, 12], {farad: c}), W(14, 12, 4, 12), P('gnd', [4, 12]), vi, vo]
+    : [P('ac', [4, 6], [4, 12], {amp: 1, hz: +f.toPrecision(3), off: 0}), W(4, 6, 7, 6), P('c', [7, 6], [11, 6], {farad: c}), W(11, 6, 14, 6), P('r', [14, 6], [14, 12], {ohm: r}), W(14, 12, 4, 12), P('gnd', [4, 12]), vi, vo];
+  const per = 1 / f; return lab(parts, [{kind: 'probe', id: vi.id}, {kind: 'probe', id: vo.id}], per * 0.4, per / 400, per * 3);
+}
+
+// ------------------------------------------------------------- UI
+const store = (() => { try { return JSON.parse(localStorage.getItem('design-calc-v1') || '{}'); } catch { return {}; } })();
+const save = () => { try { localStorage.setItem('design-calc-v1', JSON.stringify(store)); } catch {} };
+const CIRCUIT_LAB = 'https://claude.ai/artifact/ASsW3KNwiSLnR3s8NFUJ7u';
+const $ = id => document.getElementById(id);
+$('nav').innerHTML = TOOLS.map(t => `<a href="#${t.id}" data-id="${t.id}">${esc(t.name)}</a>`).join('');
+let ro = null;
+
+function show(id) {
+  const t = TOOLS.find(x => x.id === id) || TOOLS[0];
+  for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('on', a.dataset.id === t.id);
+  const st = store[t.id] ||= {vals: {}, pick: 0};
+  const val = (k, def) => st.vals[k] ?? (def === '' ? '' : String(def));
+  $('main').innerHTML = `<section class="tool">
+    <div class="card"><h2>${esc(t.title)}</h2><p class="lead">${esc(t.lead)}</p>
+      <form id="form" autocomplete="off">${t.inputs.map(([k, l, u, d, hint, opts]) => `<label class="fld"><span>${esc(l)}${u ? ` <small style="display:inline">(${esc(u)})</small>` : ''}${hint ? `<small>${esc(hint)}</small>` : ''}</span>${opts
+        ? `<select name="${k}">${opts.map(([ov, ol]) => `<option value="${esc(ov)}"${val(k, d) === ov ? ' selected' : ''}>${esc(ol)}</option>`).join('')}</select>`
+        : `<input name="${k}" value="${esc(val(k, d === '' ? '' : (u === 'V' || u === 'A' || u === 'Hz' || u === 'Ω' || u === 'H' ? fmt(+d, '').replace(/\s/g, '') : d)))}" inputmode="decimal">`}</label>`).join('')}</form>
+      <div class="acts"><button class="btn" id="resetBtn" type="button">ברירת מחדל</button></div>
+    </div>
+    <div class="card" id="out"></div></section>`;
+  const form = $('form');
+  const run = () => {
+    const v = {}; let ok = true;
+    for (const [k, , , d, , opts] of t.inputs) {
+      const el = form.elements[k]; st.vals[k] = el.value;
+      if (opts) { v[k] = el.value; continue; }
+      if (el.value.trim() === '' && d === '') { v[k] = NaN; el.classList.remove('bad'); continue; }
+      const x = parse(el.value); el.classList.toggle('bad', !isFinite(x)); if (!isFinite(x)) ok = false; v[k] = x;
+    }
+    save();
+    if (!ok) return;
+    const r = t.calc(v, st);
+    $('out').innerHTML = `<div class="big">${r.big.map(([l, x]) => `<div><small>${esc(l) || '&nbsp;'}</small><b>${esc(x)}</b></div>`).join('')}</div>
+      ${r.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
+      ${r.alts ? `<div class="alts" id="alts">${r.alts.map(([a, e], i) => `<button type="button" data-i="${i}" class="${i === Math.min(st.pick, r.alts.length - 1) ? 'on' : ''}"><span>${esc(a)}</span><span>${esc(e)}</span></button>`).join('')}</div>` : ''}
+      ${r.draw ? '<div class="fig"><svg id="fig" role="img" aria-label="תרשים"></svg></div>' : ''}
+      <table><tbody>${r.rows.map(([l, x, h]) => `<tr><td>${esc(l)}${h ? `<small>${esc(h)}</small>` : ''}</td><td>${esc(x)}</td></tr>`).join('')}</tbody></table>
+      ${r.sim ? `<div class="acts"><button class="btn cu" id="simBtn" type="button">העתק ל‑Circuit Lab</button><span class="note" id="simNote">מדביקים ב‑Circuit Lab תחת "שמירה וטעינה" ← "טען מהטקסט". <a href="${CIRCUIT_LAB}">פתח את Circuit Lab</a></span></div>` : ''}`;
+    for (const b of $('out').querySelectorAll('#alts button')) b.onclick = () => { st.pick = +b.dataset.i; save(); run(); };
+    if (r.sim) $('simBtn').onclick = async () => { try { await navigator.clipboard.writeText(r.sim); $('simBtn').textContent = 'הועתק ✓'; } catch { $('simNote').textContent = 'ההעתקה נחסמה בדפדפן הזה.'; } };
+    const svg = $('fig');
+    if (ro) ro.disconnect();
+    if (svg && r.draw) { const draw = () => r.draw(svg); ro = new ResizeObserver(draw); ro.observe(svg); }
+  };
+  form.oninput = run;
+  for (const k of ['type', 'fc', 'vout', 'ser', 'cser']) if (form.elements[k]) form.elements[k].addEventListener('change', () => { st.pick = 0; run(); });
+  $('resetBtn').onclick = () => { store[t.id] = {vals: {}, pick: 0}; save(); show(t.id); };
+  run();
+}
+const route = () => show((location.hash || '').slice(1));
+addEventListener('hashchange', route);
+route();
+window.__calc = {TOOLS, nearest, eValues, parse};
+}
+</script>
+</body>
+</html>

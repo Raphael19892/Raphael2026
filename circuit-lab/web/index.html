@@ -915,7 +915,9 @@ $('loadJson').onclick = () => {
   try {
     const d = JSON.parse($('json').value);
     if (!Array.isArray(d.parts)) throw 0;
-    push(); S.parts = d.parts.filter(p => p && T[p.t]); S.nextId = Math.max(0, ...S.parts.map(p => +p.id || 0)) + 1;
+    // fill any field a hand-written or older file leaves out with the part's default
+    const withDefaults = p => { for (const [k, , , def] of T[p.t].f || []) if (!isFinite(p[k])) p[k] = def; if (p.t === 'led' && !LED_VF[p.color]) p.color = 'red'; if (p.t === 'probe' && !p.label) p.label = 'V'; return p; };
+    push(); S.parts = d.parts.filter(p => p && T[p.t]).map(withDefaults); S.nextId = Math.max(0, ...S.parts.map(p => +p.id || 0)) + 1;
     Object.assign(S, {speed: +d.speed || S.speed, dtMax: +d.dtMax || S.dtMax, span: +d.span || S.span, chans: Array.isArray(d.chans) ? d.chans : [], preset: null, sel: null});
     prune(); rebuild(); fit(); syncUI();
   } catch { $('loadJson').textContent = 'JSON לא תקין'; setTimeout(() => $('loadJson').textContent = 'טען מהטקסט', 1500); }
