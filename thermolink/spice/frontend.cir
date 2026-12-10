@@ -1,0 +1,36 @@
+* ThermoLink analog front end
+* 5 V -> 10k fixed resistor -> node -> NTC (10k @ 25 C, B=3950) -> GND
+* node -> 1k / 100 nF anti-alias RC filter -> ADC0 pin of the ATmega328P
+*
+* The NTC is a resistor whose value follows the beta model; the control
+* block sweeps the temperature parameter and re-solves the circuit.
+
+.param tc=25
+.param r25=10k beta=3950 t0=298.15
+.param rntc={r25*exp(beta*(1/(tc+273.15)-1/t0))}
+
+VCC   vcc  0    DC 5 AC 1
+RTOP  vcc  node 10k
+RNTC  node 0    {rntc}
+RF    node adc  1k
+CF    adc  0    100n
+* ADC input: ~100 Mohm leakage + 14 pF sample-and-hold capacitor
+RADC  adc  0    100meg
+CADC  adc  0    14p
+
+.control
+set noaskquit
+set wr_singlescale
+foreach t -40 -35 -30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95 100 105 110 115 120 125
+  alterparam tc = $t
+  reset
+  op
+  echo DCPOINT $t $&v(node) $&v(adc)
+end
+alterparam tc = 25
+reset
+ac dec 40 1 1meg
+wrdata build/frontend_ac.txt vdb(adc)
+quit
+.endc
+.end

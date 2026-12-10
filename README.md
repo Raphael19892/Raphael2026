@@ -1,6 +1,6 @@
 # Raphael2026
 
-Browser games, each a single HTML file with no dependencies.
+Browser games, native ports, and an electronics project.
 
 | Game | File | Description |
 |------|------|-------------|
@@ -8,6 +8,7 @@ Browser games, each a single HTML file with no dependencies.
 | **Skyward** | [`skyward/index.html`](skyward/index.html) | A 3D flight game over an endless world generated procedurally |
 | **Skyward (C++)** | [`skyward-cpp/`](skyward-cpp/) | A native version in C++17 + SDL2 + OpenGL |
 | **Skyward (Rust)** | [`skyward-rs/`](skyward-rs/) | A native version in Rust + SDL2 + OpenGL |
+| **ThermoLink** | [`thermolink/`](thermolink/) | A smart temperature sensor from analog circuit to dashboard, in 9 languages (SPICE, Python, C, AVR asm, Verilog, Rust, Go, JS, Make) |
 
 ## Skyward
 

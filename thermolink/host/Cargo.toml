@@ -1,0 +1,11 @@
+[package]
+name = "thermolink-decode"
+version = "1.0.0"
+edition = "2021"
+description = "Decode and analyse ThermoLink sensor packets from a capture file or a serial port"
+license = "MIT"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3

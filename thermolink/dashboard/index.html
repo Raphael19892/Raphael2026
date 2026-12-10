@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThermoLink Dashboard</title>
+<meta name="claude:search" content="ThermoLink is a live dashboard for a temperature sensor built from an NTC thermistor, an ATmega328P microcontroller and an FPGA receiver. It draws the whole signal chain as a circuit board with live values at each stage, a temperature chart, packet bytes with their CRC-8, and controls to heat the sensor, inject bit errors or disconnect it. Electronics lab, embedded telemetry, oscilloscope-style monitor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE: a precise bench instrument, calm and exact, numbers first.
+   IDEA: the page is the circuit board itself: solder mask, copper traces, silkscreen labels.
+   PICTURE: the live schematic, NTC to MCU to FPGA to fan, with real values on the traces.
+   COLOUR and TYPE: solder-mask green field, copper accent, silkscreen white; IBM Plex Sans with Plex Mono for readouts.
+   LAYOUT: title row, then the board band full width, then stage readouts, chart with controls, packet log. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1ea,#0a120e);--ink:light-dark(#13201a,#e4ece6);--muted:light-dark(#53625a,#9baba2);
+  --card:light-dark(#ffffff,#121d17);--line:light-dark(#d5ddd5,#223229);
+  --mask:light-dark(#1d5c3c,#0f3a25);--mask2:light-dark(#174c31,#0b2e1d);--silk:#f3f0e6;
+  --copper:#d38a3c;--copper-ink:light-dark(#a15e18,#e7a35c);--ok:light-dark(#1f7a4b,#5fd39a);--bad:light-dark(#c2361f,#ff7a63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.mono,.num{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:22px 18px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0;letter-spacing:-.01em}
+h1 small{display:block;font-size:16px;font-weight:400;color:var(--muted);margin-top:6px;letter-spacing:0}
+.chip{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--copper)}
+.live .dot{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.board{background:radial-gradient(circle at 20% 0%,var(--mask) 0%,var(--mask2) 70%);color:var(--silk);padding:clamp(18px,3vw,34px) 0}
+.board-inner{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:center}
+.readout .big{font-size:clamp(52px,8vw,84px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout .unit{font-size:.45em;font-weight:400;opacity:.8}
+.readout p{margin:10px 0 0;opacity:.85;font-size:15px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.badge{padding:5px 10px;border-radius:6px;border:1px solid color-mix(in srgb,var(--silk) 35%,transparent);font-size:14px}
+.badge.on{background:#e0442b;border-color:#e0442b;color:#fff}
+.schem{overflow-x:auto}
+.schem svg{width:100%;min-width:680px;height:auto;display:block}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-block:20px}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stage b{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.stage .num{font-size:20px;white-space:nowrap}
+.stage span{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel h2{font-size:18px;margin:0 0 10px}
+.fig{position:relative;height:300px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0}
+.stats dt{font-size:13px;color:var(--muted)}.stats dd{margin:0 0 6px;font:600 18px "IBM Plex Mono",monospace}
+.ctl{margin-top:16px;display:grid;gap:12px}
+.ctl label{font-size:14px;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--copper);height:44px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--copper);border-color:var(--copper);color:#1b1208}
+button:focus-visible,input:focus-visible{outline:3px solid var(--copper);outline-offset:2px}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.bytes{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.byte{font:600 16px "IBM Plex Mono",monospace;padding:8px 9px;border-radius:6px;background:var(--bg);border:1px solid var(--line);text-align:center;min-width:46px}
+.byte small{display:block;font:400 11px "IBM Plex Sans",sans-serif;color:var(--muted)}
+.byte.crc{border-color:var(--copper);color:var(--copper-ink)}
+.byte.fail{border-color:var(--bad);color:var(--bad)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--muted)}td.n{text-align:right}
+.okc{color:var(--ok);font-weight:600}.badc{color:var(--bad);font-weight:600}
+.langs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:0;list-style:none;margin:12px 0 0}
+.langs li{border-left:3px solid var(--copper);padding:4px 0 4px 12px;font-size:15px}
+.langs b{display:block}
+section{margin-bottom:22px}
+footer{padding:10px 0 40px;color:var(--muted);font-size:14px}
+@media(max-width:860px){.board-inner{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+@media(max-width:600px){.chip{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ThermoLink<small>NTC sensor → ATmega328P → UART + CRC-8 → FPGA → fan</small></h1>
+    <div class="chip" id="chip"><span class="dot"></span><span id="mode">Connecting…</span></div>
+  </header>
+</div>
+
+<div class="board">
+  <div class="wrap board-inner">
+    <div class="readout">
+      <div class="big num" id="bigT">--.--<span class="unit"> °C</span></div>
+      <p id="bigNote">Firmware reading, decoded from the last valid packet.</p>
+      <div class="badges">
+        <span class="badge" id="bAlarm">Alarm off</span>
+        <span class="badge" id="bFan">Fan 0%</span>
+        <span class="badge" id="bFault">Sensor OK</span>
+      </div>
+    </div>
+    <div class="schem" aria-label="Signal chain schematic with live values">
+      <svg viewBox="0 0 1000 300" role="img" font-family="IBM Plex Sans, sans-serif" fill="none">
+        <defs><pattern id="via" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="1.6" fill="#f3f0e6" opacity=".10"/></pattern></defs>
+        <rect width="1000" height="300" fill="url(#via)"/>
+        <g stroke="#d38a3c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M60 36H120V60"/><path d="M120 120V150"/><path d="M120 150V176"/><path d="M120 236V262"/>
+          <path d="M120 150H170"/><path d="M230 150H300"/><path d="M300 150V200"/><path d="M300 214V262"/>
+          <path d="M300 150H360"/><path d="M540 150H650"/><path d="M820 110H858"/><path d="M820 196H850"/>
+          <path d="M96 262H324"/>
+        </g>
+        <g stroke="#f3f0e6" stroke-width="2.4" stroke-linejoin="round">
+          <path d="M120 60l-12 6 24 12-24 12 24 12-24 12 12 6"/>
+          <path d="M170 150l6-12 12 24 12-24 12 24 12-24 6 12"/>
+          <rect x="104" y="176" width="32" height="60" rx="3"/>
+          <path d="M92 230l56-48M140 182h8v8"/>
+          <path d="M282 200h36M282 214h36"/>
+          <path d="M108 270h24M114 277h12"/>
+          <rect x="360" y="70" width="180" height="160" rx="8" fill="#0a2a1a" fill-opacity=".55"/>
+          <rect x="650" y="70" width="170" height="160" rx="8" fill="#0a2a1a" fill-opacity=".55"/>
+        </g>
+        <circle id="glow" cx="120" cy="206" r="40" fill="#e0442b" opacity="0"/>
+        <circle cx="120" cy="150" r="5" fill="#d38a3c"/><circle cx="300" cy="150" r="5" fill="#d38a3c"/>
+        <g fill="#f3f0e6" font-size="14">
+          <text x="40" y="30">5 V</text><text x="142" y="96">10k</text><text x="186" y="132">1k</text>
+          <text x="326" y="212">100n</text><text x="152" y="212">NTC</text>
+          <text id="sR" x="152" y="230" font-family="IBM Plex Mono, monospace" font-size="13">--</text>
+          <text id="sV" x="130" y="142" font-family="IBM Plex Mono, monospace" font-size="13" text-anchor="end">--</text>
+          <text x="372" y="96" font-weight="700" font-size="16">ATmega328P</text>
+          <text x="372" y="116" opacity=".75" font-size="13">C + AVR assembly</text>
+          <text x="372" y="156" font-size="13">ADC0</text>
+          <text id="sRaw" x="372" y="184" font-family="IBM Plex Mono, monospace">raw --</text>
+          <text id="sFw" x="372" y="206" font-family="IBM Plex Mono, monospace">-- °C</text>
+          <text x="548" y="138" font-size="12" opacity=".8">UART 38400</text>
+          <text id="sPkt" x="548" y="174" font-family="IBM Plex Mono, monospace" font-size="11">-- -- -- --</text>
+          <text id="sPkt2" x="548" y="190" font-family="IBM Plex Mono, monospace" font-size="11">-- -- -- --</text>
+          <text x="662" y="96" font-weight="700" font-size="16">iCE40 FPGA</text>
+          <text x="662" y="116" opacity=".75" font-size="13">Verilog</text>
+          <text x="662" y="156" font-size="13">uart_rx → crc8</text>
+          <text id="sChk" x="662" y="184" font-family="IBM Plex Mono, monospace">CRC --</text>
+          <text id="sGood" x="662" y="206" font-family="IBM Plex Mono, monospace" font-size="13">good 0 · bad 0</text>
+          <text x="890" y="115">alarm</text><text id="sDuty" x="912" y="201" font-family="IBM Plex Mono, monospace">0%</text>
+        </g>
+        <circle id="led" cx="870" cy="110" r="11" fill="#4a1a12" stroke="#f3f0e6" stroke-width="2"/>
+        <g id="fan" transform="translate(874 196)">
+          <circle r="24" stroke="#f3f0e6" stroke-width="2"/>
+          <g id="blades" fill="#f3f0e6"><path d="M0 0C4-10 12-18 3-21C-3-18-3-8 0 0Z"/><path d="M0 0C4-10 12-18 3-21C-3-18-3-8 0 0Z" transform="rotate(120)"/><path d="M0 0C4-10 12-18 3-21C-3-18-3-8 0 0Z" transform="rotate(240)"/></g>
+          <circle r="3.5" fill="#d38a3c"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="stages" id="stages"></div>
+
+  <section class="grid">
+    <div class="panel">
+      <h2>Temperature, last 60 seconds</h2>
+      <div class="fig"><canvas id="chart"></canvas></div>
+      <p class="note">Dashed line: the 60 °C alarm threshold (off again below 57 °C).</p>
+    </div>
+    <div class="panel">
+      <h2>Link</h2>
+      <dl class="stats" id="stats"></dl>
+      <div class="ctl" id="controls">
+        <div>
+          <label for="heat">Heat the sensor: <span class="num" id="heatV">25 °C</span></label>
+          <input id="heat" type="range" min="-20" max="120" step="1" value="25">
+        </div>
+        <div class="row">
+          <button id="auto" aria-pressed="true">Auto drift</button>
+          <button id="inject">Inject bit error</button>
+          <button id="unplug" aria-pressed="false">Disconnect sensor</button>
+        </div>
+        <p class="note" id="simNote">Simulation in your browser: the same NTC physics and the firmware's own lookup table, bit for bit.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Last packet on the wire</h2>
+    <div class="bytes" id="bytes"></div>
+    <p class="note" id="pktNote">8 bytes: sync, sequence, temperature, raw ADC, flags, CRC-8 over bytes 1–6.</p>
+    <div class="scroll">
+      <table><thead><tr><th>Seq</th><th>Bytes</th><th>Temperature</th><th>Raw</th><th>Flags</th><th>Check</th></tr></thead><tbody id="log"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>One system, nine languages</h2>
+    <ul class="langs">
+      <li><b>SPICE</b>Analog front end: NTC divider and anti-alias filter, swept over temperature.</li>
+      <li><b>Python</b>Design tool: NTC model, accuracy budget, generates the firmware table and this page's model.</li>
+      <li><b>C</b>ATmega328P firmware, plus a simavr harness that runs it with SPICE voltages on ADC0.</li>
+      <li><b>AVR assembly</b>The CRC-8 routine the firmware calls for every packet.</li>
+      <li><b>Verilog</b>FPGA receiver: UART, one-cycle CRC, packet checker, fan PWM; synthesised for iCE40.</li>
+      <li><b>Rust</b>Command-line decoder for captures and serial ports, with statistics.</li>
+      <li><b>Go</b>Telemetry server: serial port, replay or simulation, streamed to this page.</li>
+      <li><b>JavaScript</b>This dashboard, its decoder and its in-browser simulation.</li>
+      <li><b>Make + Bash</b>One command runs the chain end to end and checks every language agrees.</li>
+    </ul>
+  </section>
+  <footer>ThermoLink · packets at 38400 baud, 8N1, every 100 ms · CRC-8/SMBUS (poly 0x07)</footer>
+</div>
+
+<script src="model.js"></script>
+<script src="crc8.js"></script>
+<script>
+{
+const M = window.TL_MODEL, C = window.TL_CRC;
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- physics and firmware maths (mirrors tools/model.py) ---------- */
+const rNtc = t => M.R25 * Math.exp(M.BETA * (1 / (t + 273.15) - 1 / M.T0));
+const vAdc = t => { const r = rNtc(t), vth = M.VCC * r / (M.R_TOP + r), rth = M.R_TOP * r / (M.R_TOP + r);
+  return vth * M.R_ADC / (rth + M.R_FILT + M.R_ADC); };
+const adcCode = v => Math.max(0, Math.min(1023, Math.floor(v * 1024 / M.VCC)));
+function fwTemp(raw) {
+  const i = raw >> 8, frac = raw & 0xff, T = M.TABLE;
+  if (i >= T.length - 1) return T[T.length - 1];
+  return T[i] + Math.floor((T[i + 1] - T[i]) * frac / 256);
+}
+const fanDuty = t => t <= M.FAN_START ? 0 : t >= M.FAN_FULL ? 255 : Math.floor((t - M.FAN_START) * 255 / (M.FAN_FULL - M.FAN_START));
+const fromRaw = raw => { const v = (raw / M.OVERSAMPLE + 0.5) * M.VCC / 1024; return { v, r: v < M.VCC ? M.R_TOP * v / (M.VCC - v) : Infinity }; };
+const hex = b => b.toString(16).toUpperCase().padStart(2, '0');
+const fmtR = r => !isFinite(r) ? 'open' : r >= 1e3 ? (r / 1e3).toFixed(r >= 1e5 ? 0 : 2) + ' kΩ' : r.toFixed(0) + ' Ω';
+
+/* ---------- state ---------- */
+const S = { mode: 'demo', hist: [], log: [], stats: { packets: 0, crc_errors: 0, lost: 0, min: null, max: null, sum: 0, n: 0 },
+  lastSeq: null, last: null, lastBytes: null, lastOk: true, good: 0, bad: 0 };
+
+/* ---------- stage cards ---------- */
+const STAGES = [['temp', 'Sensor', 'actual temperature'], ['r', 'NTC', 'resistance'], ['v', 'Divider', 'voltage at ADC0'],
+  ['raw', 'ADC', '16 × 10-bit, summed'], ['fw', 'Firmware', 'table + interpolation'], ['crc', 'CRC-8', 'checked by FPGA'], ['fan', 'Fan PWM', 'duty from MCU']];
+$('stages').innerHTML = STAGES.map(([k, a, b]) => `<div class="stage"><b>${a}</b><div class="num" id="st-${k}">--</div><span>${b}</span></div>`).join('');
+
+/* ---------- handling a packet ---------- */
+function onPacket(p, bytes, ok, actual) {
+  S.lastBytes = bytes; S.lastOk = ok;
+  if (!ok) { S.bad++; addLog(p, bytes, false); renderPacket(); return; }
+  S.good++;
+  const st = S.stats; st.packets++;
+  if (S.lastSeq !== null) { const gap = (p.seq - S.lastSeq - 1 + 256) % 256; if (gap < 128) st.lost += gap; } // big gap = source restart
+  S.lastSeq = p.seq;
+  const fault = (p.flags & 2) !== 0, t = p.temp_centi / 100;
+  if (!fault) { st.min = st.min === null ? t : Math.min(st.min, t); st.max = st.max === null ? t : Math.max(st.max, t); st.sum += t; st.n++; }
+  S.last = { ...p, actual };
+  S.hist.push({ t: performance.now(), v: fault ? null : t });
+  while (S.hist.length && performance.now() - S.hist[0].t > 60000) S.hist.shift();
+  addLog(p, bytes, true);
+  render();
+}
+
+function addLog(p, bytes, ok) {
+  S.log.unshift({ p, bytes: Array.from(bytes), ok });
+  if (S.log.length > 10) S.log.pop();
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  const p = S.last; if (!p) return;
+  const fault = (p.flags & 2) !== 0, alarm = (p.flags & 1) !== 0, t = p.temp_centi / 100;
+  const duty = fault ? 255 : fanDuty(p.temp_centi), pct = Math.round(duty / 2.55);
+  const { v, r } = fromRaw(p.raw);
+  $('bigT').innerHTML = (fault ? '--.--' : t.toFixed(2)) + '<span class="unit"> °C</span>';
+  $('bAlarm').textContent = alarm ? 'ALARM' : 'Alarm off'; $('bAlarm').classList.toggle('on', alarm);
+  $('bFault').textContent = fault ? 'SENSOR FAULT' : 'Sensor OK'; $('bFault').classList.toggle('on', fault);
+  $('bFan').textContent = `Fan ${pct}%`;
+  const set = (id, txt) => { $(id).textContent = txt; };
+  set('st-temp', p.actual === undefined ? 'n/a (live)' : p.actual.toFixed(2) + ' °C');
+  set('st-r', fmtR(r)); set('st-v', v.toFixed(3) + ' V'); set('st-raw', String(p.raw));
+  set('st-fw', fault ? 'fault' : t.toFixed(2) + ' °C'); set('st-fan', `${duty}/255`);
+  set('sR', fmtR(r)); set('sV', v.toFixed(3) + ' V'); set('sRaw', 'raw ' + p.raw); set('sFw', fault ? 'FAULT' : t.toFixed(2) + ' °C'); set('sDuty', pct + '%');
+  $('led').setAttribute('fill', alarm ? '#ff4a2e' : '#4a1a12');
+  $('glow').setAttribute('opacity', fault ? 0 : Math.max(0, Math.min(0.55, (t - 20) / 120)).toFixed(2));
+  fanSpeed = duty / 255;
+  renderPacket(); renderStats(); drawChart();
+}
+
+function renderPacket() {
+  const b = S.lastBytes; if (!b) return;
+  const names = ['sync', 'seq', 'temp lo', 'temp hi', 'raw lo', 'raw hi', 'flags', 'crc'];
+  $('bytes').innerHTML = Array.from(b).map((x, i) =>
+    `<div class="byte${i === 7 ? (S.lastOk ? ' crc' : ' fail') : ''}">${hex(x)}<small>${names[i]}</small></div>`).join('');
+  const calc = C.crc8(b.slice(1, 7));
+  $('pktNote').textContent = S.lastOk
+    ? `CRC-8 of bytes 1–6 is ${hex(calc)}: it matches, the packet is accepted.`
+    : `CRC-8 of bytes 1–6 is ${hex(calc)} but the packet says ${hex(b[7])}: a bit flipped on the wire, the packet is dropped.`;
+  const h = Array.from(b).map(hex);
+  $('sPkt').textContent = h.slice(0, 4).join(' '); $('sPkt2').textContent = h.slice(4).join(' ');
+  $('sChk').textContent = S.lastOk ? 'CRC ok' : 'CRC FAIL';
+  $('sChk').setAttribute('fill', S.lastOk ? '#9ff0c4' : '#ff8a73');
+  $('sGood').textContent = `good ${S.good} · bad ${S.bad}`;
+  set('st-crc', S.lastOk ? hex(calc) + ' ok' : 'FAIL');
+  $('log').innerHTML = S.log.map(({ p, bytes, ok }) => `<tr><td class="n">${p.seq}</td><td class="mono">${bytes.map(hex).join(' ')}</td>
+    <td class="n">${ok ? (p.flags & 2 ? 'fault' : (p.temp_centi / 100).toFixed(2) + ' °C') : '—'}</td><td class="n">${ok ? p.raw : '—'}</td>
+    <td>${ok ? [p.flags & 1 ? 'alarm' : '', p.flags & 2 ? 'fault' : ''].filter(Boolean).join(', ') || '—' : '—'}</td>
+    <td class="${ok ? 'okc' : 'badc'}">${ok ? 'CRC ok' : 'CRC fail'}</td></tr>`).join('');
+  function set(id, t) { $(id).textContent = t; }
+}
+
+function renderStats() {
+  const s = S.stats, f = v => v === null || v === undefined ? '--' : Number(v).toFixed(2) + ' °C';
+  const crcErr = S.mode === 'live' ? s.crc_errors : S.bad;
+  const rows = [['Packets', s.packets], ['CRC errors', crcErr], ['Lost', s.lost], ['Mean', f(s.n ? s.sum / s.n : s.mean)],
+    ['Min', f(s.min)], ['Max', f(s.max)]];
+  $('stats').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+}
+
+/* ---------- chart ---------- */
+const cv = $('chart'), ctx = cv.getContext('2d');
+// canvas cannot parse light-dark(): let an element resolve the colour first
+const probe = document.createElement('span'); probe.hidden = true; document.body.appendChild(probe);
+function resolve(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
+function drawChart() {
+  const W = cv.clientWidth, H = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H);
+  const ink = resolve('--muted'), line = resolve('--line');
+  const pts = S.hist.filter(p => p.v !== null);
+  let lo = Math.min(...pts.map(p => p.v), 20), hi = Math.max(...pts.map(p => p.v), 30);
+  if (hi - lo < 6) { const c = (hi + lo) / 2; lo = c - 3; hi = c + 3; }
+  const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  const L = 44, R = 8, T = 8, B = 22, now = performance.now();
+  const x = t => L + (W - L - R) * (1 - (now - t) / 60000), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  ctx.font = '12px "IBM Plex Mono", monospace'; ctx.fillStyle = ink; ctx.strokeStyle = line; ctx.lineWidth = 1;
+  const step = (hi - lo) > 60 ? 20 : (hi - lo) > 25 ? 10 : (hi - lo) > 10 ? 5 : 2;
+  for (let g = Math.ceil(lo / step) * step; g <= hi; g += step) {
+    ctx.beginPath(); ctx.moveTo(L, y(g)); ctx.lineTo(W - R, y(g)); ctx.stroke(); ctx.fillText(g + '°', 4, y(g) + 4);
+  }
+  if (W > 420) { ctx.fillText('-60 s', L, H - 4); ctx.fillText('now', W - R - 26, H - 4); }
+  if (M.ALARM_ON / 100 > lo && M.ALARM_ON / 100 < hi) {
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = '#d38a3c'; ctx.beginPath(); ctx.moveTo(L, y(60)); ctx.lineTo(W - R, y(60)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.strokeStyle = resolve('--ok'); ctx.lineWidth = 2.2; ctx.beginPath();
+  let started = false;
+  for (const p of S.hist) { if (p.v === null) { started = false; continue; } const px = x(p.t), py = y(p.v); started ? ctx.lineTo(px, py) : ctx.moveTo(px, py); started = true; }
+  ctx.stroke();
+}
+const chartObserver = new ResizeObserver(drawChart); chartObserver.observe(cv);
+
+/* ---------- fan animation ---------- */
+let fanSpeed = 0, fanAngle = 0, lastFrame = performance.now();
+function spin(now) {
+  const dt = (now - lastFrame) / 1000; lastFrame = now;
+  if (!reduced) { fanAngle = (fanAngle + fanSpeed * 900 * dt) % 360; $('blades').setAttribute('transform', `rotate(${fanAngle.toFixed(1)})`); }
+  requestAnimationFrame(spin);
+}
+requestAnimationFrame(spin);
+
+/* ---------- simulation (same physics and firmware maths) ---------- */
+const sim = { actual: 24, auto: true, phase: 0, heat: 0, alarm: false, seq: 0, inject: false, unplug: false, dec: new C.Decoder() };
+function simStep() {
+  if (sim.auto) {
+    sim.phase += 0.01;
+    if (sim.heat <= 0.5 && Math.random() < 0.004) sim.heat = 45;
+    sim.heat *= 0.995;
+    sim.target = 24 + 4 * Math.sin(sim.phase) + sim.heat;
+  } else sim.target = +$('heat').value;
+  sim.actual += (sim.target - sim.actual) * 0.06 + (Math.random() - 0.5) * 0.04;
+  if (sim.auto) { $('heat').value = Math.round(sim.actual); $('heatV').textContent = sim.actual.toFixed(1) + ' °C'; }
+
+  let raw = 0;
+  for (let i = 0; i < M.OVERSAMPLE; i++) raw += sim.unplug ? 1023 : adcCode(vAdc(sim.actual + (Math.random() - 0.5) * 0.05));
+  const t = fwTemp(raw);
+  let flags = 0;
+  if (raw < M.FAULT_LOW || raw > M.FAULT_HIGH) flags |= 2;
+  else if (!sim.alarm && t >= M.ALARM_ON) sim.alarm = true;
+  else if (sim.alarm && t < M.ALARM_OFF) sim.alarm = false;
+  if (sim.alarm) flags |= 1;
+
+  const p = { seq: sim.seq++ & 0xff, temp_centi: t, raw, flags };
+  const bytes = C.encode(p);
+  if (sim.inject) { bytes[2 + (Math.random() * 5 | 0)] ^= 1 << (Math.random() * 8 | 0); sim.inject = false; }
+  const before = sim.dec.crcErrors;
+  const got = sim.dec.push(bytes);
+  if (got.length) onPacket(got[0], bytes, true, sim.actual);
+  else if (sim.dec.crcErrors > before) { sim.dec.buf = []; onPacket(p, bytes, false); }
+}
+
+$('heat').addEventListener('input', () => {
+  sim.auto = false; $('auto').setAttribute('aria-pressed', 'false');
+  $('heatV').textContent = $('heat').value + ' °C';
+});
+$('auto').addEventListener('click', () => { sim.auto = !sim.auto; $('auto').setAttribute('aria-pressed', String(sim.auto)); });
+$('inject').addEventListener('click', () => { sim.inject = true; });
+$('unplug').addEventListener('click', () => { sim.unplug = !sim.unplug; $('unplug').setAttribute('aria-pressed', String(sim.unplug)); });
+
+/* ---------- live mode: the Go server ---------- */
+function startLive(stats) {
+  S.mode = 'live';
+  $('chip').classList.add('live'); $('mode').textContent = 'Live · ' + stats.source;
+  $('controls').hidden = true;
+  const es = new EventSource('api/stream');
+  es.addEventListener('reading', e => {
+    const r = JSON.parse(e.data), p = { seq: r.seq, temp_centi: r.temp_centi, raw: r.raw, flags: r.flags };
+    onPacket(p, C.encode(p), true);
+  });
+  es.addEventListener('stats', e => { const s = JSON.parse(e.data); Object.assign(S.stats, { crc_errors: s.crc_errors }); renderStats(); });
+  es.onerror = () => { $('mode').textContent = 'Live · reconnecting…'; };
+  es.onopen = () => { $('mode').textContent = 'Live · ' + stats.source; };
+}
+
+function startDemo() {
+  S.mode = 'demo'; $('mode').textContent = 'Simulation in browser';
+  setInterval(simStep, 100);
+}
+
+const probeServer = () => Promise.race([
+  fetch('api/stats').then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))),
+  new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 1200))]);
+if (location.protocol === 'file:') startDemo();
+else probeServer()
+  .then(s => s && typeof s.packets === 'number' ? startLive(s) : startDemo())
+  .catch(startDemo);
+setInterval(drawChart, 250);
+}
+</script>
+</body>
+</html>
