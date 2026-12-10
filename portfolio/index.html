@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raphael electronics portfolio</title>
+<meta name="claude:search" content="A personal portfolio page for an electronics engineer, styled as a green printed circuit board with copper traces and silkscreen lettering. Visitors see an animated board whose components link to sections, a bill-of-materials skills table, project cards with waveform sketches, an experience timeline and contact details. Also known as an engineer CV site or hardware portfolio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE occasion: a hardware engineer presenting himself in job interviews, confident and precise
+   IDEA the page is a printed circuit board: solder-mask green, copper traces, gold pads, white silkscreen
+   PICTURE a large board where signals pulse from the MCU to parts labelled with the page's sections
+   COLOUR deep board green ground, copper and gold working colours, silkscreen white ink (fixed in both themes)
+   TYPE Barlow Condensed for silkscreen-like titles + Inter for text
+   LAYOUT laptop: name and figures across the top, board full width beneath; phone: name, board, figures stacked */
+:root{color-scheme:dark;--bg:#0a2a21;--board:#0f3b2e;--mask:#145040;--cu:#d99a5e;--au:#ecc770;--ink:#f1f5ee;--dim:#a9c7b8;--line:#2b6652}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--au)}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(44px,7vw,84px);font-weight:700}
+h2{font-size:clamp(32px,4vw,48px);font-weight:600;margin-bottom:8px}
+h3{font-size:26px;font-weight:600}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:10px max(5vw,16px)}
+nav b{font-family:"Barlow Condensed",sans-serif;font-size:22px;margin-right:auto}
+nav a{color:var(--dim);text-decoration:none;padding:8px 2px;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover,nav a:focus-visible{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.lead{font-size:18px;color:var(--dim);max-width:34em;margin:16px 0 0}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fg{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--board)}
+.fg b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:36px;color:var(--au);line-height:1;white-space:nowrap}
+.fg span{font-size:14px;color:var(--dim)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid var(--cu);color:var(--ink)}
+.btn.p{background:var(--cu);color:#1b0f05;border-color:var(--cu)}
+.btn:hover{filter:brightness(1.1)}.btn:focus-visible,a:focus-visible{outline:2px solid var(--au);outline-offset:3px}
+.boardbox{margin-top:28px;border-radius:18px;overflow:hidden;background:var(--board);border:1px solid var(--line);box-shadow:0 20px 40px #0006}
+.fig{position:relative;aspect-ratio:16/8;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.part{cursor:pointer}.part:hover rect.body,.part:focus rect.body{stroke:var(--au);stroke-width:3}
+.note{font-size:13px;color:var(--dim);margin:10px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--dim);border-bottom:2px solid var(--cu);padding:10px 12px;white-space:nowrap}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-family:"Barlow Condensed",sans-serif;font-size:20px;color:var(--au);white-space:nowrap}
+.lvl{display:flex;gap:4px;padding-top:6px}.lvl i{width:16px;height:8px;border-radius:2px;background:var(--line)}.lvl i.on{background:var(--cu)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px 48px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{background:var(--board);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card svg{display:block;width:100%;height:120px;background:#06201a;border-bottom:1px solid var(--line)}
+.card .in{padding:18px 20px 20px;display:flex;flex-direction:column;gap:10px;flex:1}
+.card p{margin:0;color:var(--dim)}
+.specs{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:0;list-style:none}
+.specs li{font-size:14px}.specs b{color:var(--au);font-weight:600;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tags span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--dim)}
+.alt{background:var(--board);border-block:1px solid var(--line)}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:3px;background:var(--cu);border-radius:2px}
+.tl li{position:relative;padding:0 0 28px 40px}
+.tl li::before{content:"";position:absolute;left:0;top:6px;width:21px;height:21px;border-radius:50%;background:var(--au);box-shadow:0 0 0 5px var(--board),inset 0 0 0 6px #b8882f}
+.tl .when{color:var(--au);font-size:14px;white-space:nowrap}
+.tl p{margin:4px 0 0;color:var(--dim)}
+.contact{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 48px;align-items:center}
+.cl{display:grid;gap:10px}
+.cl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;border-bottom:1px solid var(--line);padding:10px 0}
+.cl span{color:var(--dim)}
+.copy{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;min-height:36px;padding:0 12px;font:inherit;font-size:14px;cursor:pointer}
+footer{padding:24px max(5vw,16px);color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:900px){.hero,.cols,.contact{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{aspect-ratio:auto;height:min(110vw,420px);min-height:0}nav a{font-size:15px}table{font-size:14px}td,th{padding:8px 6px}td:first-child{font-size:17px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>Raphael</b><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#experience">Experience</a><a href="#contact">Contact</a></div></nav>
+
+<header class="band" id="about"><div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Raphael, electronics engineer</h1>
+      <p class="lead">I design embedded hardware from the first schematic to a board that passes EMC: mixed-signal circuits, power stages and the firmware that brings them to life.</p>
+      <div class="cta"><a class="btn p" href="#projects">See projects</a><a class="btn" href="#contact">Get in touch</a></div>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="boardbox"><div class="fig"><svg id="pcb" role="img" aria-label="Circuit board: a microcontroller sends signals to parts labelled About, Skills, Projects, Experience and Contact"></svg></div></div>
+  <p class="note">Sample content: the figures, projects, experience and contact details are examples to replace with your own. Click a part on the board to jump to its section.</p>
+</div></header>
+
+<section class="band" id="skills"><div class="wrap cols">
+  <div><h2>Bill of materials</h2><p class="lead">What goes into my work, listed the way a board is: reference, part and how well I know it.</p></div>
+  <div class="scroll"><table><thead><tr><th>Ref</th><th>Part</th><th>Details</th><th>Level</th></tr></thead><tbody id="bom"></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="projects"><div class="wrap">
+  <h2>Selected projects</h2><p class="lead" style="margin-bottom:24px">Four boards, each with the numbers that mattered and the tools behind them.</p>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<section class="band" id="experience"><div class="wrap cols">
+  <div><h2>Experience</h2><p class="lead">Where I have worked, from bench testing to leading hardware design.</p></div>
+  <ol class="tl" id="tl"></ol>
+</div></section>
+
+<section class="band alt" id="contact"><div class="wrap contact">
+  <div><h2>Let's talk hardware</h2><p class="lead">Open to roles in embedded systems, board design and hardware validation. Happy to walk through any of these schematics in an interview.</p></div>
+  <div class="cl" id="cl"></div>
+</div></section>
+<footer><div class="wrap">Designed like a board: copper, gold and silkscreen. Rev A, 2026.</div></footer>
+
+<script>
+{
+const figs=[["8+","years in hardware"],["30+","boards brought up"],["12","products shipped"],["4","layer stack, my usual"]];
+const bom=[
+ ["U1","Schematic & PCB design","Altium Designer, KiCad, 4 to 8 layer stack-ups, impedance control, DFM",5],
+ ["U2","Embedded firmware","C / C++ on STM32, nRF52 and ESP32, FreeRTOS, bare-metal drivers",4],
+ ["U3","Analog & mixed-signal","Op-amp front-ends, active filters, ADC/DAC, LTspice simulation",4],
+ ["U4","Power electronics","Buck / boost converters, LDOs, battery charging, motor drives",4],
+ ["U5","FPGA & digital","Verilog, VHDL, Lattice and Xilinx, high-speed interfaces",3],
+ ["U6","Test & validation","Oscilloscope, spectrum analyzer, EMC pre-compliance, thermal",5],
+ ["U7","Automation","Python test rigs, PyVISA, data logging and reports",4]
+];
+const projects=[
+ {t:"BLDC motor controller",d:"Field-oriented control for a 48 V drive, with current sensing and protection on a compact 4-layer board.",s:[["48 V","bus"],["20 A","continuous"],["97%","efficiency"]],tags:["STM32G4","FOC","Altium","LTspice"],w:"sine"},
+ {t:"Low-noise sensor front-end",d:"Bridge-sensor amplifier feeding a 24-bit ADC, with careful grounding and guarding for microvolt signals.",s:[["24-bit","ADC"],["0.3 µV","rms noise"],["50 Hz","rejection"]],tags:["ADS1262","Analog","KiCad"],w:"noise"},
+ {t:"LoRa environment node",d:"Battery-powered field sensor that reports temperature, humidity and soil moisture over kilometres.",s:[["3 years","on 2×AA"],["8 µA","sleep"],["5 km","range"]],tags:["nRF52","SX1262","Low power"],w:"pulse"},
+ {t:"16-channel logic analyzer",d:"FPGA capture engine with a USB 3 link and a Python client for decoding SPI, I²C and UART.",s:[["200 MS/s","sample rate"],["16","channels"],["USB 3","link"]],tags:["Lattice ECP5","Verilog","Python"],w:"square"}
+];
+const exp=[
+ ["2022 to now","Senior hardware engineer, sample company","Own the hardware of an industrial IoT product line, from architecture to production test. Lead two engineers."],
+ ["2019 to 2022","Hardware design engineer, sample company","Designed power and sensor boards for medical devices, took three of them through EMC and safety certification."],
+ ["2017 to 2019","Validation engineer, sample company","Built automated Python test benches that cut board validation time from two days to three hours."],
+ ["2013 to 2017","B.Sc. Electrical & Electronics Engineering","Final project: a wireless ECG monitor with an analog front-end and Bluetooth link."]
+];
+const contact=[["Email","raphael.eng@example.com"],["LinkedIn","linkedin.com/in/example"],["GitHub","github.com/example"],["Location","Israel"]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+document.getElementById('figs').innerHTML=figs.map(([n,l])=>`<div class="fg"><b>${n}</b><span>${l}</span></div>`).join('');
+document.getElementById('bom').innerHTML=bom.map(([r,p,d,l])=>`<tr><td>${r}</td><td><b>${p}</b></td><td style="color:var(--dim)">${d}</td><td><div class="lvl" aria-label="${l} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=l?'on':''}"></i>`).join('')}</div></td></tr>`).join('');
+
+const wave=(k)=>{let p='';for(let x=0;x<=400;x+=4){let y;const t=x/400;
+ if(k==='sine')y=60-34*Math.sin(t*Math.PI*6);
+ else if(k==='square')y=(Math.floor(t*10)%2?28:92)+(Math.floor(t*40)%3?0:0);
+ else if(k==='pulse')y=(t*8%1)<.08?22:96;
+ else {const s=Math.sin(x*12.9898)*43758.5453;y=60+18*Math.sin(t*Math.PI*2)+((s-Math.floor(s))-.5)*16}
+ p+=(x?'L':'M')+x+' '+y.toFixed(1)}return p};
+const grid=[...Array(9)].map((_,i)=>`<line x1="${i*50}" y1="0" x2="${i*50}" y2="120" stroke="#1c4a3c"/>`).join('')+[1,2,3].map(i=>`<line x1="0" y1="${i*30}" x2="400" y2="${i*30}" stroke="#1c4a3c"/>`).join('');
+document.getElementById('cards').innerHTML=projects.map(p=>`<article class="card"><svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">${grid}<path d="${wave(p.w)}" fill="none" stroke="#ecc770" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="in"><h3>${p.t}</h3><p>${p.d}</p><ul class="specs">${p.s.map(([v,l])=>`<li><b>${v}</b> ${l}</li>`).join('')}</ul><div class="tags">${p.tags.map(t=>`<span>${t}</span>`).join('')}</div></div></article>`).join('');
+document.getElementById('tl').innerHTML=exp.map(([w,t,d])=>`<li><div class="when">${w}</div><h3>${t}</h3><p>${d}</p></li>`).join('');
+document.getElementById('cl').innerHTML=contact.map(([k,v],i)=>`<div><span>${k}</span><b>${esc(v)}</b>${i===0?'<button class="copy" id="cp" type="button">Copy</button>':''}</div>`).join('');
+document.getElementById('cp').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(contact[0][1]);e.target.textContent='Copied'}catch(_){e.target.textContent='Select and copy'}});
+
+// Board
+const s=document.getElementById('pcb');
+const parts=[
+ {id:"about",ref:"J1",label:"About",x:.1,y:.22,w:110,h:60},
+ {id:"skills",ref:"U2",label:"Skills",x:.12,y:.75,w:120,h:60},
+ {id:"projects",ref:"U3",label:"Projects",x:.86,y:.22,w:130,h:60},
+ {id:"experience",ref:"U4",label:"Experience",x:.85,y:.76,w:150,h:60},
+ {id:"contact",ref:"J2",label:"Contact",x:.5,y:.9,w:120,h:44}
+];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+ const sm=W<560,k=sm?.72:1;
+ const cx=W/2,cy=H*.46,cw=170*k,ch=120*k;
+ let rnd=7;const r=()=>(rnd=rnd*16807%2147483647)/2147483647;
+ let g='<defs><linearGradient id="chip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f2d"/><stop offset="1" stop-color="#121514"/></linearGradient><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1" fill="#1e5a47"/></pattern></defs>';
+ g+=`<rect width="${W}" height="${H}" fill="url(#dots)"/>`;
+ // background traces
+ for(let i=0;i<26;i++){const x=r()*W,y=r()*H,l=40+r()*160,dx=r()<.5?l:-l;g+=`<path d="M${x} ${y}h${dx*.6}l${dx*.2} ${dx*.2*(r()<.5?1:-1)}h${dx*.2}" fill="none" stroke="#1f5c49" stroke-width="3" stroke-linecap="round"/>`}
+ // mounting holes
+ [[22,22],[W-22,22],[22,H-22],[W-22,H-22]].forEach(([x,y])=>g+=`<circle cx="${x}" cy="${y}" r="11" fill="#c79a4a"/><circle cx="${x}" cy="${y}" r="6" fill="#06201a"/>`);
+ // traces to parts
+ const paths=[];
+ const cxp=p=>Math.min(Math.max(p.x*W,p.w*k/2+14),W-p.w*k/2-14);
+ parts.forEach((p,i)=>{const px=cxp(p),py=p.y*H;const sx=px<cx?cx-cw/2:px>cx?cx+cw/2:cx;const sy=p.id==='contact'?cy+ch/2:cy-ch/4+(p.y>.5?ch/2:0);
+  const d=p.id==='contact'?`M${cx} ${cy+ch/2}V${py-p.h*k/2}`:`M${sx} ${sy}H${(sx+px)/2-(px<cx?-12:12)}L${(sx+px)/2} ${py}H${px+(px<cx?p.w*k/2:-p.w*k/2)}`;
+  paths.push(d);
+  g+=`<path id="tr${i}" d="${d}" fill="none" stroke="#b97a42" stroke-width="${6*k}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#e8b47f" stroke-width="${1.5*k}" stroke-linejoin="round" opacity=".6"/>`;
+ });
+ // chip pins
+ const pins=sm?6:9;
+ for(let i=0;i<pins;i++){const off=-cw/2+cw*(i+.5)/pins;g+=`<rect x="${cx+off-4*k}" y="${cy-ch/2-12*k}" width="${8*k}" height="${14*k}" fill="#d9d9d0"/><rect x="${cx+off-4*k}" y="${cy+ch/2-2*k}" width="${8*k}" height="${14*k}" fill="#d9d9d0"/>`}
+ for(let i=0;i<5;i++){const off=-ch/2+ch*(i+.5)/5;g+=`<rect x="${cx-cw/2-12*k}" y="${cy+off-4*k}" width="${14*k}" height="${8*k}" fill="#d9d9d0"/><rect x="${cx+cw/2-2*k}" y="${cy+off-4*k}" width="${14*k}" height="${8*k}" fill="#d9d9d0"/>`}
+ g+=`<rect x="${cx-cw/2+6}" y="${cy-ch/2+8}" width="${cw}" height="${ch}" rx="6" fill="#00000055"/><rect x="${cx-cw/2}" y="${cy-ch/2}" width="${cw}" height="${ch}" rx="6" fill="url(#chip)" stroke="#3b413e"/><circle cx="${cx-cw/2+14*k}" cy="${cy-ch/2+14*k}" r="${5*k}" fill="#3b413e"/>`;
+ g+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" fill="#e9ece6" font-family="Barlow Condensed,sans-serif" font-size="${30*k}" font-weight="700">RAPHAEL</text><text x="${cx}" y="${cy+22*k}" text-anchor="middle" fill="#8f9994" font-family="Inter,sans-serif" font-size="${13}">MCU · Rev A</text>`;
+ // small passives
+ for(let i=0;i<(sm?6:12);i++){const a=i/(sm?6:12)*Math.PI*2,rx=cx+Math.cos(a)*(cw*.95),ry=cy+Math.sin(a)*(ch*1.05);if(ry<16||ry>H-16)continue;g+=`<g transform="translate(${rx} ${ry}) rotate(${i%2?90:0})"><rect x="-9" y="-5" width="18" height="10" rx="1.5" fill="#3a2a1c"/><rect x="-11" y="-5" width="5" height="10" fill="#d9d9d0"/><rect x="6" y="-5" width="5" height="10" fill="#d9d9d0"/></g>`}
+ // parts
+ parts.forEach((p,i)=>{const w=p.w*k,h=p.h*k,x=cxp(p)-w/2,y=p.y*H-h/2;
+  g+=`<g class="part" tabindex="0" role="link" aria-label="Go to ${p.label}" data-id="${p.id}"><rect x="${x+4}" y="${y+6}" width="${w}" height="${h}" rx="6" fill="#00000055"/><rect class="body" x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${p.ref[0]==='J'?'#e9e4d6':'url(#chip)'}" stroke="#3b413e"/>`+
+  `<text x="${x+w/2}" y="${y+h/2+7*k}" text-anchor="middle" fill="${p.ref[0]==='J'?'#1b1f1d':'#f1f5ee'}" font-family="Barlow Condensed,sans-serif" font-size="${22*k}" font-weight="600">${p.label}</text>`+
+  `<text x="${x}" y="${y-8}" fill="#f1f5ee" font-family="Barlow Condensed,sans-serif" font-size="${16}" opacity=".85">${p.ref}</text></g>`});
+ // signal pulses
+ if(!reduce)paths.forEach((d,i)=>{g+=`<circle r="${5*k}" fill="#fff3c4" opacity=".95"><animateMotion dur="${2.6+i*.35}s" repeatCount="indefinite" path="${d}"/></circle>`});
+ s.innerHTML=g;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+const go=e=>{const p=e.target.closest('.part');if(p)document.getElementById(p.dataset.id).scrollIntoView({behavior:reduce?'auto':'smooth'})};
+s.addEventListener('click',go);
+s.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(e)}});
+}
+</script>
+</body>
+</html>
