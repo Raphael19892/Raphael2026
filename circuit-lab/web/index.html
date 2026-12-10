@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circuit Lab</title>
+<meta name="claude:search" content="Circuit Lab is an electronic circuit simulator in the browser, in Hebrew. Draw circuits with resistors, capacitors, inductors, sources, diodes, LEDs, switches and transistors, watch current flow as moving dots and wires coloured by voltage, and measure signals on a built-in oscilloscope. Includes ready circuits such as an RC filter, LC resonance, a rectifier, a transistor switch, an amplifier and a blinking multivibrator. Circuit simulator, SPICE-like breadboard, electronics lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lab bench instrument: exact, calm, ready to use.
+   IDEA: a schematic on a dark board under power, with a scope beside it, like a bench setup.
+   PICTURE: the live circuit itself: wires glow by voltage, dots flow with current, LEDs light.
+   COLOUR and TYPE: dark board green-black, silkscreen white, copper for positive volts, steel blue for negative; Heebo + Plex Mono.
+   LAYOUT: tool strip over a large board; side column with circuits, inspector and scope; stacks on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1ed,#0b100f);--panel:light-dark(#fff,#131a18);--ink:light-dark(#17211e,#e7ece8);--mute:light-dark(#5d6b65,#93a29b);
+--line:light-dark(#d5dcd7,#25302c);--board:#0f1a17;--silk:#ece9df;--cu:#d98a3a;--cu-ink:light-dark(#9a5a19,#eaa866);--mask:light-dark(#0f4d3c,#0c3a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--mask);color:var(--silk);padding:16px max(3vw,12px);display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+h1{margin:0;font-size:clamp(28px,3.6vw,40px);line-height:1.05;font-weight:800}
+header p{margin:4px 0 0;color:#c7d6cd;max-width:70ch;font-size:15px}
+.wrap{max-width:1500px;margin:0 auto;padding:14px max(2vw,10px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;align-items:start}
+.tools{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.tool{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;min-height:56px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.tool svg{width:34px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6}
+.tool.on{border-color:var(--cu);box-shadow:inset 0 0 0 1px var(--cu);color:var(--cu-ink)}
+.sep{flex:none;width:1px;background:var(--line);margin:4px 4px}
+.stagecol{display:grid;gap:10px}
+.board{position:relative;background:var(--board);border-radius:14px;overflow:hidden;height:min(68vh,640px);min-height:380px;touch-action:none}
+.board canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;inset-inline-start:10px;top:8px;color:#c9d6cf;font:13px 'IBM Plex Mono',monospace;direction:ltr;pointer-events:none;background:#0f1a17cc;padding:2px 6px;border-radius:6px}
+.warn{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:#b3383f;color:#fff;padding:6px 14px;border-radius:8px;font-size:14px;display:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;cursor:pointer}
+.btn.cu{background:var(--cu);border-color:var(--cu);color:#1c1207}
+.btn:focus-visible,.tool:focus-visible,.pre:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.speed{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.speed input{width:150px;accent-color:var(--cu)}
+.speed output{font-family:'IBM Plex Mono',monospace;color:var(--ink);direction:ltr;min-width:9ch}
+aside{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{margin:0 0 8px;font-size:18px}
+.pres{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pre{text-align:start;border:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:14px;border-radius:8px;padding:7px 9px;cursor:pointer;min-height:44px;line-height:1.25}
+.pre.on{border-color:var(--cu);background:light-dark(#fbf3ea,#221a12)}
+.explain{font-size:14.5px;line-height:1.55;margin:10px 0 0;color:var(--ink)}
+.insp .kind{font:500 13px 'IBM Plex Mono',monospace;color:var(--cu-ink)}
+.insp h3{margin:0 0 8px;font-size:20px}
+.fld{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:6px 10px;margin:6px 0}
+.fld input,.fld select{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);direction:ltr;text-align:left;font-family:'IBM Plex Mono',monospace}
+.meas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.meas div{background:light-dark(#f3f5f2,#0f1513);border-radius:8px;padding:6px 8px}
+.meas small{display:block;color:var(--mute);font-size:12px}
+.meas b{font:500 15px 'IBM Plex Mono',monospace;direction:ltr;display:block;text-align:left;white-space:nowrap}
+.mini{display:flex;flex-wrap:wrap;gap:6px}
+.mini .btn{min-height:38px;font-size:14px;padding:0 10px}
+.scope{background:#0d1513;border-radius:12px;position:relative;height:230px}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 10px;font:13px 'IBM Plex Mono',monospace;direction:ltr}
+.ch i{width:10px;height:10px;border-radius:50%}
+.ch button{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;min-width:28px;min-height:28px}
+.mute{color:var(--mute);font-size:14px}
+details summary{cursor:pointer;font-weight:600}
+textarea{width:100%;min-height:90px;font:12px 'IBM Plex Mono',monospace;direction:ltr;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}
+kbd{font:12px 'IBM Plex Mono',monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}.board{height:60vh}}
+@media(max-width:600px){.pres{grid-template-columns:1fr}.board{height:56vh;min-height:320px}.speed input{width:110px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Circuit Lab</h1>
+    <p>סימולטור מעגלים חי: מציירים מעגל, הזרם זורם, והסקופ מודד. המנוע כתוב ב‑Rust ורץ בדפדפן כ‑WebAssembly.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="tools" id="tools" aria-label="כלים"></nav>
+
+  <div class="stagecol">
+    <div class="board" id="board">
+      <canvas id="cv" aria-label="לוח המעגל"></canvas>
+      <div class="hud" id="hud"></div>
+      <div class="warn" id="warn" role="alert"></div>
+    </div>
+    <div class="bar">
+      <button class="btn cu" id="playBtn" type="button">השהה</button>
+      <button class="btn" id="resetBtn" type="button">אתחל</button>
+      <button class="btn" id="undoBtn" type="button">בטל</button>
+      <button class="btn" id="fitBtn" type="button">התאם תצוגה</button>
+      <button class="btn" id="clearBtn" type="button">לוח ריק</button>
+      <label class="speed">מהירות <input type="range" id="speed" min="-5" max="0.5" step="0.05" aria-label="מהירות סימולציה"><output id="speedOut"></output></label>
+    </div>
+    <div class="card">
+      <h2>אוסילוסקופ</h2>
+      <div class="scope"><canvas id="sc" aria-label="אוסילוסקופ"></canvas></div>
+      <div class="chs" id="chs"></div>
+      <div class="bar" style="margin-top:8px">
+        <span class="mute">חלון זמן</span>
+        <button class="btn" id="spanDn" type="button" aria-label="חלון קצר יותר">÷2</button>
+        <button class="btn" id="spanUp" type="button" aria-label="חלון ארוך יותר">×2</button>
+        <span class="mute" id="spanOut" style="direction:ltr"></span>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>מעגלים מוכנים</h2>
+      <div class="pres" id="pres"></div>
+      <p class="explain" id="explain"></p>
+    </div>
+    <div class="card insp" id="insp"></div>
+    <div class="card">
+      <h2>איך עובדים</h2>
+      <p class="mute" style="margin:0">בוחרים רכיב בסרגל וגוררים על הלוח מנקודה לנקודה. חוטים אלכסוניים נשברים לשני קטעים. לחיצה על מתג מחליפה מצב. קצות חוטים ורכיבים שנפגשים בנקודה מתחברים, וגם קצה שנוגע באמצע חוט.
+      <br><kbd>Del</kbd> מחיקה · <kbd>R</kbd> סיבוב · <kbd>Ctrl+Z</kbd> ביטול · <kbd>Esc</kbd> בחירה · <kbd>רווח</kbd> השהיה</p>
+      <details style="margin-top:10px"><summary>שמירה וטעינה (JSON)</summary>
+        <textarea id="json" spellcheck="false"></textarea>
+        <div class="mini" style="margin-top:6px"><button class="btn" id="copyJson" type="button">העתק</button><button class="btn" id="loadJson" type="button">טען מהטקסט</button></div>
+      </details>
+    </div>
+  </aside>
+</div>
+
+<script src="engine.js"></script>
+<script>
+{
+// ---------------------------------------------------------------- parts catalogue
+const LED_VF = {red: 1.9, yellow: 2.0, green: 2.1, blue: 2.9};
+const LED_RGB = {red: '255,70,60', yellow: '255,205,60', green: '80,230,110', blue: '80,150,255'};
+const T = {
+  wire: {he: 'חוט', two: true},
+  r:   {he: 'נגד', two: true, f: [['ohm', 'התנגדות', 'Ω', 1e3]]},
+  c:   {he: 'קבל', two: true, f: [['farad', 'קיבול', 'F', 10e-6]]},
+  l:   {he: 'סליל', two: true, f: [['henry', 'השראות', 'H', 10e-3]]},
+  v:   {he: 'סוללה / DC', two: true, f: [['volt', 'מתח', 'V', 5]]},
+  ac:  {he: 'מקור סינוס', two: true, f: [['amp', 'אמפליטודה', 'V', 5], ['hz', 'תדר', 'Hz', 50], ['off', 'היסט DC', 'V', 0]]},
+  sq:  {he: 'גל ריבועי', two: true, f: [['amp', 'מתח', 'V', 5], ['hz', 'תדר', 'Hz', 1]]},
+  i:   {he: 'מקור זרם', two: true, f: [['amp', 'זרם', 'A', 1e-3]]},
+  d:   {he: 'דיודה', two: true},
+  led: {he: 'LED', two: true, color: true},
+  sw:  {he: 'מתג', two: true},
+  npn: {he: 'טרנזיסטור NPN', f: [['beta', 'הגבר β', '', 100]]},
+  pnp: {he: 'טרנזיסטור PNP', f: [['beta', 'הגבר β', '', 100]]},
+  gnd: {he: 'אדמה', one: true},
+  probe: {he: 'בדיקה', one: true}
+};
+const TOOLS = [['select', 'בחירה'], 'sep', ['wire', 'חוט'], ['r', 'נגד'], ['c', 'קבל'], ['l', 'סליל'], 'sep', ['v', 'סוללה'], ['ac', 'סינוס'], ['sq', 'ריבועי'], ['i', 'מקור זרם'], 'sep', ['d', 'דיודה'], ['led', 'LED'], ['sw', 'מתג'], ['npn', 'NPN'], ['pnp', 'PNP'], 'sep', ['gnd', 'אדמה'], ['probe', 'בדיקה'], 'sep', ['del', 'מחק']];
+const ICON = {
+  select: '<path d="M10 3l10 8-5 1 3 6-2 1-3-6-3 4z"/>', wire: '<path d="M2 15h12V5h18"/>',
+  r: '<path d="M1 10h7l2-4 3 8 3-8 3 8 3-8 3 8 2-4h7"/>', c: '<path d="M1 10h14M15 3v14M19 3v14M19 10h14"/>',
+  l: '<path d="M1 12h5a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 6 0h5"/>',
+  v: '<path d="M1 10h13M14 2v16M19 6v8M19 10h14" /><path d="M8 4v4M6 6h4"/>', ac: '<circle cx="17" cy="10" r="8"/><path d="M12 10q2.5-6 5 0t5 0"/>',
+  sq: '<circle cx="17" cy="10" r="8"/><path d="M12 12h3V7h4v6h3"/>', i: '<circle cx="17" cy="10" r="8"/><path d="M12 10h10m-3-3 3 3-3 3"/>',
+  d: '<path d="M1 10h11M12 4v12l10-6zM22 4v12M22 10h11"/>', led: '<path d="M1 10h9M10 4v12l10-6zM20 4v12M20 10h13M22 3l4-3m-1 0h1v1M25 6l4-3m-1 0h1v1"/>',
+  sw: '<path d="M1 12h9l13-7M25 12h8"/><circle cx="10" cy="12" r="1.5"/><circle cx="25" cy="12" r="1.5"/>',
+  npn: '<circle cx="18" cy="10" r="8.5"/><path d="M5 10h8M13 5v10M13 8l7-5v-3M13 12l7 5v3M17 16l3 1-1-3"/>',
+  pnp: '<circle cx="18" cy="10" r="8.5"/><path d="M5 10h8M13 5v10M13 8l7-5v-3M13 12l7 5v3M16 11l-3 1 2 2"/>',
+  gnd: '<path d="M17 1v9M9 10h16M12 14h10M15 18h4"/>', probe: '<path d="M6 17l8-8M14 9l4-4 6 6-4 4z"/>',
+  del: '<path d="M10 5h14M15 5V3h4v2M12 5l1 13h8l1-13"/>'
+};
+
+// ---------------------------------------------------------------- state
+const G0 = 22; // px per grid cell at zoom 1
+const S = {parts: [], sel: null, tool: 'select', running: true, view: {s: G0, ox: 0, oy: 0},
+  speed: 0.01, dtMax: 1e-4, span: 0.05, chans: [], preset: null, undo: [], nextId: 1, draft: null, drag: null};
+let net = null; // compiled netlist
+let eng = null; // wasm exports
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const PFX = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+function fmt(v, u = '', d = 3) {
+  if (!isFinite(v)) return '—';
+  const a = Math.abs(v);
+  if (a < 1e-15) return '0 ' + u;
+  for (const [m, p] of PFX) if (a >= m * 0.9995) return (+(v / m).toPrecision(d)) + ' ' + p + u;
+  return (+(v / 1e-12).toPrecision(d)) + ' p' + u;
+}
+function parse(s) {
+  const m = String(s).trim().replace(',', '.').match(/^(-?\d*\.?\d+(?:e-?\d+)?)\s*(meg|[GMkKmuµnp])?/i);
+  if (!m) return NaN;
+  const mult = {G: 1e9, M: 1e6, meg: 1e6, MEG: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12};
+  return parseFloat(m[1]) * (m[2] ? (mult[m[2]] ?? mult[m[2].toLowerCase()] ?? 1) : 1);
+}
+
+// ---------------------------------------------------------------- geometry
+function terms(p) {
+  if (T[p.t].two) return [[p.x1, p.y1], [p.x2, p.y2]];
+  if (T[p.t].one) return [[p.x, p.y]];
+  // transistor: C, B, E around the centre
+  return [[0, -2], [-2, 0], [0, 2]].map(([x, y]) => rot([p.flip ? -x : x, y], p.rot || 0)).map(([x, y]) => [p.x + x, p.y + y]);
+}
+function rot([x, y], r) { for (let i = 0; i < r; i++) [x, y] = [-y, x]; return [x, y]; }
+const K = (x, y) => x + ',' + y;
+const w2s = (x, y) => [x * S.view.s + S.view.ox, y * S.view.s + S.view.oy];
+const s2w = (x, y) => [(x - S.view.ox) / S.view.s, (y - S.view.oy) / S.view.s];
+
+function make(t, a, b) {
+  const p = {id: S.nextId++, t};
+  if (T[t].two) Object.assign(p, {x1: a[0], y1: a[1], x2: b[0], y2: b[1]});
+  else Object.assign(p, {x: a[0], y: a[1], rot: 0, flip: false});
+  for (const [k, , , def] of T[t].f || []) p[k] = def;
+  if (t === 'led') p.color = 'red';
+  if (t === 'sw') p.on = false;
+  if (t === 'probe') p.label = 'V' + (S.parts.filter(q => q.t === 'probe').length + 1);
+  return p;
+}
+
+// ---------------------------------------------------------------- netlist
+// Points joined by wires form one node (union-find), so the matrix stays small.
+// Wire currents for the animation are recovered afterwards from Kirchhoff's
+// current law over each wire tree (see wireCurrents).
+function compile() {
+  const all = S.parts.flatMap(p => p.t === 'probe' ? [] : terms(p));
+  const par = new Map();
+  const find = k => { while (par.get(k) !== k) { par.set(k, par.get(par.get(k))); k = par.get(k); } return k; };
+  const add = k => { if (!par.has(k)) par.set(k, k); };
+  const join = (a, b) => { add(a); add(b); par.set(find(a), find(b)); };
+  all.forEach(([x, y]) => add(K(x, y)));
+  for (const p of S.parts) if (p.t === 'probe') add(K(p.x, p.y));
+  const segs = [];
+  for (const p of S.parts) {
+    if (p.t !== 'wire') continue;
+    // split at every terminal touching the wire's interior (T-junctions)
+    const horiz = p.y1 === p.y2;
+    const lo = horiz ? Math.min(p.x1, p.x2) : Math.min(p.y1, p.y2), hi = horiz ? Math.max(p.x1, p.x2) : Math.max(p.y1, p.y2);
+    const cuts = new Set([lo, hi]);
+    for (const [x, y] of all) {
+      if (horiz && y === p.y1 && x > lo && x < hi) cuts.add(x);
+      if (!horiz && x === p.x1 && y > lo && y < hi) cuts.add(y);
+    }
+    const c = [...cuts].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < c.length; i++) {
+      const [ax, ay, bx, by] = horiz ? [c[i], p.y1, c[i + 1], p.y1] : [p.x1, c[i], p.x1, c[i + 1]];
+      join(K(ax, ay), K(bx, by));
+      segs.push({p, ax, ay, bx, by, i: 0});
+    }
+  }
+  // a probe sitting on a wire's interior belongs to that wire's node
+  for (const p of S.parts) if (p.t === 'probe') for (const w of S.parts) if (w.t === 'wire') {
+    if (w.y1 === w.y2 && p.y === w.y1 && p.x >= Math.min(w.x1, w.x2) && p.x <= Math.max(w.x1, w.x2)) join(K(p.x, p.y), K(w.x1, w.y1));
+    if (w.x1 === w.x2 && p.x === w.x1 && p.y >= Math.min(w.y1, w.y2) && p.y <= Math.max(w.y1, w.y2)) join(K(p.x, p.y), K(w.x1, w.y1));
+  }
+  // ground: any point with a ground symbol; else the - side of the first source
+  let gpts = S.parts.filter(p => p.t === 'gnd').map(p => K(p.x, p.y));
+  if (!gpts.length) {
+    const src = S.parts.find(p => ['v', 'ac', 'sq', 'i'].includes(p.t));
+    const first = src ? [src.x2, src.y2] : all[0];
+    if (first) gpts = [K(...first)];
+  }
+  const groots = new Set(gpts.map(find));
+  const id = new Map(); let n = 1;
+  for (const k of par.keys()) { const r = find(k); if (!id.has(r)) id.set(r, groots.has(r) ? 0 : n++); }
+  const N = (x, y) => { const k = K(x, y); return par.has(k) ? id.get(find(k)) : 0; };
+  const rec = [], map = new Map();
+  const R = (kind, a, b, c, p0 = 0, p1 = 0, p2 = 0, p3 = 0) => { rec.push(kind, a, b, c, p0, p1, p2, p3); return rec.length / 8 - 1; };
+  for (const p of S.parts) {
+    if (p.t === 'wire' || p.t === 'gnd' || p.t === 'probe') continue;
+    const tt = terms(p).map(([x, y]) => N(x, y));
+    let r = -1;
+    switch (p.t) {
+      case 'r': r = R(0, tt[0], tt[1], 0, p.ohm); break;
+      case 'c': r = R(1, tt[0], tt[1], 0, p.farad); break;
+      case 'l': r = R(2, tt[0], tt[1], 0, p.henry); break;
+      case 'v': r = R(3, tt[0], tt[1], 0, p.volt, 0, 0, 0); break;
+      case 'ac': r = R(3, tt[0], tt[1], 0, p.amp, p.hz, p.off, 1); break;
+      case 'sq': r = R(3, tt[0], tt[1], 0, p.amp, p.hz, 0, 2); break;
+      case 'i': r = R(7, tt[0], tt[1], 0, p.amp); break;
+      case 'd': r = R(4, tt[0], tt[1], 0, 1e-14, 1); break;
+      case 'led': r = R(4, tt[0], tt[1], 0, 0.01 / Math.exp(LED_VF[p.color] / (2 * 0.025852)), 2); break;
+      case 'sw': r = R(5, tt[0], tt[1], 0, p.on ? 1 : 0); break;
+      case 'npn': case 'pnp': r = R(6, tt[0], tt[1], tt[2], p.beta, 1e-14, p.t === 'npn' ? 1 : -1); break;
+    }
+    if (r >= 0) map.set(p.id, r);
+  }
+  // wire forest for current recovery: adjacency per point
+  const adj = new Map();
+  segs.forEach((sg, i) => {
+    for (const [a, b] of [[K(sg.ax, sg.ay), K(sg.bx, sg.by)], [K(sg.bx, sg.by), K(sg.ax, sg.ay)]]) {
+      if (!adj.has(a)) adj.set(a, []);
+      adj.get(a).push([b, i, a === K(sg.ax, sg.ay) ? 1 : -1]);
+    }
+  });
+  return {rec, segs, map, adj, nodes: n, N, gset: new Set(gpts)};
+}
+
+// Current in every wire segment: each element terminal draws current out of
+// the wire tree it touches; a depth-first pass sums those draws per subtree.
+// Ground symbols absorb whatever a grounded tree does not balance itself.
+function wireCurrents(sim) {
+  const draw = new Map();
+  const put = (x, y, i) => { const k = K(x, y); draw.set(k, (draw.get(k) || 0) + i); };
+  for (const p of S.parts) {
+    const r = net.map.get(p.id); if (r === undefined) continue;
+    const tt = terms(p);
+    if (p.t === 'npn' || p.t === 'pnp') { const ic = sim.i[2 * r], ib = sim.i[2 * r + 1]; put(...tt[0], ic); put(...tt[1], ib); put(...tt[2], -(ic + ib)); continue; }
+    const i = ['v', 'ac', 'sq'].includes(p.t) ? -sim.i[2 * r] : sim.i[2 * r];
+    put(...tt[0], i); put(...tt[1], -i);
+  }
+  const seen = new Set();
+  for (const root of net.adj.keys()) {
+    if (seen.has(root)) continue;
+    // collect the tree, prefer a ground point as root
+    const comp = []; const st = [root]; seen.add(root);
+    while (st.length) { const k = st.pop(); comp.push(k); for (const [b] of net.adj.get(k) || []) if (!seen.has(b)) { seen.add(b); st.push(b); } }
+    const start = comp.find(k => net.gset.has(k)) || root;
+    const vis = new Set([start]), order = [], parent = new Map();
+    const q = [start];
+    while (q.length) { const k = q.pop(); order.push(k); for (const [b, si, dir] of net.adj.get(k) || []) if (!vis.has(b)) { vis.add(b); parent.set(b, [k, si, dir]); q.push(b); } }
+    const sub = new Map();
+    for (let j = order.length - 1; j >= 0; j--) {
+      const k = order[j], tot = (sub.get(k) || 0) + (draw.get(k) || 0);
+      const pr = parent.get(k);
+      if (!pr) continue;
+      const [pk, si, dir] = pr; // dir: +1 if segment runs a->b from pk to k
+      net.segs[si].i = dir * tot; // current flowing from parent towards k
+      sub.set(pk, (sub.get(pk) || 0) + tot);
+    }
+  }
+}
+
+function rebuild() {
+  net = compile();
+  if (!eng) return;
+  const nel = net.rec.length / 8;
+  const ptr = eng.input_buffer(Math.max(1, net.rec.length));
+  new Float64Array(eng.memory.buffer, ptr, net.rec.length).set(net.rec);
+  eng.build(net.nodes, nel);
+  S.err = 0; S.samples = []; S.phase = new Map(); S.vmax = 1;
+  save();
+}
+
+function readSim() {
+  if (!eng || !net) return null;
+  const nel = net.rec.length / 8;
+  return {v: new Float64Array(eng.memory.buffer, eng.volts_ptr(), net.nodes), i: new Float64Array(eng.memory.buffer, eng.currents_ptr(), 2 * nel), t: eng.sim_time()};
+}
+const nodeV = (sim, x, y) => { const n = net.N(x, y); return n ? sim.v[n] : 0; };
+function partMeas(sim, p) {
+  if (!sim || !net) return null;
+  const r = net.map.get(p.id);
+  if (p.t === 'probe') return {v: nodeV(sim, p.x, p.y)};
+  if (r === undefined) return null;
+  const tt = terms(p);
+  if (p.t === 'npn' || p.t === 'pnp') {
+    const [c, b, e] = tt.map(([x, y]) => nodeV(sim, x, y));
+    const ic = sim.i[2 * r], ib = sim.i[2 * r + 1];
+    return {vce: c - e, vbe: b - e, ic, ib, pw: (c - e) * ic + (b - e) * ib};
+  }
+  const v = nodeV(sim, ...tt[0]) - nodeV(sim, ...tt[1]);
+  let i = sim.i[2 * r];
+  if (['v', 'ac', 'sq'].includes(p.t)) return {v, i, pw: v * i};
+  return {v, i, pw: v * i};
+}
+
+// ---------------------------------------------------------------- presets
+const P = (t, a, b, o = {}) => Object.assign(make(t, a, b), o);
+const Wr = (x1, y1, x2, y2) => P('wire', [x1, y1], [x2, y2]);
+const PRESETS = [
+  {id: 'astable', name: 'מהבהב: מולטיוויברטור', speed: 1, dt: 1e-4, span: 3,
+    text: 'שני טרנזיסטורים שכל אחד מכבה את השני דרך קבל. כשטרנזיסטור נפתח, הקבל שמחובר לקולקטור שלו מוריד את הבסיס של השני מתחת לאפס, והוא נשאר סגור עד שהקבל נטען דרך נגד הבסיס. זמן מחזור בערך 0.69·R·C לכל צד. הנגדים שונים (47k ו‑39k), אז הלדים מהבהבים בקצב קצת שונה בכל צד.',
+    build: () => [P('v', [2, 2], [2, 22], {volt: 9}), Wr(2, 2, 24, 2), Wr(2, 22, 24, 22), P('gnd', [2, 22]),
+      P('r', [6, 2], [6, 6], {ohm: 470}), P('led', [6, 6], [6, 10]), Wr(6, 10, 6, 14), P('r', [24, 2], [24, 6], {ohm: 470}), P('led', [24, 6], [24, 10], {color: 'green'}), Wr(24, 10, 24, 14),
+      P('r', [9, 2], [9, 10], {ohm: 47e3}), Wr(9, 10, 9, 16), Wr(8, 16, 9, 16), P('r', [21, 2], [21, 10], {ohm: 39e3}), Wr(21, 10, 21, 16), Wr(21, 16, 22, 16),
+      Wr(6, 11, 12, 11), P('c', [12, 11], [16, 11], {farad: 10e-6}), Wr(16, 11, 21, 11), Wr(24, 14, 18, 14), P('c', [18, 14], [14, 14], {farad: 10e-6}), Wr(14, 14, 9, 14),
+      P('npn', [6, 16], null, {flip: true}), P('npn', [24, 16]), Wr(6, 18, 6, 22), Wr(24, 18, 24, 22), P('probe', [6, 13], null, {label: 'C1'}), P('probe', [24, 13], null, {label: 'C2'})],
+    scope: [['probe', 'C1'], ['probe', 'C2']]},
+  {id: 'divider', name: 'מחלק מתח', speed: 0.1, dt: 1e-4, span: 0.5,
+    text: 'שני נגדים בטור מחלקים את המתח ביחס ההתנגדויות: Vout = Vin·R2/(R1+R2) = 9·4.7k/14.7k ≈ 2.88V. נסו לשנות את R2 בבודק ולראות את המתח והזרם משתנים מיד.',
+    build: () => [P('v', [4, 4], [4, 14], {volt: 9}), Wr(4, 4, 10, 4), P('r', [10, 4], [10, 9], {ohm: 10e3}), P('r', [10, 9], [10, 14], {ohm: 4.7e3}), Wr(10, 14, 4, 14), P('gnd', [4, 14]), P('probe', [10, 9], null, {label: 'Vout'})],
+    scope: [['probe', 'Vout'], ['i', 1]]},
+  {id: 'rc', name: 'טעינת קבל (RC)', speed: 0.1, dt: 2e-5, span: 0.2,
+    text: 'גל ריבועי 0→5V טוען ופורק קבל דרך נגד. קבוע הזמן τ = R·C = 1k·10µ = 10ms: אחרי τ אחד הקבל מגיע ל‑63%, אחרי 5τ הוא כמעט מלא. הזרם קופץ בכל קצה ודועך באותו קצב.',
+    build: () => [P('sq', [4, 6], [4, 12], {amp: 5, hz: 10}), Wr(4, 6, 7, 6), P('r', [7, 6], [11, 6], {ohm: 1e3}), Wr(11, 6, 14, 6), P('c', [14, 6], [14, 12], {farad: 10e-6}), Wr(14, 12, 4, 12), P('gnd', [4, 12]), P('probe', [14, 6], null, {label: 'Vc'})],
+    scope: [['v', 0], ['probe', 'Vc'], ['i', 2]]},
+  {id: 'lpf', name: 'מסנן מעביר נמוכים', speed: 0.002, dt: 2e-6, span: 0.01,
+    text: 'מסנן RC עם תדר קיטעון fc = 1/(2πRC) ≈ 159Hz. בכניסה סינוס 500Hz, כלומר מעל fc: היציאה קטנה פי ~3.3 ומפגרת בכ‑72°. שנו את תדר המקור ל‑50Hz וראו שהיציאה כמעט שווה לכניסה.',
+    build: () => [P('ac', [4, 6], [4, 12], {amp: 5, hz: 500}), Wr(4, 6, 7, 6), P('r', [7, 6], [11, 6], {ohm: 1e3}), Wr(11, 6, 14, 6), P('c', [14, 6], [14, 12], {farad: 1e-6}), Wr(14, 12, 4, 12), P('gnd', [4, 12]), P('probe', [4, 6], null, {label: 'Vin', left: true}), P('probe', [14, 6], null, {label: 'Vout'})],
+    scope: [['probe', 'Vin'], ['probe', 'Vout']]},
+  {id: 'rlc', name: 'תהודה RLC', speed: 0.002, dt: 2e-6, span: 0.02,
+    text: 'כל קפיצה של הגל הריבועי "מכה" במעגל RLC והוא מצלצל בתדר התהודה f0 = 1/(2π√LC) ≈ 1.6kHz, ודועך בקצב R/2L. האנרגיה עוברת הלוך ושוב בין השדה החשמלי בקבל לשדה המגנטי בסליל: שימו לב שהזרם מפגר ברבע מחזור אחרי המתח.',
+    build: () => [P('sq', [4, 6], [4, 12], {amp: 5, hz: 50}), Wr(4, 6, 6, 6), P('r', [6, 6], [10, 6], {ohm: 10}), Wr(10, 6, 12, 6), P('l', [12, 6], [16, 6], {henry: 10e-3}), Wr(16, 6, 18, 6), P('c', [18, 6], [18, 12], {farad: 1e-6}), Wr(18, 12, 4, 12), P('gnd', [4, 12]), P('probe', [18, 6], null, {label: 'Vc'})],
+    scope: [['probe', 'Vc'], ['i', 2]]},
+  {id: 'rect', name: 'יישור חצי גל + סינון', speed: 0.02, dt: 2e-5, span: 0.08,
+    text: 'הדיודה מעבירה רק את החצי החיובי של הסינוס (פחות ~0.7V). סגרו את המתג כדי לחבר קבל סינון: הוא נטען בשיא ומזין את העומס בין השיאים, והגלים (ripple) קטנים ל‑ΔV ≈ I/(f·C).',
+    build: () => [P('ac', [4, 6], [4, 14], {amp: 12, hz: 50}), Wr(4, 6, 6, 6), P('d', [6, 6], [10, 6]), Wr(10, 6, 16, 6), P('sw', [12, 6], [12, 10]), P('c', [12, 10], [12, 14], {farad: 100e-6}), P('r', [16, 6], [16, 14], {ohm: 1e3}), Wr(16, 14, 4, 14), P('gnd', [4, 14]), P('probe', [4, 6], null, {label: 'Vin', left: true}), P('probe', [16, 6], null, {label: 'Vout'})],
+    scope: [['probe', 'Vin'], ['probe', 'Vout']]},
+  {id: 'led', name: 'LED עם נגד', speed: 0.1, dt: 1e-4, span: 0.5,
+    text: 'לחצו על המתג. נגד ההגבלה קובע את הזרם: I = (9 − 1.9)/470 ≈ 15mA. נסו צבע אחר ל‑LED: לכחול מפל מתח גבוה יותר (~3V), אז הזרם יורד.',
+    build: () => [P('v', [4, 6], [4, 12], {volt: 9}), Wr(4, 6, 6, 6), P('sw', [6, 6], [10, 6]), P('r', [10, 6], [14, 6], {ohm: 470}), Wr(14, 6, 16, 6), P('led', [16, 6], [16, 12]), Wr(16, 12, 4, 12), P('gnd', [4, 12])],
+    scope: [['i', 3]]},
+  {id: 'tswitch', name: 'טרנזיסטור כמתג', speed: 0.1, dt: 1e-4, span: 0.5,
+    text: 'זרם בסיס קטן (~0.4mA) פותח זרם קולקטור גדול פי עשרות (~9mA דרך ה‑LED). הטרנזיסטור ברוויה: Vce נופל לכמה עשרות mV. לחצו על המתג ובדקו בבודק את Ic, Ib ו‑Vce.',
+    build: () => [P('v', [2, 6], [2, 18], {volt: 5}), Wr(2, 6, 14, 6), P('r', [14, 6], [14, 10], {ohm: 330}), P('led', [14, 10], [14, 14]), P('npn', [14, 16]), Wr(14, 18, 2, 18), P('gnd', [2, 18]),
+      P('sw', [6, 6], [6, 10]), Wr(6, 10, 6, 16), Wr(6, 16, 8, 16), P('r', [8, 16], [12, 16], {ohm: 10e3}), P('probe', [14, 14], null, {label: 'Vc'})],
+    scope: [['probe', 'Vc']]},
+  {id: 'amp', name: 'מגבר אמיטר משותף', speed: 0.002, dt: 2e-6, span: 0.005,
+    text: 'R1 ו‑R2 מקבעים את הבסיס בערך ב‑2.1V, ולכן זרם האמיטר ≈ 1.45mA. ההגבר ≈ −Rc/Re = −4.7: הסינוס ביציאה גדול פי ~4.7 והפוך במופע. הגדילו את אמפליטודת הכניסה ל‑1V וראו את היציאה נקטמת כשהטרנזיסטור נכנס לרוויה.',
+    build: () => [P('v', [2, 4], [2, 20], {volt: 12}), Wr(2, 4, 16, 4), Wr(2, 20, 16, 20), P('gnd', [2, 20]),
+      P('r', [12, 4], [12, 12], {ohm: 47e3}), P('r', [12, 12], [12, 20], {ohm: 10e3}), Wr(12, 12, 14, 12), P('npn', [16, 12]),
+      P('r', [16, 4], [16, 10], {ohm: 4.7e3}), P('r', [16, 14], [16, 20], {ohm: 1e3}),
+      P('ac', [6, 12], [6, 20], {amp: 0.2, hz: 1000}), Wr(6, 12, 8, 12), P('c', [8, 12], [12, 12], {farad: 0.1e-6}),
+      P('probe', [6, 12], null, {label: 'Vin', left: true}), P('probe', [16, 10], null, {label: 'Vout'})],
+    scope: [['probe', 'Vin'], ['probe', 'Vout']]}
+];
+const COLORS = ['#e8913a', '#5aa6f0', '#58cf98', '#e0607e'];
+
+function loadPreset(pr) {
+  S.nextId = 1;
+  S.parts = pr.build();
+  S.preset = pr.id; S.sel = null;
+  S.speed = pr.speed; S.dtMax = pr.dt; S.span = pr.span;
+  const twos = S.parts.filter(p => p.t !== 'wire' && p.t !== 'gnd' && p.t !== 'probe');
+  S.chans = pr.scope.map(([k, ref], i) => k === 'probe'
+    ? {kind: 'probe', id: S.parts.find(p => p.t === 'probe' && p.label === ref)?.id, color: COLORS[i]}
+    : {kind: k, id: twos[ref]?.id, color: COLORS[i]}).filter(c => c.id);
+  S.undo = [];
+  rebuild(); fit(); syncUI();
+}
+
+// ---------------------------------------------------------------- canvas drawing
+const cv = $('cv'), ctx = cv.getContext('2d');
+const sc = $('sc'), sctx = sc.getContext('2d');
+function sizeCanvas(c) {
+  const r = c.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  return [r.width, r.height, d];
+}
+function fit() {
+  const [W, H] = sizeCanvas(cv);
+  const pts = S.parts.flatMap(terms);
+  // leave room for probe labels, which hang off to one side
+  for (const p of S.parts) if (p.t === 'probe') pts.push([p.x + (p.left ? -6 : 6), p.y - 2]);
+  if (!pts.length) { S.view = {s: G0, ox: W / 2, oy: H / 2}; return; }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs) - 1.5, x1 = Math.max(...xs) + 1.5, y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+  const s = Math.max(10, Math.min(30, W / (x1 - x0), H / (y1 - y0)));
+  S.view = {s, ox: (W - (x1 + x0) * s) / 2, oy: (H - (y1 + y0) * s) / 2};
+}
+
+function vColor(v) {
+  const t = Math.max(-1, Math.min(1, v / S.vmax));
+  const base = [150, 162, 156], pos = [236, 140, 54], neg = [80, 145, 235];
+  const to = t >= 0 ? pos : neg, a = Math.abs(t);
+  return `rgb(${base.map((b, i) => Math.round(b + (to[i] - b) * a)).join(',')})`;
+}
+
+function drawDots(path, cur, key, dtReal) {
+  // path: array of [x,y] screen points; cur: amps flowing from path start to end
+  if (!isFinite(cur) || Math.abs(cur) < 1e-9) return;
+  const speed = Math.sign(cur) * Math.min(220, 32 * Math.log10(1 + Math.abs(cur) * 1e5)) * S.view.s / 22;
+  const ph = ((S.phase.get(key) || 0) + (S.running ? speed * dtReal : 0));
+  S.phase.set(key, ph);
+  const gap = S.view.s * 0.9;
+  let off = ((ph % gap) + gap) % gap;
+  ctx.fillStyle = '#ffe8a8';
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [ax, ay] = path[i], [bx, by] = path[i + 1];
+    const L = Math.hypot(bx - ax, by - ay);
+    for (let d = off; d < L; d += gap) {
+      ctx.fillRect(ax + (bx - ax) * d / L - 1.5, ay + (by - ay) * d / L - 1.5, 3, 3);
+    }
+    off = ((off - L) % gap + gap) % gap;
+  }
+}
+
+function line(pts, color, w) {
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+  pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+}
+
+function drawTwo(p, sim, dtReal, sel) {
+  const G = S.view.s;
+  const [ax, ay] = w2s(p.x1, p.y1), [bx, by] = w2s(p.x2, p.y2);
+  const L = Math.hypot(bx - ax, by - ay); if (L < 1) return;
+  const va = sim ? nodeV(sim, p.x1, p.y1) : 0, vb = sim ? nodeV(sim, p.x2, p.y2) : 0;
+  const m = partMeas(sim, p);
+  if (p.t === 'wire') {
+    line([[ax, ay], [bx, by]], sel ? '#ffd39a' : vColor(va), sel ? 4 : 3);
+    for (const sg of net.segs) if (sg.p === p && sim) drawDots([w2s(sg.ax, sg.ay), w2s(sg.bx, sg.by)], sg.i, 'w' + p.id + ':' + sg.ax + ',' + sg.ay, dtReal);
+    return;
+  }
+  const B = Math.min(G, L / 2);
+  ctx.save();
+  ctx.translate((ax + bx) / 2, (ay + by) / 2);
+  ctx.rotate(Math.atan2(by - ay, bx - ax));
+  // leads coloured by the voltage at each end
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = vColor(va); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-L / 2, 0); ctx.lineTo(-B, 0); ctx.stroke();
+  ctx.strokeStyle = vColor(vb); ctx.beginPath(); ctx.moveTo(B, 0); ctx.lineTo(L / 2, 0); ctx.stroke();
+  const ink = sel ? '#ffd39a' : '#ece9df';
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = sel ? 2.6 : 2;
+  const P2 = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x * B, y * B) : ctx.moveTo(x * B, y * B)); ctx.stroke(); };
+  switch (p.t) {
+    case 'r': { const z = [[-1, 0]]; for (let i = 0; i < 6; i++) z.push([-1 + (i + 0.5) / 3, i % 2 ? 0.35 : -0.35]); z.push([1, 0]); P2(z); break; }
+    case 'c': P2([[-1, 0], [-0.18, 0]]); P2([[-0.18, -0.6], [-0.18, 0.6]]); P2([[0.18, -0.6], [0.18, 0.6]]); P2([[0.18, 0], [1, 0]]); break;
+    case 'l': ctx.beginPath(); ctx.moveTo(-B, 0); for (let i = 0; i < 4; i++) ctx.arc(-B + B / 4 + i * B / 2, 0, B / 4, Math.PI, 0); ctx.stroke(); break;
+    case 'v': P2([[-1, 0], [-0.15, 0]]); ctx.lineWidth = 2; P2([[-0.15, -0.7], [-0.15, 0.7]]); ctx.lineWidth = 4; P2([[0.15, -0.38], [0.15, 0.38]]); ctx.lineWidth = 2; P2([[0.15, 0], [1, 0]]); plus(-0.55, -0.6, B); break;
+    case 'ac': case 'sq': case 'i': {
+      ctx.beginPath(); ctx.arc(0, 0, 0.8 * B, 0, 7); ctx.stroke();
+      if (p.t === 'ac') { ctx.beginPath(); for (let k = 0; k <= 20; k++) { const x = -0.5 + k / 20; ctx.lineTo(x * B, -Math.sin(x * 2 * Math.PI) * 0.3 * B); } ctx.stroke(); }
+      if (p.t === 'sq') P2([[-0.5, 0.25], [-0.2, 0.25], [-0.2, -0.25], [0.2, -0.25], [0.2, 0.25], [0.5, 0.25]]);
+      if (p.t === 'i') { P2([[-0.45, 0], [0.45, 0]]); P2([[0.2, -0.2], [0.45, 0], [0.2, 0.2]]); }
+      if (p.t !== 'i') plus(-1.05, -0.75, B);
+      break;
+    }
+    case 'd': case 'led': {
+      if (p.t === 'led' && m) {
+        const br = Math.max(0, Math.min(1, m.i / 0.012));
+        if (br > 0.02) {
+          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, B * 2.2);
+          g.addColorStop(0, `rgba(${LED_RGB[p.color]},${0.85 * br})`); g.addColorStop(1, `rgba(${LED_RGB[p.color]},0)`);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, B * 2.2, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = `rgba(${LED_RGB[p.color]},${0.25 + 0.75 * br})`;
+      } else ctx.fillStyle = 'transparent';
+      ctx.beginPath(); ctx.moveTo(-0.5 * B, -0.55 * B); ctx.lineTo(0.5 * B, 0); ctx.lineTo(-0.5 * B, 0.55 * B); ctx.closePath(); ctx.fill(); ctx.stroke();
+      P2([[-1, 0], [-0.5, 0]]); P2([[0.5, -0.55], [0.5, 0.55]]); P2([[0.5, 0], [1, 0]]);
+      if (p.t === 'led') { P2([[0.0, -0.7], [0.35, -1.05]]); P2([[0.3, -0.6], [0.65, -0.95]]); }
+      break;
+    }
+    case 'sw': {
+      ctx.beginPath(); ctx.arc(-0.8 * B, 0, 2.5, 0, 7); ctx.arc(0.8 * B, 0, 2.5, 0, 7); ctx.fill();
+      P2([[-1, 0], [-0.8, 0]]); P2([[0.8, 0], [1, 0]]);
+      ctx.strokeStyle = p.on ? '#9fe0b0' : '#f0a0a0';
+      P2(p.on ? [[-0.8, 0], [0.8, -0.05]] : [[-0.8, 0], [0.7, -0.7]]);
+      break;
+    }
+  }
+  ctx.restore();
+  // label
+  const lab = label(p);
+  if (lab) {
+    const vert = Math.abs(bx - ax) < Math.abs(by - ay);
+    ctx.fillStyle = '#c9d4cd'; ctx.font = `${Math.max(10, G * 0.5)}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = vert ? 'left' : 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lab, vert ? (ax + bx) / 2 + B * 1.05 : (ax + bx) / 2, vert ? (ay + by) / 2 : (ay + by) / 2 - B * 1.15);
+  }
+  if (sim && m) {
+    const cur = ['v', 'ac', 'sq'].includes(p.t) ? -m.i : m.i; // dots: from terminal a to b through the part
+    drawDots([[ax, ay], [bx, by]], cur, 'p' + p.id, dtReal);
+  }
+}
+function plus(x, y, B) { ctx.save(); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo((x - 0.18) * B, y * B); ctx.lineTo((x + 0.18) * B, y * B); ctx.moveTo(x * B, (y - 0.18) * B); ctx.lineTo(x * B, (y + 0.18) * B); ctx.stroke(); ctx.restore(); }
+function label(p) {
+  switch (p.t) {
+    case 'r': return fmt(p.ohm, 'Ω');
+    case 'c': return fmt(p.farad, 'F');
+    case 'l': return fmt(p.henry, 'H');
+    case 'v': return fmt(p.volt, 'V');
+    case 'ac': return fmt(p.amp, 'V') + ' ' + fmt(p.hz, 'Hz');
+    case 'sq': return fmt(p.amp, 'V') + ' ' + fmt(p.hz, 'Hz');
+    case 'i': return fmt(p.amp, 'A');
+  }
+  return '';
+}
+
+function drawBjt(p, sim, dtReal, sel) {
+  const G = S.view.s, [cx, cy] = w2s(p.x, p.y);
+  const tt = terms(p).map(([x, y]) => w2s(x, y));
+  const vs = sim ? terms(p).map(([x, y]) => nodeV(sim, x, y)) : [0, 0, 0];
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate((p.rot || 0) * Math.PI / 2); if (p.flip) ctx.scale(-1, 1);
+  const ink = sel ? '#ffd39a' : '#ece9df';
+  ctx.lineCap = 'round';
+  const seg = (pts, c, w = 2) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x * G, y * G) : ctx.moveTo(x * G, y * G)); ctx.stroke(); };
+  seg([[-2, 0], [-0.9, 0]], vColor(vs[1]), 3);
+  seg([[0, -2], [0, -1.05]], vColor(vs[0]), 3);
+  seg([[0, 2], [0, 1.05]], vColor(vs[2]), 3);
+  ctx.strokeStyle = ink; ctx.lineWidth = sel ? 2.6 : 2;
+  ctx.beginPath(); ctx.arc(-0.35 * G, 0, 1.3 * G, 0, 7); ctx.stroke();
+  seg([[-0.9, -0.65], [-0.9, 0.65]], ink, 3.5);
+  seg([[-0.9, -0.3], [0, -1.05]], ink); seg([[-0.9, 0.3], [0, 1.05]], ink);
+  // emitter arrow: out of the transistor for NPN, into it for PNP
+  const [ex, ey] = [0, 1.05], [bx, by] = [-0.9, 0.3];
+  const ux = ex - bx, uy = ey - by, l = Math.hypot(ux, uy);
+  const dir = p.t === 'npn' ? 1 : -1, tip = p.t === 'npn' ? [ex - ux / l * 0.05, ey - uy / l * 0.05] : [bx + ux / l * 0.35, by + uy / l * 0.35];
+  const back = [tip[0] - dir * ux / l * 0.38, tip[1] - dir * uy / l * 0.38];
+  ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(tip[0] * G, tip[1] * G);
+  ctx.lineTo((back[0] - uy / l * 0.2) * G, (back[1] + ux / l * 0.2) * G); ctx.lineTo((back[0] + uy / l * 0.2) * G, (back[1] - ux / l * 0.2) * G); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#c9d4cd'; ctx.font = `${Math.max(10, G * 0.5)}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText(p.t.toUpperCase() + ' β' + p.beta, cx - 0.35 * G, cy + 1.5 * G);
+  const m = partMeas(sim, p);
+  if (m) {
+    drawDots([tt[0], [cx, cy], tt[2]], m.ic, 'c' + p.id, dtReal);
+    drawDots([tt[1], [cx, cy]], m.ib, 'b' + p.id, dtReal);
+  }
+}
+
+function drawOne(p, sim, sel) {
+  const G = S.view.s, [x, y] = w2s(p.x, p.y);
+  ctx.strokeStyle = sel ? '#ffd39a' : '#ece9df'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  if (p.t === 'gnd') {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 0.7 * G);
+    for (const [w, d] of [[0.7, 0.7], [0.45, 0.95], [0.2, 1.2]]) { ctx.moveTo(x - w * G, y + d * G); ctx.lineTo(x + w * G, y + d * G); }
+    ctx.stroke();
+  } else {
+    const v = sim ? nodeV(sim, p.x, p.y) : 0;
+    ctx.fillStyle = sel ? '#ffd39a' : '#d98a3a';
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
+    const dx = p.left ? -1 : 1;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * 0.6 * G, y - 0.6 * G); ctx.stroke();
+    const txt = `${p.label} ${fmt(v, 'V')}`;
+    ctx.font = `600 ${Math.max(11, G * 0.52)}px "IBM Plex Mono", monospace`;
+    const w = ctx.measureText(txt).width + 10, h = Math.max(18, G * 0.85), fx = p.left ? x - 0.6 * G - w : x + 0.6 * G;
+    ctx.fillStyle = '#d98a3a'; ctx.beginPath(); ctx.roundRect(fx, y - 0.6 * G - h, w, h, 4); ctx.fill();
+    ctx.fillStyle = '#1c1207'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, fx + 5, y - 0.6 * G - h / 2);
+  }
+}
+
+function drawBoard(sim, dtReal) {
+  const [W, H, d] = sizeCanvas(cv);
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.direction = 'ltr';
+  ctx.clearRect(0, 0, W, H);
+  // grid dots
+  const G = S.view.s;
+  ctx.fillStyle = '#23332e';
+  const [gx0, gy0] = s2w(0, 0);
+  for (let gx = Math.floor(gx0); gx * G + S.view.ox < W; gx++) for (let gy = Math.floor(gy0); gy * G + S.view.oy < H; gy++) ctx.fillRect(gx * G + S.view.ox - 1, gy * G + S.view.oy - 1, 2, 2);
+  if (sim) {
+    let vm = 0.5; for (let i = 1; i < sim.v.length; i++) vm = Math.max(vm, Math.abs(sim.v[i]));
+    S.vmax = S.vmax * 0.95 + vm * 0.05;
+  }
+  const order = p => p.t === 'wire' ? 0 : p.t === 'probe' ? 3 : 1;
+  for (const p of [...S.parts].sort((a, b) => order(a) - order(b))) {
+    const sel = S.sel === p.id;
+    if (T[p.t].two) drawTwo(p, sim, dtReal, sel);
+    else if (T[p.t].one) drawOne(p, sim, sel);
+    else drawBjt(p, sim, dtReal, sel);
+  }
+  // junction dots where three or more connections meet
+  const cnt = new Map();
+  for (const p of S.parts) if (p.t !== 'probe' && p.t !== 'gnd') for (const [x, y] of terms(p)) cnt.set(K(x, y), (cnt.get(K(x, y)) || 0) + 1);
+  for (const p of S.parts) if (p.t === 'wire') for (const [x, y] of S.parts.flatMap(q => q === p || q.t === 'probe' ? [] : terms(q))) {
+    if (p.y1 === p.y2 && y === p.y1 && x > Math.min(p.x1, p.x2) && x < Math.max(p.x1, p.x2)) cnt.set(K(x, y), 9);
+    if (p.x1 === p.x2 && x === p.x1 && y > Math.min(p.y1, p.y2) && y < Math.max(p.y1, p.y2)) cnt.set(K(x, y), 9);
+  }
+  ctx.fillStyle = '#ece9df';
+  for (const [k, c] of cnt) if (c >= 3) { const [x, y] = k.split(',').map(Number); const [sx, sy] = w2s(x, y); ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 7); ctx.fill(); }
+  // draft while placing
+  if (S.draft) {
+    ctx.globalAlpha = 0.6;
+    for (const p of S.draft) T[p.t].two ? drawTwo(p, null, 0, true) : T[p.t].one ? drawOne(p, null, true) : drawBjt(p, null, 0, true);
+    ctx.globalAlpha = 1;
+  }
+  if (S.hover && S.tool !== 'select' && S.tool !== 'del') {
+    const [hx, hy] = w2s(...S.hover); ctx.strokeStyle = '#d98a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, 7); ctx.stroke();
+  }
+}
+
+// ---------------------------------------------------------------- scope
+function chanValue(sim, c) {
+  const p = S.parts.find(q => q.id === c.id); if (!p) return NaN;
+  const m = partMeas(sim, p); if (!m) return NaN;
+  if (c.kind === 'probe') return m.v;
+  if (p.t === 'npn' || p.t === 'pnp') return c.kind === 'v' ? m.vce : m.ic;
+  return c.kind === 'v' ? m.v : m.i;
+}
+function chanLabel(c) {
+  const p = S.parts.find(q => q.id === c.id); if (!p) return '?';
+  if (c.kind === 'probe') return p.label;
+  const n = S.parts.filter(q => q.t === p.t).indexOf(p) + 1;
+  const tag = {r: 'R', c: 'C', l: 'L', v: 'V', ac: 'V~', sq: 'Vsq', i: 'I', d: 'D', led: 'LED', sw: 'SW', npn: 'Q', pnp: 'Q'}[p.t] + n;
+  return (c.kind === 'v' ? (p.t === 'npn' || p.t === 'pnp' ? 'Vce ' : 'V ') : (p.t === 'npn' || p.t === 'pnp' ? 'Ic ' : 'I ')) + tag;
+}
+function sample(sim) {
+  if (!S.chans.length) return;
+  S.samples.push([sim.t, ...S.chans.map(c => chanValue(sim, c))]);
+  const cut = sim.t - S.span * 1.05;
+  let k = 0; while (k < S.samples.length && S.samples[k][0] < cut) k++;
+  if (k > 0) S.samples.splice(0, k);
+  if (S.samples.length > 6000) S.samples.splice(0, S.samples.length - 6000);
+}
+function drawScope(now) {
+  const [W, H, d] = sizeCanvas(sc);
+  sctx.setTransform(d, 0, 0, d, 0, 0); sctx.direction = 'ltr';
+  sctx.clearRect(0, 0, W, H);
+  const padL = 54, padR = 54, padT = 10, padB = 22, w = W - padL - padR, h = H - padT - padB;
+  sctx.strokeStyle = '#1f2e29'; sctx.lineWidth = 1;
+  for (let i = 0; i <= 10; i++) { const x = padL + w * i / 10; sctx.beginPath(); sctx.moveTo(x, padT); sctx.lineTo(x, padT + h); sctx.stroke(); }
+  for (let i = 0; i <= 8; i++) { const y = padT + h * i / 8; sctx.beginPath(); sctx.moveTo(padL, y); sctx.lineTo(padL + w, y); sctx.stroke(); }
+  sctx.fillStyle = '#7f918a'; sctx.font = '11px "IBM Plex Mono", monospace';
+  sctx.textAlign = 'center'; sctx.fillText('−' + fmt(S.span, 's'), padL, H - 6); sctx.fillText('now', padL + w, H - 6);
+  if (!S.samples.length) { sctx.fillText('אין ערוצים: בחרו רכיב ← "לסקופ"', W / 2, H / 2); return; }
+  // shared scale for volts (left axis) and for amps (right axis)
+  const groups = {v: [], i: []};
+  S.chans.forEach((c, k) => groups[c.kind === 'i' ? 'i' : 'v'].push(k));
+  const t0 = now - S.span;
+  const range = ks => {
+    let lo = Infinity, hi = -Infinity;
+    for (const s of S.samples) if (s[0] >= t0) for (const k of ks) { const v = s[k + 1]; if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    if (!isFinite(lo)) return [-1, 1];
+    if (hi - lo < 1e-9) { const m = Math.max(Math.abs(hi) * 0.1, 1e-6); lo -= m; hi += m; }
+    const m = (hi - lo) * 0.08; return [lo - m, hi + m];
+  };
+  for (const [g, side] of [['v', 'L'], ['i', 'R']]) {
+    if (!groups[g].length) continue;
+    const [lo, hi] = range(groups[g]);
+    sctx.fillStyle = '#9fb0a9'; sctx.textAlign = side === 'L' ? 'right' : 'left';
+    const xl = side === 'L' ? padL - 4 : padL + w + 4;
+    for (let i = 0; i <= 4; i++) { const v = hi - (hi - lo) * i / 4; sctx.fillText(fmt(v, g === 'v' ? 'V' : 'A', 2), xl, padT + h * i / 4 + 4); }
+    for (const k of groups[g]) {
+      sctx.strokeStyle = S.chans[k].color; sctx.lineWidth = 1.8; sctx.setLineDash(g === 'i' ? [5, 3] : []);
+      sctx.beginPath(); let first = true;
+      for (const s of S.samples) {
+        if (s[0] < t0) continue;
+        const x = padL + (s[0] - t0) / S.span * w, y = padT + (hi - s[k + 1]) / (hi - lo) * h;
+        if (!isFinite(y)) continue;
+        first ? sctx.moveTo(x, y) : sctx.lineTo(x, y); first = false;
+      }
+      sctx.stroke(); sctx.setLineDash([]);
+    }
+  }
+}
+function syncChans() {
+  const sim = readSim();
+  $('chs').innerHTML = S.chans.map((c, k) => {
+    let lo = Infinity, hi = -Infinity;
+    for (const s of S.samples) { const v = s[k + 1]; if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    const now = sim ? chanValue(sim, c) : NaN, u = c.kind === 'i' ? 'A' : 'V';
+    return `<span class="ch"><i style="background:${c.color}"></i>${esc(chanLabel(c))}: ${esc(fmt(now, u))} · p‑p ${esc(fmt(hi - lo, u))}<button type="button" data-k="${k}" aria-label="הסר ערוץ">×</button></span>`;
+  }).join('') || '<span class="mute">בחרו רכיב, ובבודק לחצו "מתח לסקופ" או "זרם לסקופ".</span>';
+  for (const b of $('chs').querySelectorAll('button')) b.onclick = () => { S.chans.splice(+b.dataset.k, 1); S.samples = []; S.chans.forEach((c, i) => c.color = COLORS[i]); save(); syncChans(); };
+  $('spanOut').textContent = fmt(S.span, 's');
+}
+
+// ---------------------------------------------------------------- inspector
+function syncInsp() {
+  const p = S.parts.find(q => q.id === S.sel);
+  if (!p) { $('insp').innerHTML = '<h2>בודק</h2><p class="mute" style="margin:0">לחצו על רכיב כדי לראות מתח, זרם והספק, ולשנות ערכים תוך כדי ריצה.</p>'; return; }
+  const fields = (T[p.t].f || []).map(([k, lab, u]) => `<label class="fld"><span>${lab}</span><input data-k="${k}" value="${esc(fmt(p[k], u).replace(/\s/g, ''))}" inputmode="decimal"></label>`).join('');
+  const extra = p.t === 'led' ? `<label class="fld"><span>צבע</span><select id="ledColor">${Object.keys(LED_VF).map(c => `<option value="${c}"${p.color === c ? ' selected' : ''}>${{red: 'אדום', yellow: 'צהוב', green: 'ירוק', blue: 'כחול'}[c]} (~${LED_VF[c]}V)</option>`).join('')}</select></label>`
+    : p.t === 'probe' ? `<label class="fld"><span>שם</span><input id="probeLabel" value="${esc(p.label)}" maxlength="10"></label>`
+    : p.t === 'sw' ? `<button class="btn cu" id="swBtn" type="button">${p.on ? 'פתח מתג' : 'סגור מתג'}</button>` : '';
+  const canScope = p.t !== 'wire' && p.t !== 'gnd';
+  $('insp').innerHTML = `<div class="kind">${esc(T[p.t].he)}</div><h3>${esc(p.t === 'probe' ? p.label : chanLabel({kind: 'v', id: p.id}).replace(/^V(ce)? /, ''))}</h3>
+    ${fields}${extra}<div class="meas" id="meas"></div>
+    <div class="mini">${canScope ? (p.t === 'probe' ? '<button class="btn" data-sc="probe" type="button">לסקופ</button>' : '<button class="btn" data-sc="v" type="button">מתח לסקופ</button><button class="btn" data-sc="i" type="button">זרם לסקופ</button>') : ''}
+    <button class="btn" id="rotBtn" type="button">סובב</button>${p.t === 'npn' || p.t === 'pnp' ? '<button class="btn" id="flipBtn" type="button">היפוך</button>' : ''}<button class="btn" id="delBtn" type="button">מחק</button></div>`;
+  for (const inp of $('insp').querySelectorAll('input[data-k]')) inp.onchange = () => {
+    const v = parse(inp.value);
+    if (!isFinite(v) || (v <= 0 && !['off'].includes(inp.dataset.k))) { inp.value = fmt(p[inp.dataset.k], '').trim(); return; }
+    push(); p[inp.dataset.k] = v; liveParam(p) || rebuild(); syncInsp();
+  };
+  $('ledColor') && ($('ledColor').onchange = e => { push(); p.color = e.target.value; rebuild(); });
+  $('probeLabel') && ($('probeLabel').oninput = e => { p.label = e.target.value || 'V'; save(); syncChans(); });
+  $('swBtn') && ($('swBtn').onclick = () => toggleSwitch(p));
+  for (const b of $('insp').querySelectorAll('[data-sc]')) b.onclick = () => {
+    if (S.chans.length >= 4) S.chans.shift();
+    S.chans.push({kind: b.dataset.sc, id: p.id, color: ''}); S.chans.forEach((c, i) => c.color = COLORS[i]); S.samples = []; save(); syncChans();
+  };
+  $('rotBtn').onclick = () => rotateSel();
+  $('flipBtn') && ($('flipBtn').onclick = () => { push(); p.flip = !p.flip; rebuild(); });
+  $('delBtn').onclick = () => del(p.id);
+}
+function syncMeas(sim) {
+  const p = S.parts.find(q => q.id === S.sel), el = $('meas');
+  if (!p || !el) return;
+  const m = partMeas(sim, p);
+  if (!m) { el.innerHTML = ''; return; }
+  const cells = p.t === 'probe' ? [['מתח לאדמה', fmt(m.v, 'V')]]
+    : p.t === 'npn' || p.t === 'pnp' ? [['Vce', fmt(m.vce, 'V')], ['Ic', fmt(m.ic, 'A')], ['Ib', fmt(m.ib, 'A')], ['Vbe', fmt(m.vbe, 'V')], ['β בפועל', isFinite(m.ic / m.ib) && Math.abs(m.ib) > 1e-12 ? (m.ic / m.ib).toFixed(1) : '—'], ['הספק', fmt(m.pw, 'W')]]
+    : [['מתח', fmt(m.v, 'V')], ['זרם', fmt(m.i, 'A')], ['הספק', fmt(Math.abs(m.pw), 'W')]];
+  el.innerHTML = cells.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
+}
+// Change a value without resetting the simulation, when only a number changed.
+function liveParam(p) {
+  const r = net?.map.get(p.id); if (r === undefined || !eng) return false;
+  const set = (k, v) => { eng.set_param(r, k, v); net.rec[r * 8 + 4 + k] = v; };
+  switch (p.t) {
+    case 'r': set(0, p.ohm); break; case 'c': set(0, p.farad); break; case 'l': set(0, p.henry); break;
+    case 'v': set(0, p.volt); break; case 'ac': set(0, p.amp); set(1, p.hz); set(2, p.off); break; case 'sq': set(0, p.amp); set(1, p.hz); break;
+    case 'i': set(0, p.amp); break; case 'sw': set(0, p.on ? 1 : 0); break; case 'npn': case 'pnp': set(0, p.beta); break;
+    default: return false;
+  }
+  save(); return true;
+}
+function toggleSwitch(p) { push(); p.on = !p.on; liveParam(p); syncInsp(); }
+
+// ---------------------------------------------------------------- editing
+function push() { S.undo.push(JSON.stringify(S.parts)); if (S.undo.length > 60) S.undo.shift(); }
+function undo() { const s = S.undo.pop(); if (!s) return; S.parts = JSON.parse(s); S.nextId = Math.max(0, ...S.parts.map(p => p.id)) + 1; S.sel = null; prune(); rebuild(); syncUI(); }
+function prune() { S.chans = S.chans.filter(c => S.parts.some(p => p.id === c.id)); S.chans.forEach((c, i) => c.color = COLORS[i]); }
+function del(id) { if (!id) return; push(); S.parts = S.parts.filter(p => p.id !== id); S.sel = null; prune(); rebuild(); syncUI(); }
+function rotateSel() {
+  const p = S.parts.find(q => q.id === S.sel); if (!p) return;
+  push();
+  if (T[p.t].two) {
+    const mx = Math.round((p.x1 + p.x2) / 2), my = Math.round((p.y1 + p.y2) / 2);
+    [[p.x1, p.y1], [p.x2, p.y2]] = [[p.x1, p.y1], [p.x2, p.y2]].map(([x, y]) => { const [rx, ry] = rot([x - mx, y - my], 1); return [mx + rx, my + ry]; });
+  } else p.rot = ((p.rot || 0) + 1) % 4;
+  rebuild();
+}
+function hit(wx, wy) {
+  const d2seg = (x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((wx - x1) * dx + (wy - y1) * dy) / L)); return Math.hypot(wx - x1 - t * dx, wy - y1 - t * dy); };
+  let best = null, bd = 0.6;
+  for (const p of S.parts) {
+    let d = T[p.t].two ? d2seg(p.x1, p.y1, p.x2, p.y2) + (p.t === 'wire' ? 0.15 : 0)
+      : T[p.t].one ? Math.hypot(wx - p.x - (p.t === 'probe' ? (p.left ? -0.8 : 0.8) : 0), wy - p.y - (p.t === 'gnd' ? 0.7 : p.t === 'probe' ? -0.9 : 0)) - 0.4
+      : Math.hypot(wx - p.x + 0.35, wy - p.y) - 1.1;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+const snap = ([x, y]) => [Math.round(x), Math.round(y)];
+function evW(e) { const r = cv.getBoundingClientRect(); return s2w(e.clientX - r.left, e.clientY - r.top); }
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const w = evW(e), g = snap(w);
+  if (S.tool === 'select' || S.tool === 'del') {
+    const p = hit(...w);
+    if (S.tool === 'del') { if (p) del(p.id); return; }
+    S.sel = p ? p.id : null; syncInsp();
+    if (p) {
+      let end = null;
+      if (T[p.t].two) { if (Math.hypot(w[0] - p.x1, w[1] - p.y1) < 0.45) end = 1; else if (Math.hypot(w[0] - p.x2, w[1] - p.y2) < 0.45) end = 2; }
+      S.drag = {p, start: g, end, moved: false, snap: JSON.stringify(S.parts)};
+    } else S.drag = {pan: true, sx: e.clientX, sy: e.clientY, ox: S.view.ox, oy: S.view.oy};
+    return;
+  }
+  S.drag = {place: true, start: g};
+  S.draft = draftParts(g, g, true);
+});
+cv.addEventListener('pointermove', e => {
+  const w = evW(e), g = snap(w);
+  S.hover = g;
+  const D = S.drag; if (!D) return;
+  if (D.pan) { S.view.ox = D.ox + e.clientX - D.sx; S.view.oy = D.oy + e.clientY - D.sy; return; }
+  if (D.place) { S.draft = draftParts(D.start, g, false); return; }
+  const dx = g[0] - D.start[0], dy = g[1] - D.start[1];
+  if (!dx && !dy) return;
+  D.moved = true; D.start = g;
+  const p = D.p;
+  if (D.end === 1) { p.x1 += dx; p.y1 += dy; if (p.x1 !== p.x2 && p.y1 !== p.y2) { p.x1 -= dx; p.y1 -= dy; } }
+  else if (D.end === 2) { p.x2 += dx; p.y2 += dy; if (p.x1 !== p.x2 && p.y1 !== p.y2) { p.x2 -= dx; p.y2 -= dy; } }
+  else if (T[p.t].two) { p.x1 += dx; p.x2 += dx; p.y1 += dy; p.y2 += dy; }
+  else { p.x += dx; p.y += dy; }
+  if (p.x1 === p.x2 && p.y1 === p.y2) { if (D.end === 1) { p.x1 -= dx; p.y1 -= dy; } else if (D.end === 2) { p.x2 -= dx; p.y2 -= dy; } }
+  rebuild();
+});
+cv.addEventListener('pointerup', e => {
+  const D = S.drag; S.drag = null;
+  if (!D) return;
+  if (D.place) {
+    const ps = draftParts(D.start, snap(evW(e)), false); S.draft = null;
+    if (ps.length) { push(); S.parts.push(...ps); S.sel = ps[ps.length - 1].id; rebuild(); syncInsp(); }
+    return;
+  }
+  if (D.p && D.moved) { S.undo.push(D.snap); return; }
+  if (D.p && D.p.t === 'sw' && !D.moved) toggleSwitch(D.p);
+});
+cv.addEventListener('pointerleave', () => { S.hover = null; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.exp(-e.deltaY * 0.0015), s = Math.max(8, Math.min(60, S.view.s * k));
+  S.view.ox = mx - (mx - S.view.ox) * s / S.view.s; S.view.oy = my - (my - S.view.oy) * s / S.view.s; S.view.s = s;
+}, {passive: false});
+
+function draftParts(a, b, click) {
+  const t = S.tool;
+  if (T[t].one) return [make(t, b)];
+  if (!T[t].two) return [make(t, b)];
+  let dx = b[0] - a[0], dy = b[1] - a[1];
+  if (t === 'wire') {
+    if (!dx && !dy) return [];
+    if (dx && dy) { const mid = [b[0], a[1]]; return [make('wire', a, mid), make('wire', mid, b)]; }
+    return [make('wire', a, b)];
+  }
+  if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+  if (Math.abs(dx) + Math.abs(dy) < 2) { dx = 4; dy = 0; }
+  if (click) return [make(t, a, [a[0] + 4, a[1]])];
+  return [make(t, a, [a[0] + dx, a[1] + dy])];
+}
+
+window.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') del(S.sel);
+  else if (e.key === 'r' || e.key === 'R' || e.key === 'ר') rotateSel();
+  else if (e.key === 'Escape') { setTool('select'); S.draft = null; }
+  else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+});
+
+// ---------------------------------------------------------------- UI chrome
+function setTool(t) { S.tool = t; for (const b of $('tools').querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.t === t); cv.style.cursor = t === 'select' ? 'default' : 'crosshair'; }
+$('tools').innerHTML = TOOLS.map(x => x === 'sep' ? '<span class="sep"></span>' : `<button type="button" class="tool" data-t="${x[0]}" title="${esc(T[x[0]]?.he || x[1])}"><svg viewBox="0 0 34 20">${ICON[x[0]]}</svg>${esc(x[1])}</button>`).join('');
+for (const b of $('tools').querySelectorAll('.tool')) b.onclick = () => setTool(b.dataset.t);
+$('pres').innerHTML = PRESETS.map(p => `<button type="button" class="pre" data-id="${p.id}">${esc(p.name)}</button>`).join('');
+for (const b of $('pres').querySelectorAll('.pre')) b.onclick = () => loadPreset(PRESETS.find(p => p.id === b.dataset.id));
+function togglePlay() { S.running = !S.running; $('playBtn').textContent = S.running ? 'השהה' : 'הפעל'; }
+$('playBtn').onclick = togglePlay;
+$('resetBtn').onclick = () => rebuild();
+$('undoBtn').onclick = undo;
+$('fitBtn').onclick = fit;
+$('clearBtn').onclick = () => { push(); S.parts = []; S.sel = null; S.chans = []; S.preset = null; rebuild(); syncUI(); };
+$('spanDn').onclick = () => { S.span /= 2; save(); syncChans(); };
+$('spanUp').onclick = () => { S.span *= 2; save(); syncChans(); };
+$('speed').oninput = e => { S.speed = 10 ** +e.target.value; S.dtMax = Math.min(S.dtMax, Math.max(1e-7, S.speed / 600)); syncSpeed(); save(); };
+function syncSpeed() {
+  $('speed').value = Math.log10(S.speed);
+  $('speedOut').textContent = S.speed >= 0.999 ? `${+S.speed.toPrecision(2)}× real` : `${fmt(S.speed, 's')}/s`;
+}
+$('copyJson').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); $('copyJson').textContent = 'הועתק'; } catch { $('json').select(); } };
+$('loadJson').onclick = () => {
+  try {
+    const d = JSON.parse($('json').value);
+    if (!Array.isArray(d.parts)) throw 0;
+    push(); S.parts = d.parts.filter(p => p && T[p.t]); S.nextId = Math.max(0, ...S.parts.map(p => +p.id || 0)) + 1;
+    Object.assign(S, {speed: +d.speed || S.speed, dtMax: +d.dtMax || S.dtMax, span: +d.span || S.span, chans: Array.isArray(d.chans) ? d.chans : [], preset: null, sel: null});
+    prune(); rebuild(); fit(); syncUI();
+  } catch { $('loadJson').textContent = 'JSON לא תקין'; setTimeout(() => $('loadJson').textContent = 'טען מהטקסט', 1500); }
+};
+function syncUI() {
+  for (const b of $('pres').querySelectorAll('.pre')) b.classList.toggle('on', b.dataset.id === S.preset);
+  $('explain').textContent = PRESETS.find(p => p.id === S.preset)?.text || 'מעגל משלכם. בחרו מעגל מוכן כדי לראות הסבר.';
+  syncInsp(); syncChans(); syncSpeed();
+}
+function save() {
+  const d = {parts: S.parts, speed: S.speed, dtMax: S.dtMax, span: S.span, chans: S.chans, preset: S.preset};
+  $('json').value = JSON.stringify(d);
+  try { localStorage.setItem('circuit-lab-v1', $('json').value); } catch {}
+}
+
+// ---------------------------------------------------------------- main loop
+let last = performance.now(), hudT = 0;
+function frame(now) {
+  const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
+  let sim = readSim();
+  if (S.running && eng && net && net.rec.length && !S.err) {
+    const want = S.speed * dtReal;
+    let steps = Math.max(1, Math.ceil(want / S.dtMax));
+    const cap = 1500; if (steps > cap) steps = cap;
+    const dt = want / steps, chunks = Math.min(steps, 12);
+    let done = 0;
+    for (let c = 0; c < chunks && !S.err; c++) {
+      const n = Math.round(steps * (c + 1) / chunks) - done; done += n;
+      if (n <= 0) continue;
+      const st = eng.run(dt, n);
+      if (st === 2) { S.err = 2; break; }
+      sim = readSim(); sample(sim);
+    }
+  }
+  sim = readSim();
+  if (sim && net) wireCurrents(sim);
+  const w = $('warn');
+  const msg = S.err === 2 ? 'המעגל לא פתיר: כנראה קצר על מקור מתח (חוט בין שני ההדקים), או שני מקורות מתח במקביל. תקנו ולחצו "אתחל".'
+    : '';
+  w.textContent = msg; w.style.display = msg ? 'block' : 'none';
+  drawBoard(sim, dtReal);
+  drawScope(sim ? sim.t : 0);
+  if (now - hudT > 120) {
+    hudT = now;
+    $('hud').textContent = sim ? `t = ${fmt(sim.t, 's')}${S.running ? '' : '  (paused)'}` : 'loading engine…';
+    syncMeas(sim); syncChans();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- start
+(async () => {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('circuit-lab-v1') || 'null'); } catch {}
+  try {
+    const bytes = Uint8Array.from(atob(window.ENGINE_WASM), c => c.charCodeAt(0));
+    eng = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+  } catch (err) { $('hud').textContent = 'engine failed to load'; }
+  if (saved && Array.isArray(saved.parts) && saved.parts.length) {
+    S.parts = saved.parts.filter(p => p && T[p.t]); S.nextId = Math.max(0, ...S.parts.map(p => +p.id || 0)) + 1;
+    Object.assign(S, {speed: +saved.speed || 0.01, dtMax: +saved.dtMax || 1e-4, span: +saved.span || 0.05, chans: saved.chans || [], preset: saved.preset || null});
+    prune(); rebuild(); fit(); syncUI();
+  } else loadPreset(PRESETS[0]);
+  setTool('select');
+  window.__lab = {S, PRESETS, loadPreset, readSim, partMeas, toggleSwitch, compile};
+  addEventListener('resize', () => fit());
+  requestAnimationFrame(frame);
+})();
+}
+</script>
+</body>
+</html>
