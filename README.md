@@ -10,7 +10,7 @@ Browser games, native ports, and an electronics project.
 | **Skyward (Rust)** | [`skyward-rs/`](skyward-rs/) | A native version in Rust + SDL2 + OpenGL |
 | **Design Calc** | [`design-calc/index.html`](design-calc/index.html) | Electronics design calculators: buck/boost, RC/RLC filters, LED, transistor switch, E-series dividers, IPC-2221 traces and vias. Exports to Circuit Lab |
 | **Circuit Lab** | [`circuit-lab/web/index.html`](circuit-lab/web/index.html) | A live circuit simulator: draw circuits, watch current flow, measure on a scope. Rust engine in WebAssembly |
-| **PCB Lens** | [`pcb-lens/index.html`](pcb-lens/index.html) | Photograph a circuit board and Claude marks and explains every component (runs inside Claude) |
+| **PCB Lens** | [`pcb-lens/index.html`](pcb-lens/index.html) | Photograph a circuit board: Claude identifies every part, looks for faults, traces a connection between two points and draws a block diagram; BOM as CSV (runs inside Claude) |
 | **ThermoLink** | [`thermolink/`](thermolink/) | A smart temperature sensor from analog circuit to dashboard, in 9 languages (SPICE, Python, C, AVR asm, Verilog, Rust, Go, JS, Make) |
 
 ## Skyward

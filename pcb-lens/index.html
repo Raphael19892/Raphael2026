@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PCB Lens</title>
-<meta name="claude:search" content="PCB Lens identifies the parts on a printed circuit board from a photo. Upload or take a picture of a board and Claude marks each component with a numbered point on the image, says what it is, reads its markings and explains its role on the board. You can zoom into a spot for a closer identification and ask questions about the board. Electronics component identifier, board inspector, reverse engineering helper, in Hebrew.">
+<meta name="claude:search" content="PCB Lens reads a photo of a printed circuit board. Claude marks every component with a numbered pin and a box, reads its markings, links to datasheets and explains its role. Four modes: identify parts (with a deep tile-by-tile scan and zoom on one spot), find faults (burnt parts, bulging capacitors, bad solder joints, with multimeter checks and fixes for a symptom you describe), trace a connection between two points you tap, and draw a block diagram of the board. Supports a second photo of the bottom side, a parts list (BOM) to copy or download as CSV, and questions about the board. Electronics repair and reverse engineering helper, in Hebrew.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -12,11 +12,12 @@
    IDEA: an inspection microscope over a board: the photo is the stage, the parts get reticle pins.
    PICTURE: the board photo itself, large, with numbered pins colour-coded by part family.
    COLOUR and TYPE: solder-mask green field, silkscreen white, copper accent; Heebo + Plex Mono for designators.
-   LAYOUT: stage (photo) beside a parts list with the selected part's card; stacked on phones. */
+   LAYOUT: mode tabs, then stage (photo) beside the mode's panel; stacked on phones. */
 :root{color-scheme:light dark;
 --bg:light-dark(#eef1ec,#0b1110);--panel:light-dark(#ffffff,#131b19);--ink:light-dark(#16201d,#e9eee9);--mute:light-dark(#5a6862,#93a39c);
 --line:light-dark(#d6ddd8,#24302c);--mask:light-dark(#0f4d3c,#0c3a2e);--silk:#f3f0e6;--cu:#d38a3c;--cu-ink:light-dark(#9a5a19,#e8a865);
---ic:#5b8def;--pas:#d38a3c;--con:#9b6bd6;--pwr:#e0525a;--semi:#22a884;--osc:#d6b42a;--oth:#8a9792}
+--ic:#5b8def;--pas:#d38a3c;--con:#9b6bd6;--pwr:#e0525a;--semi:#22a884;--osc:#d6b42a;--oth:#8a9792;
+--hi:#e0525a;--md:#e8903a;--lo:#c9a92a;--probe:#e040fb}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
@@ -24,21 +25,34 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-
 h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:800}
 .top p{margin:6px 0 0;color:#c9d8cf;max-width:60ch}
 .acts{display:flex;flex-wrap:wrap;gap:10px}
-.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
 .btn.cu{background:var(--cu);border-color:var(--cu);color:#1b1208}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px}
 .top .btn:not(.cu){background:transparent;color:var(--silk);border-color:#4c7d6c}
-.btn:focus-visible,.pin:focus-visible,.row:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
-.btn[disabled]{opacity:.55;cursor:default}
-.btn.on{background:var(--silk);color:var(--mask)}
-main{max-width:1320px;margin:0 auto;padding:20px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+.btn:focus-visible,.pin:focus-visible,.row:focus-visible,.tab:focus-visible,.blk:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.btn[disabled],.btn[aria-disabled=true]{opacity:.55;cursor:default}
+.btn.on{background:var(--silk)!important;color:var(--mask)!important}
+main{max-width:1320px;margin:0 auto;padding:16px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+.modes{grid-column:1/-1;display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;overflow-x:auto}
+.tab{flex:1 0 auto;appearance:none;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.tab small{font-weight:400;font-size:12px;color:var(--mute)}
+.tab[aria-selected=true]{background:var(--mask);color:var(--silk)}
+.tab[aria-selected=true] small{color:#c9d8cf}
 .stage{background:var(--mask);border-radius:14px;padding:12px;position:relative}
+.sides{display:flex;gap:6px;margin-bottom:10px}
+.sides[hidden]{display:none}
 .view{position:relative;line-height:0;border-radius:8px;overflow:hidden;background:#06221a}
 .view img,.view svg.demo{width:100%;height:auto;display:block}
-.view.zoom{cursor:crosshair}
-.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;color:#fff;font:600 12px/24px 'IBM Plex Mono',monospace;text-align:center;cursor:pointer;padding:0;box-shadow:0 2px 6px #0008;transition:transform .15s}
-.pin.sel{transform:translate(-50%,-50%) scale(1.35);z-index:3;box-shadow:0 0 0 4px #fff6,0 2px 8px #000a}
-.pin.dim{opacity:.25}
-.scan{position:absolute;inset:0;pointer-events:none;display:none}
+.view.zoom,.view.probe{cursor:crosshair}
+.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;color:#fff;font:600 12px/24px 'IBM Plex Mono',monospace;text-align:center;cursor:pointer;padding:0;box-shadow:0 2px 6px #0008;transition:transform .15s,opacity .15s;z-index:2}
+.pin.flt{border-radius:7px}
+.pin.sel{transform:translate(-50%,-50%) scale(1.35);z-index:4;box-shadow:0 0 0 4px #fff6,0 2px 8px #000a}
+.pin.dim{opacity:.22}
+.pin.np{pointer-events:none}
+.box{position:absolute;border:2px solid #fff;border-radius:4px;pointer-events:none;z-index:1}
+.box.spot{box-shadow:0 0 0 100vmax #0007}
+.mk{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:3px solid var(--probe);background:#0009;color:#fff;font:700 15px/28px 'IBM Plex Mono',monospace;text-align:center;pointer-events:none;z-index:5}
+.scan{position:absolute;inset:0;pointer-events:none;display:none;z-index:6}
 .scan.go{display:block;background:linear-gradient(180deg,transparent 0,#d38a3c55 48%,#f3f0e6aa 50%,#d38a3c55 52%,transparent 100%);background-size:100% 220%;animation:scan 1.8s linear infinite}
 @keyframes scan{from{background-position:0 100%}to{background-position:0 -100%}}
 @media(prefers-reduced-motion:reduce){.scan.go{animation:none;background:#d38a3c22}.pin{transition:none}}
@@ -49,58 +63,140 @@ main{max-width:1320px;margin:0 auto;padding:20px max(3vw,12px) 40px;display:grid
 .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .chip.off{opacity:.45;text-decoration:line-through}
 aside{display:grid;gap:16px}
+aside section[hidden]{display:none}
+section.pane{display:grid;gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .card h2{margin:0 0 6px;font-size:20px;line-height:1.25}
+.card .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .mute{color:var(--mute);font-size:14px}
 .detail .ref{font:600 14px 'IBM Plex Mono',monospace;color:var(--cu-ink)}
 .detail h3{margin:2px 0 10px;font-size:24px;line-height:1.2}
-.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
-.detail dt{color:var(--mute);font-size:14px}.detail dd{margin:0}
+dl.kv{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+dl.kv dt{color:var(--mute);font-size:14px}dl.kv dd{margin:0}
 .mark{font-family:'IBM Plex Mono',monospace;background:light-dark(#f1ede2,#1c2624);padding:1px 6px;border-radius:4px;direction:ltr;unicode-bidi:isolate}
-.list{max-height:520px;overflow:auto;margin:8px -6px 0;padding:0 6px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.list{max-height:480px;overflow:auto;margin:8px -6px 0;padding:0 6px}
 .row{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 4px;font:inherit;color:inherit;cursor:pointer}
 .row:hover,.row.sel{background:light-dark(#f3f6f2,#18221f)}
 .row .n{width:26px;height:26px;border-radius:50%;color:#fff;font:600 12px/26px 'IBM Plex Mono',monospace;text-align:center}
+.row .n.sq{border-radius:6px}
 .row small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
 .conf{font-size:12px;color:var(--mute);white-space:nowrap}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 6px;color:var(--mute);margin-inline-start:4px}
+.fx{padding:10px 4px 14px 4px;border-bottom:1px solid var(--line)}
+.fx dl{margin-top:4px}
+.sev{font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;color:#fff;white-space:nowrap}
+.verdict{margin:6px 0 4px;font-weight:500}
+ol.check{margin:8px 0 0;padding-inline-start:22px}ol.check li{margin:4px 0}
+textarea,.ask input{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical;margin-top:8px}
 .ask{display:flex;gap:8px;margin-top:10px}
-.ask input{flex:1;font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink)}
+.ask input{flex:1;min-height:44px;padding:0 12px}
 .answer{white-space:pre-wrap;margin-top:10px;line-height:1.6}
 .sum{margin:4px 0 0}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
+.pts{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.pt{display:inline-flex;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:10px;padding:6px 12px;font-size:14px}
+.pt b{display:inline-block;width:24px;height:24px;border-radius:50%;border:3px solid var(--probe);text-align:center;line-height:18px;font:700 13px/18px 'IBM Plex Mono',monospace}
+.pt.set{border-style:solid;border-color:var(--probe)}
+.res{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.big{font-size:22px;font-weight:800;margin:0 0 6px}
+.diagram{direction:ltr;margin-top:12px;overflow-x:auto;border-radius:10px;background:light-dark(#f4f7f3,#0f1715)}
+.diagram svg{display:block;direction:ltr;min-width:100%}
+.blk{cursor:pointer}
+.blk rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.blk.sel rect{stroke:var(--cu);stroke-width:3}
+.blk text{fill:var(--ink);font:600 13px Heebo,sans-serif}
+.blk text.c{fill:var(--mute);font:400 11px Heebo,sans-serif}
+.edge{fill:none;stroke:var(--mute);stroke-width:1.6}
+.elab{fill:var(--cu-ink);font:500 11px 'IBM Plex Mono',monospace;paint-order:stroke;stroke:light-dark(#f4f7f3,#0f1715);stroke-width:4px}
 input[type=file]{display:none}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.list{max-height:none}}
-@media(max-width:600px){.top{padding-top:18px}.pin{width:24px;height:24px;font-size:11px;line-height:20px}}
+@media(max-width:600px){.top{padding-top:18px}.pin{width:24px;height:24px;font-size:11px;line-height:20px}.tab{padding:0 10px}.tab small{display:none}}
 </style>
 </head>
 <body>
 <header class="top">
   <div>
     <h1>PCB Lens</h1>
-    <p>מצלמים לוח, ו‑Claude מסמן כל רכיב בתמונה, קורא את הסימון שלו ומסביר מה הוא עושה בלוח.</p>
+    <p>מצלמים לוח, ו‑Claude מזהה כל רכיב, מחפש תקלות, עוקב אחרי חיבורים ומשרטט תרשים בלוקים.</p>
   </div>
   <div class="acts">
     <label class="btn cu" for="file" id="pick">צלם או העלה לוח</label>
-    <button class="btn" id="zoomBtn" type="button" aria-pressed="false">זום על נקודה</button>
-    <button class="btn" id="copyBtn" type="button">העתק רשימה</button>
+    <label class="btn" for="fileB" id="pickB" aria-disabled="true">הוסף צד תחתון</label>
   </div>
   <input type="file" id="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+  <input type="file" id="fileB" accept="image/jpeg,image/png,image/webp" capture="environment" disabled>
 </header>
 
 <main>
+  <nav class="modes" role="tablist" aria-label="מצב">
+    <button class="tab" role="tab" data-m="id" aria-selected="true">זיהוי<small>מה כל רכיב</small></button>
+    <button class="tab" role="tab" data-m="fault" aria-selected="false">תקלות<small>מה שרוף?</small></button>
+    <button class="tab" role="tab" data-m="trace" aria-selected="false">חיבור<small>נקודה A ↔ B</small></button>
+    <button class="tab" role="tab" data-m="blocks" aria-selected="false">בלוקים<small>תרשים הלוח</small></button>
+  </nav>
+
   <section class="stage" aria-label="תמונת הלוח">
+    <div class="sides" id="sides" hidden>
+      <button class="btn sm" type="button" data-s="top">צד עליון</button>
+      <button class="btn sm" type="button" data-s="bottom">צד תחתון</button>
+    </div>
     <div class="view" id="view"></div>
     <div class="status" id="status" aria-live="polite"></div>
     <div class="legend" id="legend"></div>
   </section>
 
   <aside>
-    <div class="card detail" id="detail"></div>
-    <div class="card">
-      <h2 id="boardTitle">רכיבים</h2>
-      <p class="sum" id="boardSum"></p>
-      <div class="list" id="list" role="list"></div>
-    </div>
+    <section class="pane" id="pane-id">
+      <div class="card detail" id="detail"></div>
+      <div class="card">
+        <h2 id="boardTitle">רכיבים</h2>
+        <p class="sum" id="boardSum"></p>
+        <div class="tools">
+          <button class="btn sm" id="deepBtn" type="button">סריקה מעמיקה</button>
+          <button class="btn sm" id="zoomBtn" type="button" aria-pressed="false">זום על נקודה</button>
+          <button class="btn sm" id="csvCopy" type="button">העתק BOM</button>
+          <button class="btn sm" id="csvSave" type="button" hidden>הורד CSV</button>
+        </div>
+        <div class="list" id="list" role="list"></div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-fault" hidden>
+      <div class="card">
+        <h2>מה שרוף?</h2>
+        <p class="mute">Claude בודק את התמונה לרכיבים שרופים, קבלים תפוחים, הלחמות סדוקות או מגושרות, קורוזיה ופסים קרועים. תארו את התקלה כדי לקבל גם סדר בדיקה.</p>
+        <label for="symptom" class="mute">מה הלוח עושה (לא חובה)</label>
+        <textarea id="symptom" placeholder="למשל: הלוח לא נדלק כשמחברים USB, הווסת מתחמם"></textarea>
+        <div class="tools"><button class="btn cu" id="faultBtn" type="button">חפש תקלות</button></div>
+      </div>
+      <div class="card" id="faultOut"></div>
+    </section>
+
+    <section class="pane" id="pane-trace" hidden>
+      <div class="card">
+        <h2>מעקב חיבור</h2>
+        <p class="mute">הקישו על התמונה פעמיים: נקודה A ואז נקודה B (רגל של רכיב, פד או פס). Claude יגיד אם הן מחוברות, דרך מה, ואיך לוודא במולטימטר.</p>
+        <div class="pts"><span class="pt" id="ptA"><b>A</b><span>לא נבחרה</span></span><span class="pt" id="ptB"><b>B</b><span>לא נבחרה</span></span></div>
+        <div class="tools">
+          <button class="btn cu" id="traceBtn" type="button">בדוק חיבור</button>
+          <button class="btn sm" id="traceClr" type="button">נקה נקודות</button>
+        </div>
+        <div id="traceOut"></div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-blocks" hidden>
+      <div class="card">
+        <div class="hd"><h2>תרשים בלוקים</h2><button class="btn sm cu" id="blockBtn" type="button">בנה תרשים</button></div>
+        <p class="mute" id="blockHint">הלוח מחולק לבלוקים לפי תפקיד, עם החיבורים ביניהם. הקישו על בלוק כדי לסמן את הרכיבים שלו בתמונה.</p>
+        <div class="diagram" id="diagram"></div>
+        <div id="blockInfo"></div>
+      </div>
+    </section>
+
     <div class="card">
       <h2>שאל על הלוח</h2>
       <form class="ask" id="askForm">
@@ -124,30 +220,71 @@ const KINDS = {
   other:['אחר', 'var(--oth)']
 };
 const CONF = {high: 'ודאות גבוהה', medium: 'ודאות בינונית', low: 'השערה'};
+const SEV = {high: ['חמור', 'var(--hi)'], medium: ['בינוני', 'var(--md)'], low: ['לבדיקה', 'var(--lo)']};
+const SIDE = {top: 'עליון', bottom: 'תחתון'};
 
 // Sample board, drawn here so the page works before any photo is taken.
+// px = bounding box in the 800x520 drawing; converted to fractions below.
 const DEMO = {
   board: {title: 'לוח לדוגמה: בקר עם USB', summary: 'לוח פיתוח קטן: מיקרו‑בקר עם גביש, ממיר מתח מ‑USB ל‑3.3V, LED, לחצן ופסי פינים. זה ציור לדוגמה; צלמו לוח אמיתי כדי לנתח אותו.'},
   parts: [
-    {ref:'U1', kind:'ic', name:'מיקרו‑בקר (MCU)', marking:'ATMEGA32U4', what:'מעבד קטן עם זיכרון, ADC ו‑USB מובנה, במארז QFN/TQFP של 44 פינים.', role:'המוח של הלוח: מריץ את הקוד ומדבר עם המחשב ב‑USB.', x:.50, y:.44, conf:'high'},
-    {ref:'Y1', kind:'osc', name:'גביש 16MHz', marking:'16.000', what:'גביש קוורץ שנותן תדר מדויק.', role:'שעון לבקר; USB דורש תדר מדויק.', x:.30, y:.44, conf:'high'},
-    {ref:'C1–C2', kind:'passive', name:'קבלי עומס לגביש', marking:'', what:'קבלים קרמיים קטנים, כנראה 18–22pF.', role:'משלימים את מעגל התנודה של הגביש.', x:.30, y:.60, conf:'medium'},
-    {ref:'C3–C6', kind:'passive', name:'קבלי ניתוק (decoupling)', marking:'', what:'קבלים קרמיים 100nF ליד פיני ההזנה.', role:'מסננים רעשים בהזנה של הבקר.', x:.66, y:.30, conf:'medium'},
-    {ref:'J1', kind:'connector', name:'מחבר USB‑C', marking:'', what:'שקע USB‑C להזנה ונתונים.', role:'כניסת 5V מהמחשב וקווי הנתונים D+/D−.', x:.05, y:.44, conf:'high'},
-    {ref:'U2', kind:'power', name:'וסת מתח LDO', marking:'AMS1117‑3.3', what:'וסת לינארי במארז SOT‑223.', role:'מוריד 5V מה‑USB ל‑3.3V יציב.', x:.18, y:.78, conf:'high'},
-    {ref:'C7', kind:'passive', name:'קבל אלקטרוליטי', marking:'10µF 16V', what:'קבל קיבול גבוה עם קוטביות.', role:'מייצב את יציאת הווסת ובולע קפיצות.', x:.35, y:.80, conf:'medium'},
-    {ref:'F1', kind:'power', name:'נתיך מתאפס (PTC)', marking:'', what:'נתיך פולימרי שמתאפס לבד.', role:'מגן על ה‑USB של המחשב מקצר בלוח.', x:.13, y:.25, conf:'medium'},
-    {ref:'D1', kind:'semi', name:'LED', marking:'', what:'נורית LED קטנה במארז 0603.', role:'נורית חיווי שהקוד יכול להדליק.', x:.80, y:.73, conf:'high'},
-    {ref:'R1–R2', kind:'passive', name:'נגדים', marking:'102 / 221', what:'נגדי SMD: 1kΩ ו‑220Ω לפי הקוד המודפס.', role:'הגבלת זרם ל‑LED ומשיכה (pull‑up) לרגל RESET.', x:.69, y:.73, conf:'medium'},
-    {ref:'SW1', kind:'other', name:'לחצן RESET', marking:'', what:'מתג לחיצה טקטילי.', role:'מאתחל את הבקר.', x:.60, y:.78, conf:'high'},
-    {ref:'J2', kind:'connector', name:'פס פינים', marking:'', what:'פינים בפסיעה 2.54mm.', role:'מוציא את רגלי הבקר לחיבור חיישנים ומטריצה.', x:.62, y:.09, conf:'high'}
+    {ref:'U1', kind:'ic', name:'מיקרו‑בקר (MCU)', marking:'ATMEGA32U4', what:'מעבד קטן עם זיכרון, ADC ו‑USB מובנה, במארז TQFP של 44 פינים.', role:'המוח של הלוח: מריץ את הקוד ומדבר עם המחשב ב‑USB.', px:[326,154,148,148], conf:'high'},
+    {ref:'Y1', kind:'osc', name:'גביש 16MHz', marking:'16.000', what:'גביש קוורץ שנותן תדר מדויק.', role:'שעון לבקר; USB דורש תדר מדויק.', px:[204,212,72,32], conf:'high'},
+    {ref:'C1–C2', kind:'passive', name:'קבלי עומס לגביש', marking:'', what:'קבלים קרמיים קטנים, כנראה 18–22pF.', role:'משלימים את מעגל התנודה של הגביש.', px:[208,300,64,24], conf:'medium'},
+    {ref:'C3–C6', kind:'passive', name:'קבלי ניתוק (decoupling)', marking:'', what:'קבלים קרמיים 100nF ליד פיני ההזנה.', role:'מסננים רעשים בהזנה של הבקר.', px:[488,142,54,172], conf:'medium'},
+    {ref:'J1', kind:'connector', name:'מחבר USB‑C', marking:'', what:'שקע USB‑C להזנה ונתונים.', role:'כניסת 5V מהמחשב וקווי הנתונים D+/D−.', px:[10,186,56,84], conf:'high'},
+    {ref:'U2', kind:'power', name:'וסת מתח LDO', marking:'AMS1117-3.3', what:'וסת לינארי במארז SOT‑223.', role:'מוריד 5V מה‑USB ל‑3.3V יציב.', px:[104,356,84,84], conf:'high'},
+    {ref:'C7', kind:'passive', name:'קבל אלקטרוליטי', marking:'10µF 16V', what:'קבל קיבול גבוה עם קוטביות.', role:'מייצב את יציאת הווסת ובולע קפיצות.', px:[248,382,64,64], conf:'medium'},
+    {ref:'F1', kind:'power', name:'נתיך מתאפס (PTC)', marking:'', what:'נתיך פולימרי שמתאפס לבד.', role:'מגן על ה‑USB של המחשב מקצר בלוח.', px:[86,119,36,22], conf:'medium'},
+    {ref:'D1', kind:'semi', name:'LED', marking:'', what:'נורית LED קטנה במארז 0603.', role:'נורית חיווי שהקוד יכול להדליק.', px:[626,370,28,20], conf:'high'},
+    {ref:'R1–R2', kind:'passive', name:'נגדים', marking:'102 / 221', what:'נגדי SMD: 1kΩ ו‑220Ω לפי הקוד המודפס.', role:'הגבלת זרם ל‑LED ומשיכה (pull‑up) לרגל RESET.', px:[540,372,24,40], conf:'medium'},
+    {ref:'SW1', kind:'other', name:'לחצן RESET', marking:'', what:'מתג לחיצה טקטילי.', role:'מאתחל את הבקר.', px:[448,372,64,64], conf:'high'},
+    {ref:'J2', kind:'connector', name:'פס פינים', marking:'', what:'פינים בפסיעה 2.54mm.', role:'מוציא את רגלי הבקר לחיבור חיישנים ומטריצה.', px:[326,30,366,30], conf:'high'}
   ]
 };
+const DEMO_FAULTS = {
+  symptom: 'הלוח לא נדלק כשמחברים USB',
+  verdict: 'דוגמה מוכנה לתקלה "הלוח לא נדלק": החשודים העיקריים הם שרשרת ההזנה, נתיך F1, הווסת U2 והקבל C7.',
+  findings: [
+    {title:'קבל C7 נראה תפוח', severity:'high', ref:'C7', evidence:'בדוגמה: החלק העליון של הקבל בולט ולא שטוח, סימן מוכר לקבל שהתייבש או נפרץ.', check:'מולטימטר במצב התנגדות בין שתי רגלי C7 כשהלוח מנותק: קריאה של כמה אוהם בלבד = קצר.', fix:'להחליף בקבל 10µF, 16V לפחות, באותה קוטביות (הפס על הקבל = מינוס).', px:[280,414]},
+    {title:'נתיך F1 אולי נפתח', severity:'medium', ref:'F1', evidence:'חשד מהתסמין: כשאין הזנה בכלל, הנתיך הוא הנקודה הראשונה בשרשרת.', check:'מצב רציפות (צפצוף) על שני צדי F1 כשהלוח מנותק. PTC תקין ≈ פחות מ‑1Ω.', fix:'אם פתוח, לנתק את הלוח לכמה דקות (PTC מתאפס). אם נשאר פתוח, יש קצר אחריו: לחפש אותו לפני החלפה.', px:[104,130]},
+    {title:'יציאת הווסת U2', severity:'medium', ref:'U2', evidence:'חשד מהתסמין: ווסת שנפגע מקצר ביציאה לא מוציא 3.3V.', check:'מתח DC עם USB מחובר: רגל כניסה ≈ 5V, רגל יציאה (האמצעית/הלשונית) ≈ 3.3V מול GND.', fix:'אם יש 5V בכניסה ו‑0V ביציאה, לבדוק קודם קצר על קו 3.3V ואז להחליף את AMS1117‑3.3.', px:[146,398]},
+    {title:'הלחמה קרה ברגלי J1', severity:'low', ref:'J1', evidence:'מחבר USB שנמשך הרבה נוטה לסדקים בהלחמת רגלי ההזנה.', check:'לבדוק רציפות מרגל VBUS במחבר עד לצד הנתיך.', fix:'לחמם מחדש את רגלי המחבר עם מעט פלקס ובדיל טרי.', px:[38,228]}
+  ],
+  checklist: ['לנתק הכול ולבדוק התנגדות בין 5V ל‑GND ובין 3.3V ל‑GND: קריאה נמוכה מאוד = קצר.', 'לחבר USB ולמדוד 5V אחרי F1.', 'למדוד 3.3V ביציאת U2.', 'אם יש 3.3V ועדיין אין חיים: לבדוק שהגביש Y1 מתנדנד (בסקופ) ושרגל RESET לא תקועה ב‑0.', 'לחפש בעין או במצלמה תרמית רכיב שמתחמם.']
+};
+const DEMO_BLOCKS = {
+  blocks: [
+    {id:'usb', name:'כניסת USB והגנה', desc:'שקע USB‑C ונתיך מתאפס: מביאים 5V ונתונים ומגנים על המחשב.', parts:['J1','F1']},
+    {id:'pwr', name:'ספק 3.3V', desc:'וסת LDO שמוריד 5V ל‑3.3V, עם קבל ייצוב.', parts:['U2','C7']},
+    {id:'clk', name:'שעון', desc:'גביש 16MHz וקבלי העומס שלו.', parts:['Y1','C1–C2']},
+    {id:'mcu', name:'מיקרו‑בקר', desc:'הבקר וקבלי הניתוק שלו.', parts:['U1','C3–C6']},
+    {id:'ui', name:'LED ולחצן', desc:'נורית חיווי עם נגד, לחצן RESET עם pull‑up.', parts:['D1','R1–R2','SW1']},
+    {id:'io', name:'פס פינים', desc:'רגלי הבקר שיוצאות החוצה.', parts:['J2']}
+  ],
+  links: [
+    {from:'usb', to:'pwr', label:'5V'}, {from:'usb', to:'mcu', label:'D+ / D−'}, {from:'pwr', to:'mcu', label:'3.3V'},
+    {from:'clk', to:'mcu', label:'16MHz'}, {from:'mcu', to:'ui', label:'GPIO / RST'}, {from:'mcu', to:'io', label:'GPIO'}
+  ]
+};
+const W = 800, H = 520;
+for (const p of DEMO.parts) {
+  const [x, y, w, h] = p.px;
+  Object.assign(p, {box: [x/W, y/H, w/W, h/H], x: (x + w/2)/W, y: (y + h/2)/H, side: 'top'});
+  delete p.px;
+}
+for (const f of DEMO_FAULTS.findings) { f.x = f.px[0]/W; f.y = f.px[1]/H; f.side = 'top'; delete f.px; }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const S = {data: DEMO, demo: true, file: null, imgEl: null, sel: 0, off: new Set(), zoom: false, busy: false};
-let sample = null;
+const S = {
+  mode: 'id', side: 'top', demo: true,
+  sides: {top: null, bottom: null},        // {file, img, small}
+  data: DEMO, sel: 0, off: new Set(), zoom: false, busy: false,
+  faults: DEMO_FAULTS, fsel: 0, blocks: DEMO_BLOCKS, bsel: -1,
+  pts: [], trace: null
+};
+let sample = null, downloads = null;
 
 function demoSvg() {
   const pins = (x, y, n, dx, dy, w, h) => Array.from({length: n}, (_, i) => `<rect x="${x + i*dx}" y="${y + i*dy}" width="${w}" height="${h}" fill="#c9c9c9"/>`).join('');
@@ -175,32 +312,110 @@ function demoSvg() {
 }
 
 function setStatus(html) { $('status').innerHTML = html; }
+const clamp = n => Math.min(0.985, Math.max(0.015, Number(n) || 0.5));
+const kind = p => KINDS[p.kind] || KINDS.other;
+const kindKey = p => KINDS[p.kind] ? p.kind : 'other';
+const sideOf = o => o?.side === 'bottom' ? 'bottom' : 'top';
+const normRef = r => String(r || '').replace(/\s+/g, '').replace(/[-‐‑‒−—]/g, '–').toLowerCase();
+const partByRef = ref => S.data.parts.findIndex(p => ref && normRef(p.ref) === normRef(ref));
+
+function validBox(b) {
+  if (!Array.isArray(b) || b.length !== 4) return null;
+  const [x, y, w, h] = b.map(Number);
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0 || w > 1 || h > 1) return null;
+  return [Math.max(0, x), Math.max(0, y), Math.min(w, 1 - Math.max(0, x)), Math.min(h, 1 - Math.max(0, y))];
+}
+
+// ---------- stage ----------
+function addPin(v, {x, y, label, color, cls = '', aria, onClick}) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'pin ' + cls;
+  b.style.left = clamp(x) * 100 + '%';
+  b.style.top = clamp(y) * 100 + '%';
+  b.style.background = color;
+  b.textContent = label;
+  b.setAttribute('aria-label', aria);
+  if (onClick) b.onclick = e => { e.stopPropagation(); onClick(); };
+  else b.tabIndex = -1;
+  v.append(b);
+}
+function addBox(v, box, color, spot) {
+  const b = validBox(box);
+  if (!b) return;
+  const d = document.createElement('div');
+  d.className = 'box' + (spot ? ' spot' : '');
+  Object.assign(d.style, {left: b[0]*100 + '%', top: b[1]*100 + '%', width: b[2]*100 + '%', height: b[3]*100 + '%', borderColor: color});
+  v.append(d);
+}
 
 function renderStage() {
   const v = $('view');
   v.innerHTML = '';
   if (S.demo) v.insertAdjacentHTML('beforeend', demoSvg());
-  else v.append(S.imgEl);
+  else v.append(S.sides[S.side].img);
   v.insertAdjacentHTML('beforeend', '<div class="scan" id="scan"></div>');
-  S.data.parts.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pin' + (i === S.sel ? ' sel' : '') + (S.off.has(p.kind) ? ' dim' : '');
-    b.style.left = (clamp(p.x) * 100) + '%';
-    b.style.top = (clamp(p.y) * 100) + '%';
-    b.style.background = kind(p)[1];
-    b.textContent = i + 1;
-    b.setAttribute('aria-label', `${i + 1}: ${p.name}`);
-    b.onclick = e => { e.stopPropagation(); select(i); };
-    v.append(b);
-  });
-  v.classList.toggle('zoom', S.zoom);
+  const here = o => sideOf(o) === S.side;
+  const parts = S.data.parts;
+
+  if (S.mode === 'id') {
+    const p = parts[S.sel];
+    if (p && here(p) && !S.off.has(kindKey(p))) addBox(v, p.box, '#fff', true);
+    parts.forEach((p, i) => here(p) && addPin(v, {x: p.x, y: p.y, label: i + 1, color: kind(p)[1],
+      cls: (i === S.sel ? 'sel' : '') + (S.off.has(kindKey(p)) ? ' dim' : ''), aria: `${i + 1}: ${p.name}`, onClick: () => select(i)}));
+  }
+  if (S.mode === 'fault') {
+    const f = S.faults?.findings?.[S.fsel];
+    const fp = f && parts[partByRef(f.ref)];
+    if (fp && here(fp) && here(f)) addBox(v, fp.box, SEV[f.severity]?.[1] || '#fff', true);
+    (S.faults?.findings || []).forEach((f, i) => here(f) && Number.isFinite(+f.x) && addPin(v, {x: f.x, y: f.y, label: i + 1,
+      color: (SEV[f.severity] || SEV.low)[1], cls: 'flt' + (i === S.fsel ? ' sel' : ''), aria: `תקלה ${i + 1}: ${f.title}`, onClick: () => selectFault(i)}));
+  }
+  if (S.mode === 'trace') {
+    const via = new Set((S.trace?.via_parts || []).map(normRef));
+    parts.forEach((p, i) => {
+      if (!here(p)) return;
+      const on = via.has(normRef(p.ref));
+      if (on) addBox(v, p.box, 'var(--probe)');
+      addPin(v, {x: p.x, y: p.y, label: i + 1, color: kind(p)[1], cls: 'np' + (on ? '' : ' dim'), aria: p.name});
+    });
+    S.pts.forEach((pt, i) => {
+      if (pt.side !== S.side) return;
+      const m = document.createElement('div');
+      m.className = 'mk';
+      m.textContent = 'AB'[i];
+      m.style.left = pt.x * 100 + '%'; m.style.top = pt.y * 100 + '%';
+      v.append(m);
+    });
+  }
+  if (S.mode === 'blocks') {
+    const b = S.blocks?.blocks?.[S.bsel];
+    const inB = new Set((b?.parts || []).map(normRef));
+    parts.forEach((p, i) => {
+      if (!here(p)) return;
+      const on = !b || inB.has(normRef(p.ref));
+      if (b && on) addBox(v, p.box, 'var(--cu)');
+      addPin(v, {x: p.x, y: p.y, label: i + 1, color: kind(p)[1], cls: on ? '' : 'dim', aria: `${i + 1}: ${p.name}`,
+        onClick: () => { const k = blockOfPart(p); if (k >= 0) { S.bsel = k; renderAll(); } }});
+    });
+  }
+  v.classList.toggle('zoom', S.zoom && S.mode === 'id');
+  v.classList.toggle('probe', S.mode === 'trace');
+  $('scan').classList.toggle('go', S.busy);
 }
-const clamp = n => Math.min(0.98, Math.max(0.02, Number(n) || 0.5));
-const kind = p => KINDS[p.kind] || KINDS.other;
+
+function renderSides() {
+  const has = !!S.sides.bottom;
+  $('sides').hidden = !has;
+  for (const b of $('sides').querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.s === S.side);
+    b.setAttribute('aria-pressed', b.dataset.s === S.side);
+  }
+}
 
 function renderLegend() {
-  const used = [...new Set(S.data.parts.map(p => KINDS[p.kind] ? p.kind : 'other'))];
+  if (S.mode !== 'id') { $('legend').innerHTML = ''; return; }
+  const used = [...new Set(S.data.parts.map(kindKey))];
   $('legend').innerHTML = used.map(k => `<button type="button" class="chip${S.off.has(k) ? ' off' : ''}" data-k="${k}" aria-pressed="${!S.off.has(k)}"><i style="background:${KINDS[k][1]}"></i>${KINDS[k][0]}</button>`).join('');
   for (const c of $('legend').querySelectorAll('.chip')) c.onclick = () => {
     const k = c.dataset.k;
@@ -209,14 +424,15 @@ function renderLegend() {
   };
 }
 
+// ---------- identify ----------
 function renderList() {
-  const d = S.data;
+  const d = S.data, two = !!S.sides.bottom;
   $('boardTitle').textContent = d.board?.title || 'רכיבים';
   $('boardSum').textContent = d.board?.summary || '';
-  $('list').innerHTML = d.parts.map((p, i) => S.off.has(KINDS[p.kind] ? p.kind : 'other') ? '' :
+  $('list').innerHTML = d.parts.map((p, i) => S.off.has(kindKey(p)) ? '' :
     `<button type="button" class="row${i === S.sel ? ' sel' : ''}" data-i="${i}" role="listitem">
       <span class="n" style="background:${kind(p)[1]}">${i + 1}</span>
-      <span><b>${esc(p.name)}</b> <span class="mark">${esc(p.ref)}</span><small>${esc(p.role)}</small></span>
+      <span><b>${esc(p.name)}</b> <span class="mark">${esc(p.ref)}</span>${two ? `<span class="tag">${SIDE[sideOf(p)]}</span>` : ''}<small>${esc(p.role)}</small></span>
       <span class="conf">${esc(CONF[p.conf] || '')}</span></button>`).join('');
   for (const r of $('list').querySelectorAll('.row')) r.onclick = () => select(+r.dataset.i);
 }
@@ -224,26 +440,179 @@ function renderList() {
 function renderDetail() {
   const p = S.data.parts[S.sel];
   if (!p) { $('detail').innerHTML = '<h2>אין רכיבים עדיין</h2><p class="mute">צלמו או העלו תמונה של לוח.</p>'; return; }
-  $('detail').innerHTML = `<div class="ref">#${S.sel + 1} · ${esc(p.ref)} · ${esc(kind(p)[0])}</div>
+  const m = String(p.marking || '').trim();
+  const q = encodeURIComponent(m);
+  $('detail').innerHTML = `<div class="ref">#${S.sel + 1} · ${esc(p.ref)} · ${esc(kind(p)[0])}${S.sides.bottom ? ' · צד ' + SIDE[sideOf(p)] : ''}</div>
     <h3>${esc(p.name)}</h3>
-    <dl>${p.marking ? `<dt>סימון</dt><dd><span class="mark">${esc(p.marking)}</span></dd>` : ''}
+    <dl class="kv">${m ? `<dt>סימון</dt><dd><span class="mark">${esc(m)}</span></dd>` : ''}
     <dt>מה זה</dt><dd>${esc(p.what)}</dd>
     <dt>תפקיד בלוח</dt><dd>${esc(p.role)}</dd>
     <dt>ודאות</dt><dd>${esc(CONF[p.conf] || '—')}</dd></dl>
-    ${S.demo ? '<p class="note">זה לוח לדוגמה מצויר. צלמו לוח אמיתי כדי לזהות את הרכיבים שלו.</p>' : '<p class="note">המיקום בתמונה משוער. לזיהוי מדויק של רכיב קטן: זום על נקודה, ואז הקישו עליו.</p>'}`;
+    ${m.length >= 3 ? `<div class="links"><a class="btn sm" target="_blank" rel="noopener" href="https://octopart.com/search?q=${q}">חפש ב‑Octopart</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}+datasheet">דף נתונים (Google)</a></div>` : ''}
+    ${S.demo ? '<p class="note">זה לוח לדוגמה מצויר. צלמו לוח אמיתי כדי לזהות את הרכיבים שלו.</p>' : '<p class="note">המסגרת והמיקום משוערים. לרכיב קטן: זום על נקודה, ואז הקישו עליו.</p>'}`;
 }
 
-function renderAll() { renderStage(); renderLegend(); renderList(); renderDetail(); }
-function select(i) { S.sel = i; renderAll(); }
+// ---------- faults ----------
+function selectFault(i) {
+  S.fsel = i;
+  const f = S.faults?.findings?.[i];
+  if (f && sideOf(f) !== S.side && S.sides.bottom) S.side = sideOf(f);
+  renderAll();
+}
+function renderFaults() {
+  const F = S.faults, o = $('faultOut');
+  if (!F) { o.innerHTML = '<h2>ממצאים</h2><p class="mute">עדיין לא נבדק. לחצו "חפש תקלות".</p>'; return; }
+  const fs = F.findings || [];
+  o.innerHTML = `<h2>ממצאים</h2>${F.symptom ? `<p class="mute">תסמין: ${esc(F.symptom)}</p>` : ''}
+    <p class="verdict">${esc(F.verdict || '')}</p>
+    ${fs.length ? '' : '<p class="mute">לא נמצאו תקלות שנראות בתמונה.</p>'}
+    <div class="list" id="flist">${fs.map((f, i) => {
+      const sv = SEV[f.severity] || SEV.low;
+      return `<button type="button" class="row${i === S.fsel ? ' sel' : ''}" data-i="${i}">
+        <span class="n sq" style="background:${sv[1]}">${i + 1}</span>
+        <span><b>${esc(f.title)}</b> ${f.ref ? `<span class="mark">${esc(f.ref)}</span>` : ''}</span>
+        <span class="sev" style="background:${sv[1]}">${sv[0]}</span></button>
+        ${i === S.fsel ? `<div class="fx"><dl class="kv"><dt>למה</dt><dd>${esc(f.evidence)}</dd><dt>בדיקה</dt><dd>${esc(f.check)}</dd><dt>תיקון</dt><dd>${esc(f.fix)}</dd></dl></div>` : ''}`;
+    }).join('')}</div>
+    ${(F.checklist || []).length ? `<h2 style="margin-top:16px">סדר בדיקה</h2><ol class="check">${F.checklist.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+    <p class="note">${S.demo ? 'אלה ממצאים מוכנים ללוח הדוגמה. בלוח אמיתי Claude מסתכל על התמונה שלכם.' : 'מה שלא רואים בתמונה הוא חשד בלבד. בדקו במולטימטר לפני שמחליפים רכיב, ועבדו על לוח מנותק מחשמל כשמודדים התנגדות.'}</p>`;
+  for (const r of o.querySelectorAll('.row')) r.onclick = () => selectFault(+r.dataset.i);
+}
 
-const PROMPT = `You are an expert electronics engineer looking at a photo of a printed circuit board.
+// ---------- trace ----------
+function renderTrace() {
+  ['ptA', 'ptB'].forEach((id, i) => {
+    const pt = S.pts[i];
+    $(id).classList.toggle('set', !!pt);
+    $(id).lastElementChild.textContent = pt ? (S.sides.bottom ? 'צד ' + SIDE[pt.side] : 'נבחרה') : 'לא נבחרה';
+  });
+  const t = S.trace, o = $('traceOut');
+  if (!t) { o.innerHTML = ''; return; }
+  const V = {yes: ['מחוברות ישירות', 'var(--semi)'], through_parts: ['מחוברות דרך רכיבים', 'var(--md)'], no: ['לא מחוברות', 'var(--hi)'], unsure: ['לא ברור מהתמונה', 'var(--oth)']}[t.connected] || ['לא ברור מהתמונה', 'var(--oth)'];
+  o.innerHTML = `<div class="res"><p class="big" style="color:${V[1]}">${V[0]}</p>
+    <dl class="kv">${t.signal ? `<dt>אות</dt><dd><span class="mark">${esc(t.signal)}</span></dd>` : ''}
+    <dt>מסלול</dt><dd>${esc(t.path)}</dd>
+    ${(t.via_parts || []).length ? `<dt>דרך</dt><dd>${t.via_parts.map(r => `<span class="mark">${esc(r)}</span>`).join(' ')}</dd>` : ''}
+    <dt>אימות</dt><dd>${esc(t.verify)}</dd>
+    <dt>ודאות</dt><dd>${esc(CONF[t.conf] || '—')}</dd></dl></div>`;
+}
+
+// ---------- blocks ----------
+function blockOfPart(p) {
+  const r = normRef(p.ref);
+  return (S.blocks?.blocks || []).findIndex(b => (b.parts || []).some(x => normRef(x) === r));
+}
+function wrap(s, n) {
+  const words = String(s || '').split(/\s+/), lines = [''];
+  for (const w of words) {
+    const cur = lines[lines.length - 1];
+    if (cur && (cur + ' ' + w).length > n) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
+  }
+  return lines.slice(0, 2).map((l, i, a) => i === 1 && words.join(' ').length > a.join(' ').length ? l.slice(0, n - 1) + '…' : l);
+}
+function renderBlocks() {
+  const B = S.blocks;
+  if (!B?.blocks?.length) { $('diagram').innerHTML = ''; $('blockInfo').innerHTML = ''; return; }
+  const bl = B.blocks, idx = new Map(bl.map((b, i) => [String(b.id), i]));
+  const links = (B.links || []).filter(l => idx.has(String(l.from)) && idx.has(String(l.to)) && l.from !== l.to);
+  // Columns by longest path from the inputs (bounded, so cycles cannot run away).
+  const depth = bl.map(() => 0);
+  for (let k = 0; k < bl.length; k++) for (const l of links) {
+    const a = idx.get(String(l.from)), b = idx.get(String(l.to));
+    if (depth[b] < depth[a] + 1) depth[b] = Math.min(bl.length - 1, depth[a] + 1);
+  }
+  const cols = [];
+  bl.forEach((b, i) => (cols[depth[i]] ||= []).push(i));
+  const used = cols.filter(Boolean);
+  const bw = 156, bh = 58, gx = 74, gy = 22, pad = 16;
+  const pos = [];
+  const maxRows = Math.max(...used.map(c => c.length));
+  const hgt = pad * 2 + maxRows * bh + (maxRows - 1) * gy;
+  used.forEach((c, ci) => {
+    const colH = c.length * bh + (c.length - 1) * gy, top = (hgt - colH) / 2;
+    c.forEach((i, ri) => pos[i] = {x: pad + ci * (bw + gx), y: top + ri * (bh + gy)});
+  });
+  const wid = pad * 2 + used.length * bw + (used.length - 1) * gx;
+  const edges = links.map(l => {
+    const a = pos[idx.get(String(l.from))], b = pos[idx.get(String(l.to))];
+    let d, lx, ly;
+    if (b.x > a.x) {
+      const x1 = a.x + bw, y1 = a.y + bh / 2, x2 = b.x - 4, y2 = b.y + bh / 2, mx = (x1 + x2) / 2;
+      d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`; lx = mx; ly = (y1 + y2) / 2 - 5;
+    } else {
+      const x1 = a.x + bw / 2, y1 = a.y + bh, x2 = b.x + bw / 2, y2 = b.y + bh + 4;
+      d = `M${x1} ${y1} C${x1} ${y1 + 40} ${x2} ${y2 + 40} ${x2} ${y2}`; lx = (x1 + x2) / 2; ly = Math.max(y1, y2) + 32;
+    }
+    return `<path class="edge" d="${d}" marker-end="url(#ah)"/>${l.label ? `<text class="elab" x="${lx}" y="${ly}" text-anchor="middle">${esc(String(l.label).slice(0, 22))}</text>` : ''}`;
+  }).join('');
+  const boxes = bl.map((b, i) => {
+    const {x, y} = pos[i], ln = wrap(b.name, 18), n = (b.parts || []).length;
+    return `<g class="blk${i === S.bsel ? ' sel' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(b.name)}">
+      <rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="10"/>
+      ${ln.map((l, k) => `<text x="${x + bw / 2}" y="${y + (ln.length === 1 ? 26 : 19) + k * 16}" text-anchor="middle">${esc(l)}</text>`).join('')}
+      <text class="c" x="${x + bw / 2}" y="${y + bh - 8}" text-anchor="middle">${n} רכיבים</text></g>`;
+  }).join('');
+  $('diagram').innerHTML = `<svg viewBox="0 0 ${wid} ${hgt + 40}" width="${wid}" height="${hgt + 40}" role="group" aria-label="תרשים בלוקים">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>${edges}${boxes}</svg>`;
+  for (const g of $('diagram').querySelectorAll('.blk')) {
+    const go = () => { S.bsel = S.bsel === +g.dataset.i ? -1 : +g.dataset.i; renderAll(); };
+    g.onclick = go;
+    g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  }
+  const b = bl[S.bsel];
+  $('blockInfo').innerHTML = b ? `<div class="res"><h3 style="margin:0 0 4px">${esc(b.name)}</h3><p style="margin:0">${esc(b.desc)}</p>
+    <p class="mute" style="margin:6px 0 0">${(b.parts || []).map(r => `<span class="mark">${esc(r)}</span>`).join(' ')}</p></div>` : '<p class="note">הקישו על בלוק כדי לראות את הרכיבים שלו בתמונה.</p>';
+}
+
+function renderPanes() {
+  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.m === S.mode);
+  for (const m of ['id', 'fault', 'trace', 'blocks']) $('pane-' + m).hidden = m !== S.mode;
+}
+
+function renderAll() {
+  renderPanes(); renderSides(); renderStage(); renderLegend();
+  if (S.mode === 'id') { renderList(); renderDetail(); }
+  if (S.mode === 'fault') renderFaults();
+  if (S.mode === 'trace') renderTrace();
+  if (S.mode === 'blocks') renderBlocks();
+}
+function select(i) {
+  S.sel = i;
+  const p = S.data.parts[i];
+  if (p && sideOf(p) !== S.side && S.sides.bottom) S.side = sideOf(p);
+  renderAll();
+}
+
+for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
+  S.mode = t.dataset.m;
+  S.zoom = false; $('zoomBtn').classList.remove('on'); $('zoomBtn').setAttribute('aria-pressed', 'false');
+  renderAll();
+  const hint = {
+    id: S.demo ? 'זה לוח לדוגמה. <b>צלמו או העלו לוח</b> כדי לזהות את הרכיבים שלו.' : 'הקישו על נקודה או על שורה ברשימה.',
+    fault: 'תארו מה הלוח עושה ולחצו <b>חפש תקלות</b>.',
+    trace: S.demo ? 'מעקב חיבור עובד על תמונה אמיתית. <b>צלמו או העלו לוח</b>.' : 'הקישו על <b>נקודה A</b> בתמונה.',
+    blocks: S.blocks ? 'הקישו על בלוק בתרשים.' : 'לחצו <b>בנה תרשים</b>.'
+  }[S.mode];
+  if (!S.busy) setStatus(hint);
+};
+for (const b of $('sides').querySelectorAll('button')) b.onclick = () => { S.side = b.dataset.s; renderAll(); };
+
+// ---------- Claude calls ----------
+const PART_SCHEMA = `{"ref":"designator printed on the silkscreen, or a sensible one like U1/C3","kind":"ic|passive|connector|power|semi|osc|other","name":"short Hebrew name","marking":"text you can actually read on the part, else empty","what":"one Hebrew sentence: what the component is (type, package, value)","role":"one Hebrew sentence: what it does on THIS board","x":0.0,"y":0.0,"box":[0.0,0.0,0.0,0.0],"conf":"high|medium|low"}`;
+const POS_RULES = `x and y are the CENTRE of the part, and box is [left, top, width, height] of the part's outline, all as fractions of the image width and height (0 = left/top, 1 = right/bottom). Be careful with positions; the box should hug the part body.
+kind: power = regulators, converters, fuses, protection; semi = diodes, transistors, MOSFETs, LEDs; osc = crystals and oscillators.
+Never invent a marking you cannot read; say in "what" when a part is a guess.`;
+const PROMPT = side => `You are an expert electronics engineer looking at a photo of the ${side === 'bottom' ? 'BOTTOM' : 'top'} side of a printed circuit board.
 Identify the components you can see. Reply with ONLY a JSON object, all human-readable text in Hebrew (part numbers, values and designators stay as printed):
 {"board":{"title":"short Hebrew title of what this board is","summary":"2-3 Hebrew sentences: what the board does, how it is powered, notable features"},
- "parts":[{"ref":"designator printed on the silkscreen, or a sensible one like U1/C3","kind":"ic|passive|connector|power|semi|osc|other","name":"short Hebrew name","marking":"text you can actually read on the part, else empty","what":"one Hebrew sentence: what the component is (type, package, value)","role":"one Hebrew sentence: what it does on THIS board","x":0.0,"y":0.0,"conf":"high|medium|low"}]}
-x and y are the CENTRE of the part as fractions of the image width and height (0 = left/top, 1 = right/bottom). Be careful with positions.
-List up to 25 parts, most important first (ICs, connectors, power parts, crystals, then passives). Group many identical small passives into one entry placed at a representative one (ref like "C3–C9").
-kind: power = regulators, converters, fuses, protection; semi = diodes, transistors, MOSFETs, LEDs; osc = crystals and oscillators.
-Never invent a marking you cannot read; say in "what" when a part is a guess. If the image is not a circuit board, return {"board":{"title":"לא זוהה לוח","summary":"explain in Hebrew"},"parts":[]}.`;
+ "parts":[${PART_SCHEMA}]}
+${POS_RULES}
+List up to 30 parts, most important first (ICs, connectors, power parts, crystals, then passives). Group many identical small passives into one entry placed at a representative one (ref like "C3–C9") with a box around the group.
+If the image is not a circuit board, return {"board":{"title":"לא זוהה לוח","summary":"explain in Hebrew"},"parts":[]}.`;
+const TILE_PROMPT = (known) => `This image is a magnified CROP of part of a printed circuit board photo. Identify components inside it that are not in this already-found list: ${known}.
+Reply with ONLY JSON, human text in Hebrew: {"parts":[${PART_SCHEMA}]}
+${POS_RULES}
+Positions are relative to THIS crop. Skip parts cut off by the crop edge. Read small markings carefully (SMD resistor codes, top-marks). Up to 15 parts; empty list if nothing new.`;
 
 const ERR = {
   not_granted: 'לא ניתן אישור לשימוש ב‑Claude בעמוד הזה.', rate_limited: 'יותר מדי בקשות כרגע. נסו שוב בעוד רגע.',
@@ -256,41 +625,133 @@ const errText = e => ERR[e?.code] || 'משהו השתבש. נסו שוב.';
 function busy(on, msg) {
   S.busy = on;
   $('scan')?.classList.toggle('go', on);
-  for (const id of ['askBtn', 'zoomBtn']) $(id).disabled = on;
+  for (const id of ['askBtn', 'zoomBtn', 'deepBtn', 'faultBtn', 'traceBtn', 'blockBtn']) $(id).disabled = on;
   if (msg) setStatus(msg);
 }
+const needLive = () => { if (!sample) { setStatus('הניתוח עובד כשהעמוד פתוח בתוך Claude.'); return true; } return false; };
 
-async function analyse(file) {
-  if (!sample) { setStatus('הניתוח עובד כשהעמוד פתוח בתוך Claude.'); return; }
-  busy(true, '<b>מנתח את הלוח…</b> זה לוקח בדרך כלל 20–60 שניות.');
+// A copy of the photo no larger than ~2000px, so two sides fit in one request.
+async function small(side) {
+  const s = S.sides[side];
+  if (s.small) return s.small;
+  const bmp = await createImageBitmap(s.file);
+  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  s.small = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  return s.small;
+}
+async function photos() {
+  const out = [await small('top')];
+  if (S.sides.bottom) out.push(await small('bottom'));
+  return out;
+}
+const sidesNote = () => S.sides.bottom ? 'Image 1 is the TOP side, image 2 is the BOTTOM side of the same board (the bottom photo is mirrored relative to the top).' : 'The image is the top side of the board.';
+const partsCtx = () => JSON.stringify(S.data.parts.map(({ref, name, marking, side}) => ({ref, name, marking, side: sideOf({side})})));
+
+function cleanPart(p, side, map) {
+  const m = map || (v => v);
+  const box = validBox(p.box);
+  const [x, y] = m([Number(p.x), Number(p.y)]);
+  return {...p, side, x, y, box: box ? [...m([box[0], box[1]]), box[2] * (map ? TILE : 1), box[3] * (map ? TILE : 1)] : null};
+}
+
+async function analyse(side) {
+  if (needLive()) return;
+  busy(true, `<b>מנתח את הצד ה${SIDE[side]}…</b> זה לוקח בדרך כלל 20–60 שניות.`);
   try {
-    const out = await sample.json(PROMPT, {images: [file]});
-    const parts = Array.isArray(out?.parts) ? out.parts.filter(p => p && p.name) : [];
-    S.data = {board: out?.board || {}, parts};
-    S.sel = 0; S.off.clear();
+    const out = await sample.json(PROMPT(side), {images: [await small(side)]});
+    const parts = (Array.isArray(out?.parts) ? out.parts : []).filter(p => p && p.name).map(p => cleanPart(p, side));
+    if (side === 'top') {
+      S.data = {board: out?.board || {}, parts};
+      S.faults = null; S.blocks = null; S.bsel = -1; S.trace = null;
+    } else {
+      S.data.parts = S.data.parts.filter(p => sideOf(p) !== 'bottom').concat(parts);
+    }
+    S.sel = S.data.parts.findIndex(p => sideOf(p) === side); if (S.sel < 0) S.sel = 0;
+    S.off.clear();
     renderAll();
-    setStatus(parts.length ? `זוהו <b>${parts.length}</b> רכיבים. הקישו על נקודה או על שורה ברשימה.` : esc(out?.board?.summary || 'לא זוהו רכיבים.'));
+    setStatus(parts.length ? `זוהו <b>${parts.length}</b> רכיבים בצד ה${SIDE[side]}. לרכיבים קטנים שפוספסו: <b>סריקה מעמיקה</b>.` : esc(out?.board?.summary || 'לא זוהו רכיבים.'));
   } catch (e) { setStatus(esc(errText(e))); }
   busy(false);
+}
+
+// Deep scan: four overlapping quarters of the full-resolution photo, each read
+// at higher magnification, mapped back to whole-image coordinates and merged.
+const TILE = 0.6;
+$('deepBtn').onclick = async () => {
+  if (S.demo) { setStatus('סריקה מעמיקה עובדת על תמונה אמיתית. צלמו או העלו לוח קודם.'); return; }
+  if (needLive()) return;
+  const side = S.side;
+  const bmp = await createImageBitmap(S.sides[side].file).catch(() => null);
+  if (!bmp) { setStatus('לא הצלחתי לקרוא את התמונה.'); return; }
+  let added = 0, done = 0;
+  busy(true);
+  for (const [ox, oy] of [[0, 0], [1 - TILE, 0], [0, 1 - TILE], [1 - TILE, 1 - TILE]]) {
+    setStatus(`<b>סריקה מעמיקה: אזור ${done + 1} מתוך 4…</b> נמצאו עד עכשיו ${added} רכיבים חדשים.`);
+    const sw = Math.round(bmp.width * TILE), sh = Math.round(bmp.height * TILE);
+    const k = Math.min(1, 1800 / Math.max(sw, sh));
+    const c = document.createElement('canvas');
+    c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    c.getContext('2d').drawImage(bmp, Math.round(ox * bmp.width), Math.round(oy * bmp.height), sw, sh, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    const known = S.data.parts.filter(p => sideOf(p) === side).map(p => p.ref + (p.marking ? ` (${p.marking})` : '')).join(', ') || 'none';
+    try {
+      const out = await sample.json(TILE_PROMPT(known), {images: [blob]});
+      for (const raw of (Array.isArray(out?.parts) ? out.parts : [])) {
+        if (!raw?.name) continue;
+        const p = cleanPart(raw, side, ([x, y]) => [ox + x * TILE, oy + y * TILE]);
+        const dup = S.data.parts.some(q => sideOf(q) === side && (
+          (normRef(q.ref) && normRef(q.ref) === normRef(p.ref) && normRef(p.ref) !== '?') ||
+          Math.hypot(q.x - p.x, q.y - p.y) < 0.035));
+        if (!dup) { S.data.parts.push(p); added++; }
+      }
+      done++;
+      renderAll();
+    } catch (e) {
+      setStatus(`הסריקה נעצרה באזור ${done + 1}: ${esc(errText(e))} נשמרו ${added} רכיבים חדשים.`);
+      busy(false); return;
+    }
+  }
+  busy(false);
+  setStatus(`סריקה מעמיקה הסתיימה: נוספו <b>${added}</b> רכיבים. סה"כ ${S.data.parts.length}.`);
+};
+
+function loadSide(side, f) {
+  const img = new Image();
+  img.alt = side === 'top' ? 'הצד העליון של הלוח' : 'הצד התחתון של הלוח';
+  img.src = URL.createObjectURL(f);
+  return img.decode().catch(() => {}).then(() => { S.sides[side] = {file: f, img, small: null}; });
 }
 
 $('file').onchange = async () => {
   const f = $('file').files[0];
   $('file').value = '';
   if (!f) return;
-  const img = new Image();
-  img.alt = 'הלוח שצולם';
-  img.src = URL.createObjectURL(f);
-  await img.decode().catch(() => {});
-  S.file = f; S.imgEl = img; S.demo = false;
+  await loadSide('top', f);
+  S.sides.bottom = null; S.side = 'top'; S.demo = false;
   S.data = {board: {title: 'מנתח…', summary: ''}, parts: []};
-  S.sel = 0; $('answer').textContent = '';
+  S.faults = null; S.blocks = null; S.trace = null; S.pts = []; S.sel = 0; S.fsel = 0; S.bsel = -1;
+  $('answer').textContent = '';
+  $('pickB').removeAttribute('aria-disabled'); $('fileB').disabled = false;
+  if (S.mode !== 'id') S.mode = 'id';
   renderAll();
-  analyse(f);
+  analyse('top');
 };
+$('fileB').onchange = async () => {
+  const f = $('fileB').files[0];
+  $('fileB').value = '';
+  if (!f || S.demo) return;
+  await loadSide('bottom', f);
+  S.side = 'bottom'; S.trace = null; S.pts = S.pts.filter(p => p.side === 'top');
+  $('pickB').textContent = 'החלף צד תחתון';
+  renderAll();
+  analyse('bottom');
+};
+$('pickB').onclick = e => { if ($('pickB').getAttribute('aria-disabled') === 'true') { e.preventDefault(); setStatus('קודם צלמו את הצד העליון, ואז אפשר להוסיף את התחתון.'); } };
 
-// Zoom: crop a square around the tapped point from the full-resolution photo
-// and ask about that one spot, so small markings are readable.
+// Zoom: crop a square around the tapped point from the full-resolution photo.
 $('zoomBtn').onclick = () => {
   if (S.demo) { setStatus('זום עובד על תמונה אמיתית. צלמו או העלו לוח קודם.'); return; }
   S.zoom = !S.zoom;
@@ -299,12 +760,9 @@ $('zoomBtn').onclick = () => {
   $('view').classList.toggle('zoom', S.zoom);
   setStatus(S.zoom ? 'הקישו על הרכיב שרוצים לזהות.' : '');
 };
-$('view').addEventListener('click', async e => {
-  if (!S.zoom || S.busy || S.demo || !sample) return;
-  const r = $('view').getBoundingClientRect();
-  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+async function zoomAt(fx, fy) {
   S.zoom = false; $('zoomBtn').classList.remove('on'); $('zoomBtn').setAttribute('aria-pressed', 'false');
-  const bmp = await createImageBitmap(S.file).catch(() => null);
+  const bmp = await createImageBitmap(S.sides[S.side].file).catch(() => null);
   if (!bmp) { setStatus('לא הצלחתי לקרוא את התמונה.'); return; }
   const side = Math.round(Math.min(bmp.width, bmp.height) * 0.22);
   const sx = Math.max(0, Math.min(bmp.width - side, Math.round(fx * bmp.width - side / 2)));
@@ -318,39 +776,162 @@ $('view').addEventListener('click', async e => {
     const p = await sample.json(`This is a close-up crop of a circuit board. Identify the single component at the CENTRE of the image and read its markings carefully (decode SMD resistor/capacitor codes and top-marks if you can).
 Reply with ONLY JSON, human text in Hebrew: {"ref":"designator if printed, else ?","kind":"ic|passive|connector|power|semi|osc|other","name":"short Hebrew name","marking":"exact text read, else empty","what":"Hebrew: type, package, value, and the likely exact part if the marking allows","role":"Hebrew: its likely job on a board like this","conf":"high|medium|low"}`, {images: [blob]});
     if (!p?.name) throw {code: 'invalid_json'};
-    S.data.parts.push({...p, x: fx, y: fy});
+    S.data.parts.push({...p, x: fx, y: fy, box: null, side: S.side});
     select(S.data.parts.length - 1);
     setStatus(`נוסף רכיב <b>#${S.data.parts.length}</b> מהזום.`);
   } catch (err) { setStatus(esc(errText(err))); }
   busy(false);
+}
+
+$('view').addEventListener('click', e => {
+  if (S.busy) return;
+  const r = $('view').getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  if (S.mode === 'id' && S.zoom && !S.demo && sample) return zoomAt(fx, fy);
+  if (S.mode === 'trace') {
+    if (S.demo) { setStatus('מעקב חיבור עובד על תמונה אמיתית. <b>צלמו או העלו לוח</b>.'); return; }
+    if (S.pts.length >= 2) S.pts = [];
+    S.pts.push({side: S.side, x: fx, y: fy});
+    S.trace = null;
+    renderAll();
+    setStatus(S.pts.length === 1 ? 'עכשיו הקישו על <b>נקודה B</b>.' + (S.sides.bottom ? ' אפשר לעבור לצד השני.' : '') : 'לחצו <b>בדוק חיבור</b>.');
+  }
 });
 
+// Faults
+$('faultBtn').onclick = async () => {
+  const sym = $('symptom').value.trim();
+  if (S.demo) { S.faults = DEMO_FAULTS; S.fsel = 0; renderAll(); setStatus('בלוח לדוגמה מוצגים ממצאים מוכנים. <b>צלמו לוח אמיתי</b> כדי לבדוק אותו.'); return; }
+  if (needLive()) return;
+  busy(true, '<b>מחפש תקלות…</b> Claude בוחן כל רכיב והלחמה.');
+  try {
+    const out = await sample.json(`You are an experienced electronics repair technician inspecting photos of a circuit board. ${sidesNote()}
+Symptom reported by the owner: ${sym ? JSON.stringify(sym) : 'none given'}.
+Parts already identified (JSON): ${partsCtx()}
+Look for VISIBLE faults: burnt or discoloured parts or board, bulging/leaking capacitors, cracked or missing parts, cold, cracked or bridged solder joints, lifted pads, corrosion, damaged traces, reversed polarity. Then use the symptom to name likely suspects.
+Reply with ONLY JSON, human text in Hebrew:
+{"verdict":"1-2 Hebrew sentences: overall state and the most likely cause","findings":[{"title":"short Hebrew title","severity":"high|medium|low","ref":"designator from the list or empty","side":"top|bottom","x":0.0,"y":0.0,"evidence":"what in the photo shows it; if it is only suspected from the symptom say so","check":"how to verify with a multimeter: mode, where to put the probes, the expected reading","fix":"what to do"}],"checklist":["ordered Hebrew diagnostic steps for this symptom on this board"]}
+x,y = location on that side's image as fractions (0..1). Up to 8 findings, most serious first. Suspicions without visual evidence must be severity medium or low. Do not invent damage you cannot see. If nothing is visibly wrong say so in verdict and keep findings for real suspects only.`, {images: await photos()});
+    S.faults = {symptom: sym, verdict: out?.verdict || '', findings: (Array.isArray(out?.findings) ? out.findings : []).filter(f => f?.title).map(f => ({...f, side: sideOf(f)})), checklist: Array.isArray(out?.checklist) ? out.checklist.map(String) : []};
+    S.fsel = 0;
+    if (S.faults.findings[0] && S.sides.bottom) S.side = sideOf(S.faults.findings[0]);
+    renderAll();
+    setStatus(S.faults.findings.length ? `נמצאו <b>${S.faults.findings.length}</b> ממצאים. הקישו על ממצא כדי לראות איפה הוא ואיך לבדוק אותו.` : 'לא נמצאו תקלות שנראות בתמונה. ראו את סדר הבדיקה.');
+  } catch (e) { setStatus(esc(errText(e))); }
+  busy(false);
+};
+
+// Trace: draw A and B on copies of the photos and ask how they connect.
+async function annotated(side) {
+  const bmp = await createImageBitmap(await small(side));
+  const c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext('2d');
+  g.drawImage(bmp, 0, 0);
+  const r = Math.max(14, Math.round(c.width * 0.018));
+  S.pts.forEach((p, i) => {
+    if (p.side !== side) return;
+    const x = p.x * c.width, y = p.y * c.height;
+    g.lineWidth = Math.max(3, r / 4); g.strokeStyle = '#ff00ff';
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    g.font = `bold ${Math.round(r * 1.6)}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'bottom';
+    g.lineWidth = Math.max(3, r / 3); g.strokeStyle = '#000'; g.strokeText('AB'[i], x + r, y - r * 0.6);
+    g.fillStyle = '#ff00ff'; g.fillText('AB'[i], x + r, y - r * 0.6);
+  });
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+}
+$('traceBtn').onclick = async () => {
+  if (S.demo) { setStatus('מעקב חיבור עובד על תמונה אמיתית. <b>צלמו או העלו לוח</b>.'); return; }
+  if (S.pts.length < 2) { setStatus('הקישו קודם על שתי נקודות בתמונה: A ואז B.'); return; }
+  if (needLive()) return;
+  busy(true, '<b>עוקב אחרי הפסים…</b>');
+  try {
+    const imgs = [await annotated('top')];
+    if (S.sides.bottom) imgs.push(await annotated('bottom'));
+    const out = await sample.json(`You are an electronics engineer tracing copper on circuit board photos. ${sidesNote()}
+Two points are marked with magenta circles labelled A and B${S.sides.bottom ? ' (they may be on different sides)' : ''}.
+Parts already identified (JSON): ${partsCtx()}
+Follow the visible traces, pours, vias and pads. Decide whether A and B are on the same copper net, connected only through components, or not connected.
+Reply with ONLY JSON, human text in Hebrew:
+{"connected":"yes|through_parts|no|unsure","path":"Hebrew: the route from A to B (traces, vias, which pins)","signal":"likely net name or function, e.g. GND, 3.3V, SDA; empty if unknown","via_parts":["designators of parts on the path"],"verify":"Hebrew: how to confirm with a multimeter in continuity/resistance mode, board unpowered","conf":"high|medium|low"}
+Use "unsure" if the copper is hidden (inner layers, under parts) and say what is hidden.`, {images: imgs});
+    S.trace = {...out, via_parts: Array.isArray(out?.via_parts) ? out.via_parts.map(String) : []};
+    renderAll();
+    setStatus('התוצאה מוצגת בפאנל. רכיבים בדרך מסומנים בתמונה.');
+  } catch (e) { setStatus(esc(errText(e))); }
+  busy(false);
+};
+$('traceClr').onclick = () => { S.pts = []; S.trace = null; renderAll(); setStatus('הקישו על <b>נקודה A</b> בתמונה.'); };
+
+// Blocks
+$('blockBtn').onclick = async () => {
+  if (S.demo) { S.blocks = DEMO_BLOCKS; S.bsel = -1; renderAll(); setStatus('זה תרשים מוכן ללוח הדוגמה. <b>צלמו לוח אמיתי</b> כדי לבנות תרשים שלו.'); return; }
+  if (needLive()) return;
+  if (!S.data.parts.length) { setStatus('צריך קודם לזהות רכיבים.'); return; }
+  busy(true, '<b>בונה תרשים בלוקים…</b>');
+  try {
+    const out = await sample.json(`You are an electronics engineer reverse-engineering a circuit board. ${sidesNote()}
+Board: ${JSON.stringify(S.data.board || {})}
+Parts identified (JSON): ${partsCtx()}
+Group the parts into 3-9 functional blocks (e.g. power input, regulation, MCU, clock, communication, sensors, drivers, user interface, connectors) and give the main signal/power links between blocks.
+Reply with ONLY JSON, human text in Hebrew:
+{"blocks":[{"id":"short ascii id","name":"short Hebrew name (max 3 words)","desc":"one Hebrew sentence","parts":["refs exactly as in the list"]}],"links":[{"from":"block id","to":"block id","label":"short: what flows, e.g. 5V, 3.3V, SPI, UART, PWM"}]}
+Links go from source to destination (power flows from input towards loads). Every listed part should be in exactly one block.`, {images: await photos()});
+    const blocks = (Array.isArray(out?.blocks) ? out.blocks : []).filter(b => b?.id != null && b.name).map(b => ({...b, id: String(b.id), parts: Array.isArray(b.parts) ? b.parts.map(String) : []}));
+    S.blocks = {blocks, links: Array.isArray(out?.links) ? out.links.filter(l => l && l.from != null && l.to != null).map(l => ({...l, from: String(l.from), to: String(l.to)})) : []};
+    S.bsel = -1;
+    renderAll();
+    setStatus(blocks.length ? `הלוח חולק ל‑<b>${blocks.length}</b> בלוקים. הקישו על בלוק.` : 'לא הצלחתי לחלק את הלוח לבלוקים.');
+  } catch (e) { setStatus(esc(errText(e))); }
+  busy(false);
+};
+
+// Ask
 $('askForm').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim();
   if (!q) return;
   if (!sample) { $('answer').textContent = 'שאלות עובדות כשהעמוד פתוח בתוך Claude.'; return; }
-  const ctx = JSON.stringify({board: S.data.board, parts: S.data.parts.map(({ref, name, marking, role}) => ({ref, name, marking, role}))});
   $('answer').textContent = 'חושב…';
   busy(true);
   try {
-    await sample(`You are an electronics engineer helping someone understand a circuit board. ${S.demo ? 'The board is a drawn sample described below.' : 'The photo of the board is attached.'}
-Components already identified (JSON): ${ctx}
-Answer in Hebrew, practically and concisely (up to ~150 words, plain text, no markdown headings). Question: ${q}`,
-      Object.assign({cache: false, onText: ({text}) => { $('answer').textContent = text; }}, S.demo ? {} : {images: [S.file]}));
+    const extra = S.faults && !S.demo ? `\nFault findings so far: ${JSON.stringify((S.faults.findings || []).map(({title, ref}) => ({title, ref})))}` : '';
+    const opts = {cache: false, onText: ({text}) => { $('answer').textContent = text; }};
+    if (!S.demo) opts.images = await photos();
+    await sample(`You are an electronics engineer helping someone understand and repair a circuit board. ${S.demo ? 'The board is a drawn sample described below.' : sidesNote()}
+Board: ${JSON.stringify(S.data.board || {})}
+Components identified (JSON): ${partsCtx()}${extra}
+Answer in Hebrew, practically and concisely (up to ~150 words, plain text, no markdown headings). Question: ${q}`, opts);
   } catch (err) { $('answer').textContent = (err.text ? err.text + '\n\n' : '') + errText(err); }
   busy(false);
 };
 
-$('copyBtn').onclick = async () => {
-  const t = [S.data.board?.title, S.data.board?.summary, '', ...S.data.parts.map((p, i) =>
-    `${i + 1}. ${p.ref} – ${p.name}${p.marking ? ` [${p.marking}]` : ''}: ${p.what} ${p.role}`)].join('\n');
-  try { await navigator.clipboard.writeText(t); setStatus('הרשימה הועתקה.'); }
+// BOM
+function bomCsv() {
+  const cell = v => /[",\n]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? '');
+  const rows = [['#', 'Ref', 'Type', 'Name', 'Marking', 'Description', 'Role', 'Confidence', 'Side']];
+  S.data.parts.forEach((p, i) => rows.push([i + 1, p.ref, kind(p)[0], p.name, p.marking, p.what, p.role, CONF[p.conf] || '', SIDE[sideOf(p)]]));
+  return rows.map(r => r.map(cell).join(',')).join('\r\n');
+}
+$('csvCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(bomCsv()); setStatus('רשימת הרכיבים (CSV) הועתקה. אפשר להדביק בגיליון.'); }
   catch { setStatus('ההעתקה נחסמה בדפדפן הזה.'); }
+};
+$('csvSave').onclick = async () => {
+  if (!downloads) return;
+  const name = (S.demo ? 'pcb-demo' : 'pcb') + '-bom.csv';
+  try { await downloads.save({filename: name, data: '﻿' + bomCsv()}); setStatus('הקובץ נשמר.'); }
+  catch (e) {
+    if (e?.code === 'declined') setStatus('ההורדה בוטלה.');
+    else if (e?.code === 'rate_limited') setStatus('כבר פתוחה בקשת שמירה. נסו שוב בעוד רגע.');
+    else if (e?.code === 'host_unavailable') { $('csvSave').hidden = true; setStatus('האפליקציה הזו לא שומרת קבצים. פתחו את הדף בדפדפן או השתמשו ב"העתק BOM".'); }
+    else { $('csvSave').hidden = true; setStatus('הורדה לא זמינה כאן. אפשר להשתמש ב"העתק BOM".'); }
+  }
 };
 
 renderAll();
 setStatus('זה לוח לדוגמה. <b>צלמו או העלו לוח</b> כדי לזהות את הרכיבים שלו.');
+window.__pcb = S;
 
 (async () => {
   const sm = await window.claude?.use?.('sample').catch(() => null) ?? null;
@@ -360,8 +941,12 @@ setStatus('זה לוח לדוגמה. <b>צלמו או העלו לוח</b> כדי
     $('pick').setAttribute('aria-disabled', 'true');
     $('pick').style.opacity = .55;
     $('file').disabled = true;
-    setStatus('ניתוח תמונות זמין כשהעמוד פתוח בתוך Claude. בינתיים אפשר לעיין בלוח לדוגמה.');
+    setStatus('ניתוח תמונות זמין כשהעמוד פתוח בתוך Claude. בינתיים אפשר לעיין בלוח לדוגמה בכל ארבעת המצבים.');
   }
+})();
+(async () => {
+  downloads = await window.claude?.use?.('downloads').catch(() => null) ?? null;
+  $('csvSave').hidden = !downloads;
 })();
 }
 </script>
