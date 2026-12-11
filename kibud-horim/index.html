@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מסע כיבוד הורים</title>
-<meta name="claude:search" content="דף פעילות אינטראקטיבי לילד בן 6 על מצוות כיבוד אב ואם, בעברית עם ניקוד ואותיות גדולות. יש בו לוחות הברית, כרטיסי תמונה של 'איך מכבדים', איך יושבים בקידוש, מה עושים כשאבא או אמא כועסים, סיפור דמא בן נתינה בתמונות, משחק אגודל למעלה או למטה, טבלת כוכבים שבועית ולוח ציור. כפתורי רמקול מקריאים את הטקסט בקול.">
+<meta name="claude:search" content="דף פעילות אינטראקטיבי לשני ילדים צעירים על מצוות כיבוד אב ואם, בעברית עם ניקוד ואותיות גדולות. יש בו לוחות הברית, כרטיסי תמונה של 'איך מכבדים', איך יושבים בקידוש, מה עושים כשאבא או אמא כועסים, סיפור דמא בן נתינה בתמונות, משחק אגודל למעלה או למטה, טבלת כוכבים שבועית ולוח ציור. לכל ילד יש שם וטבלת כוכבים משלו. כפתורי רמקול מקריאים את הטקסט בקול.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -42,7 +42,7 @@ button{cursor:pointer;min-height:48px;border-radius:16px;border:2px solid transp
 .hero h1{font-size:clamp(42px,7vw,66px)}.hero h1 span{display:block;color:var(--sun)}
 .verse{font-size:clamp(26px,3.4vw,32px);font-weight:700;background:rgba(255,255,255,.15);border-radius:20px;padding:14px 18px;margin:14px 0;display:flex;gap:12px;align-items:center}
 .name{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:16px;margin-top:10px}
-.name input{width:11em;font-size:18px;padding:10px 12px;border-radius:12px;border:0;background:#fff;color:#142033}
+.name input{width:8em;font-size:18px;padding:10px 12px;border-radius:12px;border:0;background:#fff;color:#142033}
 .hero .note{background:rgba(255,255,255,.14);color:#fff;margin-top:12px}
 .tab{width:100%;height:auto;display:block;max-height:420px}
 .glow{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{opacity:.5}}
@@ -95,13 +95,17 @@ button{cursor:pointer;min-height:48px;border-radius:16px;border:2px solid transp
 
 /* stars */
 .stars{background:var(--sky2)}
+.kids{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.kids button{font-size:24px;background:var(--card);border-color:var(--line);display:flex;gap:10px;align-items:center}
+.kids button[aria-selected=true]{background:var(--sky);color:#fff;border-color:var(--sky)}
+.kids b{background:var(--sun);color:#2a1d00;border-radius:99px;padding:0 10px;font-size:18px}
 .grid{overflow-x:auto;margin-top:14px;background:var(--card);border-radius:22px;padding:8px}
 table{border-collapse:collapse;width:100%;min-width:660px}
 th,td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:start;font-weight:700;font-size:20px;white-space:nowrap}
 thead th{font-size:22px;color:var(--mut)}
 td:first-child span{font-size:34px;vertical-align:middle;margin-inline-end:6px}
-.st{width:52px;height:52px;padding:0;border-radius:50%;background:transparent;border:3px dashed var(--line);font-size:32px;line-height:1;color:#2a1d00}
+.st{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:transparent;border:3px dashed var(--line);font-size:32px;line-height:1;color:#2a1d00}
 .st.on{background:var(--sun);border:3px solid var(--sun)}
 .tot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px;font-size:28px;font-weight:700}
 .cnt{font-size:52px;color:var(--cor);font-weight:800}
@@ -123,6 +127,10 @@ footer{text-align:center;color:var(--mut);font-size:16px}
  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .thumbs button{width:110px}
  .mo{padding:16px}
+ table{min-width:0}.grid{padding:4px}th,td{padding:4px 1px}
+ th:first-child,td:first-child{white-space:normal;font-size:14px;line-height:1.3;width:78px}
+ td:first-child span{display:block;font-size:28px;margin:0}
+ .st{width:36px;height:36px;font-size:22px;border-width:2px}thead th{font-size:17px}
 }
 </style>
 </head>
@@ -131,11 +139,11 @@ footer{text-align:center;color:var(--mut);font-size:16px}
 <header class="band hero">
  <div class="in">
   <div>
-   <h1>הַמַּסָּע שֶׁל <span id="hn">הַגִּבּוֹר שֶׁלָּנוּ</span></h1>
+   <h1>הַמַּסָּע שֶׁל <span id="hn">הַגִּבּוֹרִים שֶׁלָּנוּ</span></h1>
    <div class="verse"><button class="say" data-say="כַּבֵּד אֶת אָבִיךָ וְאֶת אִמֶּךָ" aria-label="הקרא בקול"></button>כַּבֵּד אֶת אָבִיךָ וְאֶת אִמֶּךָ</div>
    <p style="font-size:24px;font-weight:500">זֹאת מִצְוָה חֲשׁוּבָה מְאוֹד!</p>
-   <div class="name"><label for="kid">השם שלו:</label><input id="kid" maxlength="16" placeholder="כתבו כאן את השם"></div>
-   <div class="note">להורים: קראו יחד איתו. הכפתור הצהוב עם הרמקול מקריא בקול (במכשירים שיש בהם קול בעברית).</div>
+   <div class="name"><label for="kid">ילד ראשון:</label><input id="kid" maxlength="16" placeholder="השם"><label for="kid2">ילד שני:</label><input id="kid2" maxlength="16" placeholder="השם"></div>
+   <div class="note">להורים: קראו יחד איתם. הכפתור הצהוב עם הרמקול מקריא בקול (במכשירים שיש בהם קול בעברית).</div>
   </div>
   <svg class="tab" viewBox="0 0 420 360" role="img" aria-label="שני לוחות הברית, והדיבר החמישי מואר בזהב">
    <defs>
@@ -197,9 +205,10 @@ footer{text-align:center;color:var(--mut);font-size:16px}
 <section class="band stars"><div class="in">
  <div class="hd"><h2>הַכּוֹכָבִים שֶׁלִּי</h2><button class="say" data-say="כָּל פַּעַם שֶׁעָשִׂיתָ מַשֶּׁהוּ טוֹב, לְחַץ וְקַבֵּל כּוֹכָב!" aria-label="הקרא בקול"></button></div>
  <p>עָשִׂיתָ? לְחַץ וְקַבֵּל כּוֹכָב!</p>
+ <div class="kids" id="kids" role="tablist" aria-label="של מי הטבלה"></div>
  <div class="grid"><table id="tbl"></table></div>
- <div class="tot"><span>יֵשׁ לִי</span><span class="cnt" id="cnt">0</span><span>כּוֹכָבִים</span><span id="badge" style="font-size:40px"></span>
-  <button class="ghost" id="reset">שבוע חדש — לנקות</button></div>
+ <div class="tot"><span id="who"></span><span>יֵשׁ לִי</span><span class="cnt" id="cnt">0</span><span>כּוֹכָבִים</span><span id="badge" style="font-size:40px"></span>
+  <button class="ghost" id="reset">שבוע חדש — לנקות את הטבלה הזאת</button></div>
 </div></section>
 
 <section class="band"><div class="in">
@@ -211,7 +220,7 @@ footer{text-align:center;color:var(--mut);font-size:16px}
  </div>
 </div></section>
 
-<footer class="band">"לְמַעַן יַאֲרִכוּן יָמֶיךָ" · הוכן באהבה בשבילך</footer>
+<footer class="band">"לְמַעַן יַאֲרִכוּן יָמֶיךָ" · הוכן באהבה בשבילכם</footer>
 
 <script>
 {
@@ -228,9 +237,10 @@ const decorate=()=>document.querySelectorAll('.say:empty').forEach(b=>b.innerHTM
 document.addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b)say(b.dataset.say)});
 
 /* name */
-const kid=$('#kid'),hn=$('#hn');
-const setName=()=>{const n=kid.value.trim();hn.textContent=n||'הַגִּבּוֹר שֶׁלָּנוּ';store.set('kh-name',n)};
-kid.value=store.get('kh-name','');setName();kid.addEventListener('input',setName);
+const kid=$('#kid'),kid2=$('#kid2'),hn=$('#hn');
+const nm=i=>[kid,kid2][i].value.trim()||(i?'יֶלֶד ב':'יֶלֶד א');
+const setName=()=>{const a=kid.value.trim(),b=kid2.value.trim();hn.textContent=a&&b?a+' וְ'+b:(a||b||'הַגִּבּוֹרִים שֶׁלָּנוּ');store.set('kh-name',a);store.set('kh-name2',b);if(window.renderT)renderT()};
+kid.value=store.get('kh-name','');kid2.value=store.get('kh-name2','');setName();kid.addEventListener('input',setName);kid2.addEventListener('input',setName);
 
 /* picture cards */
 const cards=(el,list)=>{$(el).innerHTML=list.map(([p,t,n])=>`<button class="card${n?' no':''}" data-say="${t}"><span class="pic" aria-hidden="true">${p}</span>${t}</button>`).join('')};
@@ -292,15 +302,18 @@ renderQ();
 const D=['א','ב','ג','ד','ה','ו','ש'];
 const M=[['r0','🏃','בָּאתִי מִיָּד'],['r1','🧸','עָזַרְתִּי'],['r2','🙏','אָמַרְתִּי תּוֹדָה'],['r3','🤗','נָתַתִּי חִבּוּק'],
  ['r4','👂','הִקְשַׁבְתִּי כְּשֶׁכָּעֲסוּ'],['r5','🍷','יָשַׁבְתִּי יָפֶה בַּקִּדּוּשׁ',[6]]];
-let S=store.get('kh6-stars',{});
-const renderT=()=>{
+const SK=['kh6-stars','kh6-stars-2'];let cur=0;const SS=SK.map(k=>store.get(k,{}));let S=SS[0];
+const cntOf=o=>Object.values(o).filter(Boolean).length;
+window.renderT=()=>{
+ $('#kids').innerHTML=[0,1].map(i=>`<button role="tab" aria-selected="${i===cur}" data-c="${i}">${nm(i).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')} <b>${cntOf(SS[i])} ★</b></button>`).join('');
  $('#tbl').innerHTML=`<thead><tr><th></th>${D.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>${
   M.map(([id,p,m,only])=>`<tr><td><span aria-hidden="true">${p}</span>${m}</td>${D.map((d,c)=>{if(only&&!only.includes(c))return '<td></td>';const k=id+'-'+c,on=!!S[k];return `<td><button class="st${on?' on':''}" data-k="${k}" aria-pressed="${on}" aria-label="${m}, יום ${d}">${on?'★':''}</button></td>`}).join('')}</tr>`).join('')}</tbody>`;
- const n=Object.values(S).filter(Boolean).length;$('#cnt').textContent=n;
- $('#badge').textContent=n>=24?'🏆':n>=14?'🥇':n>=7?'🥈':'';
+ const n=cntOf(S);$('#cnt').textContent=n;
+ $('#who').textContent=nm(cur)+':';$('#badge').textContent=n>=24?'🏆':n>=14?'🥇':n>=7?'🥈':'';
 };
-$('#tbl').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;const k=b.dataset.k;S[k]=!S[k];store.set('kh6-stars',S);renderT();const nb=document.querySelector(`[data-k="${k}"]`);nb.focus();if(S[k]){nb.classList.add('pop');say('יֵשׁ! עוֹד כּוֹכָב!')}});
-$('#reset').onclick=()=>{S={};store.set('kh6-stars',S);renderT()};
+$('#tbl').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;const k=b.dataset.k;S[k]=!S[k];store.set(SK[cur],S);renderT();const nb=document.querySelector(`[data-k="${k}"]`);nb.focus();if(S[k]){nb.classList.add('pop');say('יֵשׁ! עוֹד כּוֹכָב!')}});
+$('#reset').onclick=()=>{S=SS[cur]={};store.set(SK[cur],S);renderT()};
+$('#kids').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cur=+b.dataset.c;S=SS[cur];renderT();document.querySelector(`#kids [data-c="${cur}"]`).focus()});
 renderT();
 
 /* drawing pad */
