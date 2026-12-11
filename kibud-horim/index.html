@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסע כיבוד הורים</title>
+<meta name="claude:search" content="דף אינטראקטיבי לילדים על מצוות כיבוד אב ואם, בעברית. יש בו לוחות הברית עם הדיבר החמישי, הסבר על כיבוד ומורא, סיפור דמא בן נתינה, משחק שאלות 'מה הייתי עושה', טבלת משימות שבועית עם כוכבים ומכתב תודה להורים. דומה לחוברת פעילות או למשחק חינוכי.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful, proud — a parent's gift to a child, spoken to him directly.
+   IDEA: an activity booklet built around the two stone tablets, with the 5th commandment lit up.
+   PICTURE: large SVG of the tablets on a sunny sky, line five glowing gold.
+   COLOUR and TYPE: sky blue #2b7bd4 dominant, sun yellow #ffc93c support, coral #ff6b4a accent, white pages; Secular One + Rubik.
+   LAYOUT: hero band, then booklet "pages" as bands: two kinds, story, game, weekly stars, letter. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1b2b);--ink:light-dark(#142033,#eef3fa);--mut:light-dark(#4d5b70,#a9b7ca);
+--sky:light-dark(#2b7bd4,#173f6e);--sky2:light-dark(#e8f2fd,#16273d);--sun:#ffc93c;--cor:#ff6b4a;
+--card:light-dark(#ffffff,#1a2b42);--line:light-dark(#d5e2f1,#2a3f5c);--ok:light-dark(#1d8a4e,#5fd394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Secular One",Rubik,sans-serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(28px,4.5vw,40px)}h3{font-size:22px}
+p{margin:0 0 .8em;max-width:62ch}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.in{max-width:1100px;margin-inline:auto}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:14px;border:2px solid transparent;padding:8px 18px;font-weight:500}
+:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
+.btn{background:var(--cor);color:#fff}.btn:hover{filter:brightness(1.07)}
+.ghost{background:transparent;border-color:var(--line)}
+
+/* hero */
+.hero{background:var(--sky);color:#fff;position:relative;overflow:hidden}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(40px,7vw,68px);color:#fff}
+.hero h1 span{display:block;color:var(--sun)}
+.verse{font-size:clamp(19px,2.4vw,23px);background:rgba(255,255,255,.14);border-radius:18px;padding:14px 18px;margin:16px 0;max-width:30ch}
+.verse small{display:block;font-size:14px;opacity:.85;margin-top:4px}
+.name{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:15px}
+.name input{width:12em;font-size:16px;padding:10px 12px;border-radius:12px;border:0;background:#fff;color:#142033}
+.tab{width:100%;height:auto;display:block;max-height:440px}
+.tab .glow{animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.tab .glow{animation:none}}
+
+/* two kinds */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:18px}
+.kind{background:var(--sky2);border-radius:22px;padding:22px}
+.kind h3{color:var(--sky)}:root[data-theme=dark] .kind h3{color:var(--sun)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .kind h3{color:var(--sun)}}
+.kind ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.kind li{background:var(--card);border-radius:12px;padding:10px 14px}
+.src{font-size:14px;color:var(--mut);margin-top:10px}
+
+/* story */
+.story{background:var(--sun);color:#2a1d00}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:16px}
+.panel{background:#fff8e1;border-radius:20px;padding:18px;border:3px solid #2a1d00}
+.panel svg{width:100%;height:120px;display:block;margin-bottom:10px}
+.panel p{font-size:16px;margin:0}
+.moral{margin-top:18px;font-size:19px;font-weight:500}
+
+/* game */
+.game{max-width:720px}
+.q{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:22px}
+.prog{display:flex;justify-content:space-between;font-size:15px;color:var(--mut);margin-bottom:8px}
+.bar{height:10px;background:var(--sky2);border-radius:9px;overflow:hidden;margin-bottom:16px}
+.bar i{display:block;height:100%;background:var(--sun);transition:width .3s}
+.opts{display:grid;gap:10px;margin-top:12px}
+.opts button{background:var(--sky2);text-align:start;border-color:transparent}
+.opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.opts button.wrong{border-color:var(--cor);opacity:.75}
+.fb{min-height:1.6em;margin-top:12px;font-weight:500}
+
+/* stars */
+.stars{background:var(--sky2)}
+.grid{overflow-x:auto;margin-top:14px;background:var(--card);border-radius:20px;padding:8px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:start;font-weight:500}
+thead th{font-size:15px;color:var(--mut);font-weight:500}
+.st{width:44px;height:44px;padding:0;border-radius:50%;background:transparent;border:2px dashed var(--line);font-size:22px;line-height:1}
+.st.on{background:var(--sun);border:2px solid var(--sun)}
+.tot{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:14px}
+.big{font-family:"Secular One";font-size:40px;color:var(--cor)}
+
+/* letter */
+.letter{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:22px;max-width:720px}
+.letter label{display:block;font-weight:500;margin:12px 0 4px}
+.letter input,.letter textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+.paper{white-space:pre-wrap;background:#fffdf4;color:#2a1d00;border-radius:16px;padding:20px;margin-top:16px;border-inline-start:6px solid var(--sun);font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+footer{text-align:center;color:var(--mut);font-size:14px}
+
+@media(max-width:720px){
+ .hero .in,.two,.strip{grid-template-columns:minmax(0,1fr)}
+ .tab{max-height:300px}
+}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="in">
+  <div>
+   <h1>המסע של <span id="hn">הגיבור שלנו</span></h1>
+   <p style="font-size:19px">יש עשרה דיברות. אחד מהם מבטיח פרס מיוחד למי שמקיים אותו. מוכן לגלות איזה?</p>
+   <div class="verse">כַּבֵּד אֶת אָבִיךָ וְאֶת אִמֶּךָ, לְמַעַן יַאֲרִכוּן יָמֶיךָ
+    <small>שמות כ, יא · הדיבר החמישי</small></div>
+   <div class="name"><label for="kid">השם שלך:</label><input id="kid" maxlength="20" placeholder="כתוב כאן את השם"></div>
+  </div>
+  <svg class="tab" viewBox="0 0 420 360" role="img" aria-label="שני לוחות הברית, והשורה החמישית מוארת בזהב">
+   <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3eee4"/><stop offset="1" stop-color="#cfc6b6"/></linearGradient>
+    <g id="tb"><path d="M0 80 A85 80 0 0 1 170 80 V320 H0Z" fill="#a89c88"/><path d="M-6 74 A85 80 0 0 1 164 74 V314 H-6Z" fill="url(#stone)" stroke="#8d806b" stroke-width="2"/></g>
+    <radialGradient id="sunG"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#ffc93c" stop-opacity="0"/></radialGradient>
+   </defs>
+   <circle cx="210" cy="150" r="190" fill="url(#sunG)" opacity=".55"/>
+   <ellipse cx="210" cy="340" rx="180" ry="14" fill="#000" opacity=".18"/>
+   <use href="#tb" x="36" y="10"/>
+   <use href="#tb" x="226" y="10"/>
+   <g font-family="Secular One" font-size="30" fill="#6b5f4c" text-anchor="middle">
+    <text x="305" y="125">א</text><text x="305" y="170">ב</text><text x="305" y="215">ג</text><text x="305" y="260">ד</text>
+    <text x="115" y="125">ו</text><text x="115" y="170">ז</text><text x="115" y="215">ח</text><text x="115" y="260">ט</text><text x="115" y="305">י</text>
+   </g>
+   <rect class="glow" x="232" y="276" width="140" height="42" rx="12" fill="#ffc93c" opacity=".85"/>
+   <text x="302" y="305" font-family="Secular One" font-size="22" fill="#2a1d00" text-anchor="middle">ה · כבד את אביך</text>
+   <g fill="#fff"><path d="M372 40l6 14 14 6-14 6-6 14-6-14-14-6 14-6z"/><path d="M30 30l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/></g>
+  </svg>
+ </div>
+</header>
+
+<section class="band"><div class="in">
+ <h2>שני סוגים של כבוד</h2>
+ <p>חז"ל לימדו אותנו שיש שני חלקים למצווה: <b>כיבוד</b> — מה שעושים בשביל ההורים, ו<b>מורא</b> — איך מתנהגים כלפיהם.</p>
+ <div class="two">
+  <div class="kind"><h3>כיבוד — לעזור ולשמח</h3>
+   <ul><li>להביא לאבא או לאמא כוס מים או אוכל</li><li>לעזור לסדר, לנקות ולסחוב</li><li>לקום לכבודם כשהם נכנסים</li><li>לבוא מיד כשקוראים לך</li></ul></div>
+  <div class="kind"><h3>מורא — לכבד ולהעריך</h3>
+   <ul><li>לא לשבת במקום הקבוע של אבא</li><li>לא להגיד "אתה טועה" — לשאול בנימוס</li><li>לדבר בטון רך, בלי צעקות</li><li>לקרוא להם "אבא" ו"אמא", לא בשמם</li></ul></div>
+ </div>
+ <p class="src">מקור: מסכת קידושין לא, ב — "איזהו מורא? לא עומד במקומו ולא יושב במקומו... איזהו כיבוד? מאכיל ומשקה, מלביש ומכסה, מכניס ומוציא".</p>
+</div></section>
+
+<section class="band story"><div class="in">
+ <h2>הסיפור של דמא בן נתינה</h2>
+ <p>סיפור אמיתי מהגמרא (קידושין לא, א) על אדם שידע מה באמת חשוב.</p>
+ <div class="strip">
+  <div class="panel"><svg viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="10" width="180" height="100" rx="14" fill="#2b7bd4"/><g fill="#ffc93c"><polygon points="70,60 82,40 94,60 82,80"/><polygon points="100,60 112,40 124,60 112,80" fill="#ff6b4a"/><polygon points="130,60 142,40 154,60 142,80" fill="#7bd389"/></g><circle cx="40" cy="60" r="16" fill="#fff"/></svg>
+   <p>חכמים הגיעו לדמא כדי לקנות ממנו אבנים יקרות לבגדי הכהן הגדול. הם הציעו לו <b>הון עתק</b>.</p></div>
+  <div class="panel"><svg viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="10" width="180" height="100" rx="14" fill="#173f6e"/><circle cx="160" cy="34" r="12" fill="#ffc93c"/><rect x="30" y="70" width="140" height="22" rx="8" fill="#f3eee4"/><rect x="34" y="58" width="44" height="18" rx="8" fill="#fff"/><text x="120" y="56" font-size="20" fill="#fff" font-family="Secular One">ז ז ז</text></svg>
+   <p>אבל המפתח לתיבה היה מתחת לכרית של אבא שלו, והאבא ישן. דמא <b>לא העיר אותו</b> — וויתר על כל העסקה.</p></div>
+  <div class="panel"><svg viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="10" width="180" height="100" rx="14" fill="#7bd389"/><ellipse cx="100" cy="74" rx="44" ry="22" fill="#d9472b"/><circle cx="138" cy="58" r="16" fill="#d9472b"/><rect x="72" y="88" width="8" height="18" fill="#a8341f"/><rect x="118" y="88" width="8" height="18" fill="#a8341f"/><path d="M40 30l5 10 10 5-10 5-5 10-5-10-10-5 10-5z" fill="#fff"/></svg>
+   <p>בשנה שאחרי, נולדה בעדר שלו <b>פרה אדומה</b> — נדירה ויקרה מאוד. כך קיבל שכר על הכבוד שנתן לאביו.</p></div>
+ </div>
+ <p class="moral">מה למדנו? לפעמים לכבד את ההורים זה לוותר על משהו שרוצים מאוד. וזה שווה יותר מכל היהלומים!</p>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2>משחק: מה היית עושה?</h2>
+ <p>שש שאלות מהחיים. בחר את התשובה שהכי מכבדת את ההורים.</p>
+ <div class="game"><div class="q" id="q"></div></div>
+</div></section>
+
+<section class="band stars"><div class="in">
+ <h2>טבלת הכוכבים השבועית</h2>
+ <p>כל פעם שעשית משימה — לחץ על העיגול וקבל כוכב. בסוף השבוע תראה להורים כמה אספת!</p>
+ <div class="grid"><table id="tbl"></table></div>
+ <div class="tot"><span>אספת השבוע:</span><span class="big" id="cnt">0</span><span>כוכבים</span><span id="badge" style="font-weight:500"></span>
+  <button class="ghost" id="reset" style="margin-inline-start:auto">שבוע חדש — לנקות</button></div>
+</div></section>
+
+<section class="band"><div class="in">
+ <h2>מכתב תודה לאבא ולאמא</h2>
+ <p>הדרך הכי פשוטה לכבד: להגיד תודה. מלא את השורות, ומכתב יוכן בשבילך.</p>
+ <div class="letter">
+  <label for="l1">על מה אני רוצה להגיד תודה?</label><input id="l1" placeholder="למשל: שאתם תמיד מקשיבים לי">
+  <label for="l2">משהו שאני אוהב לעשות איתכם</label><input id="l2" placeholder="למשל: לטייל בשבת">
+  <label for="l3">הבטחה קטנה שלי</label><input id="l3" placeholder="למשל: לעזור לפנות את השולחן כל ערב">
+  <div class="paper" id="paper"></div>
+  <div class="row"><button class="btn" id="copy">העתק את המכתב</button><span id="cmsg" aria-live="polite"></span></div>
+ </div>
+</div></section>
+
+<footer class="band">"לְמַעַן יַאֲרִכוּן יָמֶיךָ" — הוכן באהבה בשבילך</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* name */
+const kid=$('#kid'),hn=$('#hn');
+const setName=()=>{const n=kid.value.trim();hn.textContent=n||'הגיבור שלנו';store.set('kh-name',n);renderLetter()};
+kid.value=store.get('kh-name','');kid.addEventListener('input',setName);
+
+/* game */
+const Q=[
+ {t:'אמא קוראת לך לבוא לארוחת ערב, ואתה באמצע משחק.',o:['אני אסיים את השלב ואז אבוא','אני עונה "כבר בא!" ובא מיד','אני לא עונה, אולי היא תשכח'],a:1,w:'כשההורים קוראים — באים מיד. המשחק יחכה!'},
+ {t:'אבא נרדם על הספה ואתה רוצה לשאול אותו משהו חשוב.',o:['אני מעיר אותו בעדינות','אני מחכה שיתעורר בעצמו','אני מדליק טלוויזיה חזק כדי שיתעורר'],a:1,w:'בדיוק כמו דמא בן נתינה — לא מעירים הורה שישן.'},
+ {t:'אבא אמר משהו שאתה חושב שהוא לא נכון.',o:['"אבא, אתה טועה!"','"אבא, אפשר לשאול? חשבתי שזה אחרת..."','אני צוחק עליו'],a:1,w:'מותר לשאול, אבל בנימוס ובכבוד — זה המורא.'},
+ {t:'אמא חוזרת מהסופר עם הרבה שקיות.',o:['אני רץ לעזור לסחוב','אני שואל מה היא קנתה לי','אני ממשיך לשבת'],a:0,w:'לעזור לסחוב — זה בדיוק "מכניס ומוציא"!'},
+ {t:'הכיסא הקבוע של אבא ליד השולחן פנוי.',o:['אני מתיישב בו, הוא נוח','אני משאיר אותו לאבא','אני שם עליו את התיק שלי'],a:1,w:'"לא יושב במקומו" — שומרים לאבא את המקום שלו.'},
+ {t:'אמא נראית עייפה אחרי יום ארוך.',o:['אני מבקש ממנה להכין לי משהו','אני מציע לה כוס תה ומחבק','אני לא שם לב'],a:1,w:'"מאכיל ומשקה" — ולפעמים חיבוק שווה הכי הרבה.'}
+];
+let qi=0,score=0,done=false;
+const renderQ=()=>{
+ const q=$('#q');
+ if(qi>=Q.length){const msg=score===Q.length?'מושלם! אתה אלוף כיבוד ההורים 🏆':score>=4?'כל הכבוד! אתה בדרך הנכונה ⭐':'יופי של התחלה — נסה שוב!';
+  q.innerHTML=`<h3>סיימת!</h3><p style="font-size:22px"><b>${score}</b> מתוך ${Q.length} תשובות נכונות</p><p>${msg}</p><button class="btn" id="again">לשחק שוב</button>`;
+  $('#again').onclick=()=>{qi=0;score=0;renderQ()};return}
+ const c=Q[qi];done=false;
+ q.innerHTML=`<div class="prog"><span>שאלה ${qi+1} מתוך ${Q.length}</span><span>נקודות: ${score}</span></div>
+  <div class="bar"><i style="width:${qi/Q.length*100}%"></i></div>
+  <h3>${c.t}</h3><div class="opts">${c.o.map((o,i)=>`<button data-i="${i}">${o}</button>`).join('')}</div>
+  <div class="fb" id="fb" aria-live="polite"></div>`;
+ q.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{
+  if(done)return;done=true;const i=+b.dataset.i;const ok=i===c.a;if(ok)score++;
+  q.querySelectorAll('.opts button').forEach((x,j)=>{if(j===c.a)x.classList.add('right');else if(j===i)x.classList.add('wrong')});
+  const fb=$('#fb');fb.textContent=(ok?'נכון! ':'כמעט... ')+c.w;fb.style.color=ok?'var(--ok)':'var(--cor)';
+  const n=document.createElement('button');n.className='btn';n.style.marginTop='12px';n.textContent=qi+1<Q.length?'לשאלה הבאה':'לתוצאה';
+  n.onclick=()=>{qi++;renderQ()};fb.after(n);n.focus();
+ });
+};
+renderQ();
+
+/* stars */
+const D=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','שבת'];
+const M=['באתי מיד כשקראו לי','עזרתי בבית','אמרתי תודה','דיברתי בנימוס','שמחתי את אבא או אמא'];
+let S=store.get('kh-stars',{});
+const renderT=()=>{
+ $('#tbl').innerHTML=`<thead><tr><th>משימה</th>${D.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>${
+  M.map((m,r)=>`<tr><td>${m}</td>${D.map((d,c)=>{const k=r+'-'+c,on=!!S[k];return `<td><button class="st${on?' on':''}" data-k="${k}" aria-pressed="${on}" aria-label="${m}, יום ${d}">${on?'★':''}</button></td>`}).join('')}</tr>`).join('')}</tbody>`;
+ const n=Object.values(S).filter(Boolean).length;$('#cnt').textContent=n;
+ $('#badge').textContent=n>=30?'— אלוף העולם בכיבוד הורים! 🏆':n>=20?'— מדליית זהב 🥇':n>=10?'— מדליית כסף 🥈':n>=5?'— התחלה מצוינת!':'';
+};
+$('#tbl').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;const k=b.dataset.k;S[k]=!S[k];store.set('kh-stars',S);renderT();document.querySelector(`[data-k="${k}"]`).focus()});
+$('#reset').onclick=()=>{S={};store.set('kh-stars',S);renderT()};
+renderT();
+
+/* letter */
+const F=['l1','l2','l3'];const L=store.get('kh-letter',{});
+F.forEach(f=>{const el=$('#'+f);el.value=L[f]||'';el.addEventListener('input',()=>{L[f]=el.value;store.set('kh-letter',L);renderLetter()})});
+function renderLetter(){
+ const v=f=>($('#'+f).value.trim()||$('#'+f).placeholder.replace('למשל: ',''));
+ const n=kid.value.trim();
+ $('#paper').textContent=`אבא ואמא היקרים,\n\nתודה ${v('l1')}.\nאני הכי אוהב ${v('l2')}.\nואני מבטיח ${v('l3')}.\n\nאני אוהב אתכם מאוד!\n${n||'הבן שלכם'}`;
+}
+renderLetter();
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#paper').textContent);$('#cmsg').textContent='הועתק! אפשר להדביק בוואטסאפ'}catch(e){$('#cmsg').textContent='לא הצלחתי להעתיק — סמן את המכתב והעתק ידנית'}};
+}
+</script>
+</body>
+</html>
