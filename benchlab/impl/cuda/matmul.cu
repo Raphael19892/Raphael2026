@@ -35,6 +35,9 @@ int main(int argc, char **argv) {
     CHECK(cudaMemcpy(da, a.data(), bytes, cudaMemcpyHostToDevice));
     CHECK(cudaMemcpy(db, b.data(), bytes, cudaMemcpyHostToDevice));
     dim3 block(TILE, TILE), grid((n + TILE - 1) / TILE, (n + TILE - 1) / TILE);
+    // Untimed warm-up launch: loads the kernel module (lazy loading) before timing.
+    matmul<<<grid, block>>>(da, db, dc, n);
+    CHECK(cudaDeviceSynchronize());
     cudaEvent_t e0, e1;
     cudaEventCreate(&e0); cudaEventCreate(&e1);
     cudaEventRecord(e0);

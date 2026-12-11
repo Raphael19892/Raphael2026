@@ -7,6 +7,7 @@ Writes benchlab/results.json, which the dashboard reads.
 import argparse
 import datetime
 import json
+import math
 import os
 import pathlib
 import platform
@@ -33,7 +34,10 @@ def parse_output(text):
     parts = lines[0].split()
     if len(parts) != 2:
         raise ValueError(f"expected '<seconds> <checksum>', got {lines[0]!r}")
-    return float(parts[0]), float(parts[1])
+    secs, chk = float(parts[0]), float(parts[1])
+    if not (math.isfinite(secs) and math.isfinite(chk)) or secs < 0:
+        raise ValueError(f"non-finite or negative value in output: {lines[0]!r}")
+    return secs, chk
 
 
 def gflops(n, seconds):
@@ -63,6 +67,8 @@ def run_impl(impl, sizes, repeats, build_dir):
         cmd = build(impl, build_dir)
     except subprocess.CalledProcessError as e:
         return [_row(impl, n, "error", "build failed: " + _tail(e.stderr)) for n in sizes]
+    except OSError as e:
+        return [_row(impl, n, "error", f"build failed: {e}") for n in sizes]
     rows = []
     for n in sizes:
         if impl["max_n"] and n > impl["max_n"]:
@@ -74,6 +80,9 @@ def run_impl(impl, sizes, repeats, build_dir):
                 p = subprocess.run(cmd + [str(n)], capture_output=True, text=True, timeout=TIMEOUT_S)
             except subprocess.TimeoutExpired:
                 row = _row(impl, n, "error", f"timed out after {TIMEOUT_S}s")
+                break
+            except OSError as e:
+                row = _row(impl, n, "error", f"could not run: {e}")
                 break
             if p.returncode != 0:
                 row = _row(impl, n, "error", f"exit code {p.returncode}: " + _tail(p.stderr))
@@ -103,7 +112,7 @@ def main(sizes=(128, 256, 512), repeats=3, out=HERE / "results.json", build_dir=
         print(f"running {impl['name']} ...", flush=True)
         results.extend(run_impl(impl, list(sizes), repeats, build_dir))
     data = {"machine": machine_info(), "results": results}
-    pathlib.Path(out).write_text(json.dumps(data, indent=2) + "\n")
+    pathlib.Path(out).write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
     print(f"\n{'implementation':<14} {'N':>5} {'status':<8} {'seconds':>10} {'GFLOPS':>8}")
     for r in results:
         s = f"{r['seconds']:.4f}" if r["seconds"] is not None else "-"

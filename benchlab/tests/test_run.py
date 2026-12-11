@@ -74,3 +74,30 @@ def test_main_writes_json(tmp_path, monkeypatch):
     r = data["results"][0]
     assert set(r) == {"name", "lang", "n", "seconds", "gflops", "status", "note"}
     assert r["status"] == "ok" and r["gflops"] > 0
+
+
+@pytest.mark.parametrize("bad", ["nan nan", "inf 1.0", "0.1 nan", "-1 5.0"])
+def test_parse_output_rejects_nonfinite_or_negative(bad):
+    with pytest.raises(ValueError):
+        run.parse_output(bad)
+
+
+def test_missing_run_binary_is_error_not_crash(tmp_path):
+    rows = run.run_impl(fake("f", "python3", ["/no/such/binary"]), [4], 1, tmp_path)
+    assert rows[0]["status"] == "error"
+
+
+def test_failing_build_tool_is_error_not_crash(tmp_path):
+    impl = fake("f", "python3", ["x"])
+    impl["build"] = [["/no/such/compiler"]]
+    rows = run.run_impl(impl, [4], 1, tmp_path)
+    assert rows[0]["status"] == "error"
+
+
+def test_json_is_strict(tmp_path, monkeypatch):
+    impl = fake("f", "python3", [sys.executable, "-c", "print('nan nan')"])
+    monkeypatch.setattr(run, "IMPLS", [impl])
+    out = tmp_path / "r.json"
+    run.main(sizes=(4,), repeats=1, out=out, build_dir=tmp_path / "b")
+    assert "NaN" not in out.read_text()
+    assert json.loads(out.read_text())["results"][0]["status"] == "error"
