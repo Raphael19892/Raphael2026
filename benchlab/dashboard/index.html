@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrix Multiply Benchmark Lab</title>
+<style>
+  :root { --bg:#1a1a2e; --panel:#23233a; --line:#3d3d5c; --text:#e8e8f0; --muted:#9a9ab8;
+          --accent:#7ed957; --warn:#f0b429; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px; }
+  .controls { display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .seg button { background:transparent; color:var(--text); border:1px solid var(--line); padding:6px 14px; cursor:pointer; font:inherit; }
+  .seg button:first-child { border-radius:6px 0 0 6px; } .seg button:last-child { border-radius:0 6px 6px 0; }
+  .seg button.on { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  label { color:var(--muted); cursor:pointer; }
+  svg text { fill:var(--text); font-size:13px; }
+  svg .val { fill:var(--muted); font-variant-numeric: tabular-nums; }
+  svg .grid { stroke:var(--line); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; } td.num, th.num { text-align:right; }
+  .ok { color:var(--accent); } .skipped { color:var(--muted); } .wrong, .error { color:var(--bad); font-weight:600; }
+  .note { color:var(--muted); font-size:13px; }
+  .msg { border-left:4px solid var(--warn); }
+  code { background:#11111f; padding:2px 6px; border-radius:4px; }
+  .meta { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Matrix Multiply Benchmark Lab</h1>
+  <p class="sub">The same N×N matrix multiplication, written in different languages, checked for correctness and timed.
+     Higher GFLOPS (billions of math operations per second) is faster.</p>
+
+  <div id="msg" class="panel msg" hidden></div>
+
+  <section class="panel" id="chartPanel" hidden>
+    <div class="controls">
+      <div class="seg" id="sizes" role="group" aria-label="Matrix size"></div>
+      <label><input type="checkbox" id="log" checked> Log scale</label>
+    </div>
+    <svg id="chart" width="100%" role="img" aria-label="GFLOPS by implementation"></svg>
+  </section>
+
+  <section class="panel" id="tablePanel" hidden>
+    <table>
+      <thead><tr><th>Implementation</th><th>Language</th><th class="num">N</th><th>Status</th>
+        <th class="num">Seconds</th><th class="num">GFLOPS</th><th>Note</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <p class="meta" id="meta"></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let data, size;
+
+function showMessage(html) { $("msg").innerHTML = html; $("msg").hidden = false; }
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function drawChart() {
+  const rows = data.results.filter((r) => r.n === size && r.status === "ok").sort((a, b) => b.gflops - a.gflops);
+  const svg = $("chart"), log = $("log").checked;
+  const W = svg.clientWidth || 900, left = 130, right = 80, barH = 26, gap = 8, top = 10;
+  const H = top + rows.length * (barH + gap) + 24;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  if (!rows.length) { svg.innerHTML = `<text x="0" y="24">No successful runs at N=${size}.</text>`; return; }
+  const max = Math.max(...rows.map((r) => r.gflops)), min = Math.min(...rows.map((r) => r.gflops));
+  const lo = log ? Math.pow(10, Math.floor(Math.log10(min))) : 0;
+  const hi = log ? Math.pow(10, Math.ceil(Math.log10(max))) : max;
+  const x = (v) => left + (W - left - right) * (log ? Math.log10(v / lo) / Math.log10(hi / lo) : v / hi);
+  let s = "";
+  const ticks = log ? Array.from({ length: Math.round(Math.log10(hi / lo)) + 1 }, (_, i) => lo * 10 ** i)
+                    : [0, hi / 4, hi / 2, (3 * hi) / 4, hi];
+  for (const t of ticks) {
+    s += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - 20}"/>`;
+    s += `<text class="val" x="${x(t)}" y="${H - 4}" text-anchor="middle">${+t.toPrecision(3)}</text>`;
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * (barH + gap), w = Math.max(2, x(r.gflops) - left);
+    s += `<text x="${left - 10}" y="${y + barH / 2 + 4}" text-anchor="end">${esc(r.lang)}</text>`;
+    s += `<rect x="${left}" y="${y}" width="${w}" height="${barH}" rx="4" fill="var(--accent)"><title>${esc(r.name)}: ${r.gflops.toFixed(2)} GFLOPS</title></rect>`;
+    s += `<text class="val" x="${left + w + 8}" y="${y + barH / 2 + 4}">${r.gflops.toFixed(2)}</text>`;
+  });
+  svg.innerHTML = s;
+}
+
+function drawTable() {
+  $("rows").innerHTML = data.results.filter((r) => r.n === size).map((r) => `<tr>
+    <td>${esc(r.name)}</td><td>${esc(r.lang)}</td><td class="num">${r.n}</td>
+    <td class="${esc(r.status)}">${esc(r.status)}</td>
+    <td class="num">${r.seconds == null ? "–" : r.seconds.toFixed(4)}</td>
+    <td class="num">${r.gflops == null ? "–" : r.gflops.toFixed(2)}</td>
+    <td class="note">${esc(r.note)}</td></tr>`).join("");
+}
+
+function render() {
+  for (const b of $("sizes").children) b.classList.toggle("on", +b.dataset.n === size);
+  drawChart(); drawTable();
+}
+
+async function init() {
+  try {
+    const res = await fetch("../results.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  } catch (e) {
+    const fileHint = location.protocol === "file:"
+      ? "Browsers block reading files when a page is opened directly from disk. "
+      : "";
+    showMessage(`<strong>Could not load results.json.</strong> ${fileHint}From the repository root run:<br><br>
+      <code>python3 benchlab/run.py</code> (creates the results)<br>
+      <code>python3 -m http.server 8000</code> then open <code>http://localhost:8000/benchlab/dashboard/</code>`);
+    return;
+  }
+  const sizes = [...new Set(data.results.map((r) => r.n))].sort((a, b) => a - b);
+  size = sizes[sizes.length - 1];
+  $("sizes").innerHTML = sizes.map((n) => `<button data-n="${n}">N = ${n}</button>`).join("");
+  $("sizes").onclick = (e) => { if (e.target.dataset.n) { size = +e.target.dataset.n; render(); } };
+  $("log").onchange = drawChart;
+  window.addEventListener("resize", drawChart);
+  $("chartPanel").hidden = $("tablePanel").hidden = false;
+  const m = data.machine || {};
+  $("meta").textContent = `Run on ${m.platform || "?"} · ${m.cpus || "?"} CPUs · Python ${m.python || "?"} · ${m.date || ""}`;
+  render();
+}
+init();
+</script>
+</body>
+</html>
