@@ -1,0 +1,254 @@
+{
+  "machine": {
+    "platform": "Linux-6.18.44-fc-v1523-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "cpus": 4,
+    "python": "3.13.18",
+    "date": "2026-12-11T09:42:51"
+  },
+  "results": [
+    {
+      "name": "c-naive",
+      "lang": "C",
+      "n": 128,
+      "seconds": 0.00188407,
+      "gflops": 2.226193294304352,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "c-naive",
+      "lang": "C",
+      "n": 256,
+      "seconds": 0.013927557,
+      "gflops": 2.4092116083244175,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "c-naive",
+      "lang": "C",
+      "n": 512,
+      "seconds": 0.526452185,
+      "gflops": 0.5098952262872648,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "cpp-tiled",
+      "lang": "C++",
+      "n": 128,
+      "seconds": 0.001027341,
+      "gflops": 4.08267946086061,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "cpp-tiled",
+      "lang": "C++",
+      "n": 256,
+      "seconds": 0.008369685,
+      "gflops": 4.009043590051477,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "cpp-tiled",
+      "lang": "C++",
+      "n": 512,
+      "seconds": 0.06497553,
+      "gflops": 4.131331533578872,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "rust-ikj",
+      "lang": "Rust",
+      "n": 128,
+      "seconds": 0.000455292,
+      "gflops": 9.21233845532098,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "rust-ikj",
+      "lang": "Rust",
+      "n": 256,
+      "seconds": 0.003424467,
+      "gflops": 9.798439289968336,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "rust-ikj",
+      "lang": "Rust",
+      "n": 512,
+      "seconds": 0.053299013,
+      "gflops": 5.036405758583184,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "go-parallel",
+      "lang": "Go",
+      "n": 128,
+      "seconds": 0.001221652,
+      "gflops": 3.433305065599696,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "go-parallel",
+      "lang": "Go",
+      "n": 256,
+      "seconds": 0.005655412,
+      "gflops": 5.933154295389973,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "go-parallel",
+      "lang": "Go",
+      "n": 512,
+      "seconds": 0.030661058,
+      "gflops": 8.754931287759215,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "java-ikj",
+      "lang": "Java",
+      "n": 128,
+      "seconds": 0.005902585,
+      "gflops": 0.7105876493095821,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "java-ikj",
+      "lang": "Java",
+      "n": 256,
+      "seconds": 0.017084082,
+      "gflops": 1.9640757987464588,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "java-ikj",
+      "lang": "Java",
+      "n": 512,
+      "seconds": 0.076698834,
+      "gflops": 3.4998635833238354,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "js-ikj",
+      "lang": "JavaScript",
+      "n": 128,
+      "seconds": 0.007671959,
+      "gflops": 0.5467057370874896,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "js-ikj",
+      "lang": "JavaScript",
+      "n": 256,
+      "seconds": 0.025458216,
+      "gflops": 1.3180197701205774,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "js-ikj",
+      "lang": "JavaScript",
+      "n": 512,
+      "seconds": 0.19178882,
+      "gflops": 1.3996407924090675,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "python-pure",
+      "lang": "Python",
+      "n": 128,
+      "seconds": 0.056156168,
+      "gflops": 0.07468999665361781,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "python-pure",
+      "lang": "Python",
+      "n": 256,
+      "seconds": null,
+      "gflops": null,
+      "status": "skipped",
+      "note": "too slow above N=128"
+    },
+    {
+      "name": "python-pure",
+      "lang": "Python",
+      "n": 512,
+      "seconds": null,
+      "gflops": null,
+      "status": "skipped",
+      "note": "too slow above N=128"
+    },
+    {
+      "name": "python-numpy",
+      "lang": "Python (NumPy)",
+      "n": 128,
+      "seconds": 0.000242847,
+      "gflops": 17.27138486372078,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "python-numpy",
+      "lang": "Python (NumPy)",
+      "n": 256,
+      "seconds": 0.000544172,
+      "gflops": 61.661445278331115,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "python-numpy",
+      "lang": "Python (NumPy)",
+      "n": 512,
+      "seconds": 0.00171465,
+      "gflops": 156.55408159099525,
+      "status": "ok",
+      "note": "best of 3"
+    },
+    {
+      "name": "cuda-tiled",
+      "lang": "CUDA",
+      "n": 128,
+      "seconds": null,
+      "gflops": null,
+      "status": "skipped",
+      "note": "nvcc not installed"
+    },
+    {
+      "name": "cuda-tiled",
+      "lang": "CUDA",
+      "n": 256,
+      "seconds": null,
+      "gflops": null,
+      "status": "skipped",
+      "note": "nvcc not installed"
+    },
+    {
+      "name": "cuda-tiled",
+      "lang": "CUDA",
+      "n": 512,
+      "seconds": null,
+      "gflops": null,
+      "status": "skipped",
+      "note": "nvcc not installed"
+    }
+  ]
+}
