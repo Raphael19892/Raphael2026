@@ -91,7 +91,7 @@ const TOPIC_WORDS = {
   glucose: /glucose|סוכר בדם|glyc|גליקמ|gluc[ée]m|glucosa|az[úu]car en (?:la )?sangre|сахар в крови|глюкоз|гликем|سكر الدم|غلوكوز|جلوكوز/i,
   wholegrain: /whole ?grain|דגנים מלאים|דגן מלא|c[ée]r[ée]ales compl[èe]tes|grains? entiers?|cereales integrales|granos enteros|цельн\S* зерн|цельнозерн|حبوب كاملة|القمح الكامل/i,
   nuts: /nut|אגוז|almond|שקד|noix|fruits [àa] coque|frutos secos|nueces|amande|almendra|орех|миндал|مكسرات|جوز|لوز/i,
-  legumes: /legum|קטני|lentil|עדש|bean|שעועית|chickpea|חומוס|l[ée]gumineuse|legumbre|haricot|frijol|alubia|pois chiche|garbanzo|lenteja|бобов|чечевиц|фасол|(?<![а-яё])нут(?![а-яё])|بقوليات|عدس|فاصوليا|حمص/i,
+  legumes: /legum|קטני|lentil|עדש|bean|שעועית|chickpea|חומוס|l[ée]gumineuse|legumbre|haricot|frijol|alubia|pois chiche|garbanzo|lenteja|бобов|чечевиц|фасол|(?:^|[^а-яё])нут(?![а-яё])|بقوليات|عدس|فاصوليا|حمص/i,
   olive_oil: /olive|זית|oliva|оливков|زيت الزيتون|زيت زيتون/i,
   red_meat: /meat|בשר|viande|carne|мяс|لحم|لحوم/i,
   sugar: /sugar|סוכר|sucre|az[úu]car|сахар|سكر/i,

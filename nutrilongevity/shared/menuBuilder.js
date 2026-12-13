@@ -172,7 +172,7 @@ const DAY_RE = [
 ].map((res) => ({ test: (x) => res.some((re) => re.test(x)) }));
 const SHABBAT = /שבת|shabbat|sabbath|chabbat|sabbat|shabat|шаббат|шабат|شابات|السبت اليهودي/i;
 const EVENT = /אירוע|מסעדה|בחוץ|חתונה|event|eating out|restaurant|wedding|party|[ée]v[ée]nement|resto|mariage|f[êe]te|soir[ée]e|dehors|invit[ée]|evento|restaurante|boda|fiesta|fuera|comida fuera|мероприяти|ресторан|свадьб|праздник|вечеринк|в гостях|кафе|مناسب[ةه]|مطعم|عرس|زفاف|حفل|عزوم[ةه]|خارج البيت|برا البيت/i;
-const LUNCH = /צהריים|lunch|(?<!petit[- ])d[ée]jeuner|almuerzo|обед|غداء|غدا(?![\p{L}])/iu;
+const LUNCH = /צהריים|lunch|d[ée]jeuner|almuerzo|обед|غداء|غدا(?![\p{L}])/iu; // tested with "petit-déjeuner" removed
 const BREAKFAST = /בוקר|breakfast|petit[- ]d[ée]jeuner|desayuno|завтрак|فطور|[إا]فطار/i;
 const REMOVE = /(?:בלי|ללא|להוריד|להוציא|without|no |remove|skip|sans|pas de|pas d'|enlever|retirer|supprimer|[ée]viter|sin|quitar|quita|eliminar|evitar|nada de|без|убрать|убери|исключить|исключи|не надо|не хочу|بدون|بلا|احذف|[أا]زل|[إا]زال[ةه]|شيل|من غير)\s*(.+)/iu;
 const ADD = /(?:להוסיף|יותר|תוסיף|add|more|include|ajouter|ajoute|plus de|davantage|inclure|a[ñn]adir|a[ñn]ade|agregar|agrega|m[áa]s|incluir|incluye|добавить|добавь|больше|включить|включи|[أا]ضف|[إا]ضاف[ةه]|[أا]كثر|المزيد|زياد[ةه]|زود)\s*(.+)/iu;
@@ -183,7 +183,8 @@ export function parseRequestsRules(text = '', lang) {
   for (const part of t.split(/[,.;\n،؛]|\sו(?=ב?יום)|\sو(?=يوم)/)) {
     if (EVENT.test(part)) {
       const day = DAY_RE.findIndex((re) => re.test(part));
-      if (day >= 0) out.skip.push({ day, slot: LUNCH.test(part) ? 'lunch' : BREAKFAST.test(part) ? 'breakfast' : 'dinner', reason: part.trim() });
+      const lunch = LUNCH.test(part.replace(/petit[- ]d[ée]jeuner/gi, ' '));
+      if (day >= 0) out.skip.push({ day, slot: lunch ? 'lunch' : BREAKFAST.test(part) ? 'breakfast' : 'dinner', reason: part.trim() });
     }
     const rem = part.match(REMOVE);
     const addM = part.match(ADD);

@@ -23,7 +23,7 @@ const POSTFIX = new Set(['he', 'fr', 'es', 'ar']);
 const SPOONS = [
   [/cuill(?:ère|ere|erée|eree)s?\s+(?:à|a)\s+(?:café|cafe|thé|the)/g, ' tsp '],
   [/cuill(?:ère|ere|erée|eree)s?\s+(?:à|a)\s+soupe/g, ' tbsp '],
-  [/(?<![\p{L}])c\.\s?(?:à|a)\s?c\.?(?![\p{L}])/gu, ' tsp '], [/(?<![\p{L}])c\.\s?(?:à|a)\s?s\.?(?![\p{L}])/gu, ' tbsp '],
+  [/(^|[^\p{L}])c\.\s?(?:à|a)\s?c\.?(?![\p{L}])/gu, '$1 tsp '], [/(^|[^\p{L}])c\.\s?(?:à|a)\s?s\.?(?![\p{L}])/gu, '$1 tbsp '],
   [/чайн\S*\s+лож\S*/g, ' tsp '], [/(?:столов|десертн)\S*\s+лож\S*/g, ' tbsp '], [/мерн\S*\s+лож\S*/g, ' scoop '],
   [/ملعق(?:تين|تان|تا)\s+(?:شاي|صغير\S*)/g, ' 2 tsp '], [/(?:ملعق[ةه]|ملاعق)\s+(?:شاي|صغير\S*)/g, ' tsp '],
 ];
@@ -63,7 +63,7 @@ function baseEntry(id, raw) {
   const src = he
     ? `(^|[\\s,.;:()\\-+/"'])([ובהלמשכ]{0,2})(${esc(alias)})(?=$|[\\s,.;:()\\-+/!?"'])`
     // A Latin letter next to the name, accented or not, means another word ("jamón" is not jam).
-    : `()()(?<![${LATIN_L}])(${esc(alias)}(?:s|es)?)(?![${LATIN_L}])`;
+    : `(^|[^${LATIN_L}])()(${esc(alias)}(?:s|es)?)(?![${LATIN_L}])`;
   return { id, alias, lang: he ? 'he' : 'en', src, len: alias.length, anchor: alias };
 }
 
@@ -116,7 +116,7 @@ function extraEntry(id, raw, lang) {
   if (lang === 'ru') { pre = '(?:пол-?)?'; body = ruBody(alias); }
   else if (lang === 'ar') { pre = arPrefix(alias); body = arBody(alias); }
   else body = latinBody(alias, lang === 'fr' ? '(?:s|x)?' : '(?:es|s)?');
-  const src = `()(?<![${WORD_L}])(${pre})(${body})(?![${WORD_L}])`;
+  const src = `(^|[^${WORD_L}])(${pre})(${body})(?![${WORD_L}])`;
   const first = alias.split(/[\s-]+/)[0].replace(/\*$/, '');
   return { id, alias: alias.replace(/\*/g, ''), lang, src, plural, len: alias.replace(/\*/g, '').length, anchor: FOLD[lang](first) };
 }
@@ -194,8 +194,8 @@ const COOKING = [
   ['fried', /(deep[- ]?fried|fried|pan[- ]fried|sauteed|sautéed|scrambled|omelett?e|מטוגנ\S*|מטוגן|טיגון|מוקפצ\S*|חביתה|frit(?:e|s|es)?(?![\p{L}])|po[eê]l[ée]\S*|saut[ée]\S*|brouill[ée]\S*|au plat|frit[oa]s?|saltead\S*|revuelt[oa]s?|rebozad\S*|жарен\S*|жарён\S*|обжарен\S*|яичниц\S*|омлет\S*|фритюр\S*|مقلي\S*|محمر\S*|عج[ةه]|[اأ]ومليت)/u],
   ['baked', /(baked|roasted|oven|אפוי\S*|בתנור|קלוי\S*|au four|r[oô]ti\S*|al horno|hornead\S*|asad[oa]s?|запеч[её]н\S*|печ[её]н(?:ый|ая|ое|ые|ой|ом|ых|ую)(?![а-яё])|в духовке|(?:في |ب)ال?فرن|محمص\S*)/u],
   ['grilled', /(grilled|bbq|barbecue|on the grill|צלוי\S*|על האש|בגריל|גריל|grill[ée]\S*|(?:(?:à|a) la )?plancha|a la parrilla|parrilla\S*|a la brasa|гриль|на гриле|на мангале|шашлык\S*|مشوي\S*|على الفحم|ع الفحم)/u],
-  ['boiled', /(boiled|steamed|poached|מבושל\S*|מאודה\S*|שלוק\S*|קשה|קשות|קשים|bouilli\S*|(?<![\p{L}])(?:(?:à|a) la )?vapeur(?![\p{L}])|poch[ée]\S*|(?<![\p{L}])dur(?:[oa]s?|s)?(?![\p{L}])|hervid\S*|cocid[oa]s?|al vapor|pochad\S*|escalfad\S*|варен(?:ый|ая|ое|ые|ого|ой|ым|ых|ую|ом)(?![а-яё])|варён\S*|отварн\S*|на пару|вкрутую|всмятку|مسلوق\S*|على البخار|مبخر\S*)/u],
-  ['raw', /(raw|fresh|טרי\S*|חי |(?<![\p{L}])(?:cru(?:e|s|es)?|frais|fra[iî]ches?|crud[oa]s?|fresc[oa]s?)(?![\p{L}])|сыр(?:ой|ая|ое|ые|ую|ых)(?![а-яё])|свеж\S*|نيء|نيئ\S*|طازج\S*)/u],
+  ['boiled', /(boiled|steamed|poached|מבושל\S*|מאודה\S*|שלוק\S*|קשה|קשות|קשים|bouilli\S*|(?:^|[^\p{L}])(?:(?:à|a) la )?vapeur(?![\p{L}])|poch[ée]\S*|(?:^|[^\p{L}])dur(?:[oa]s?|s)?(?![\p{L}])|hervid\S*|cocid[oa]s?|al vapor|pochad\S*|escalfad\S*|варен(?:ый|ая|ое|ые|ого|ой|ым|ых|ую|ом)(?![а-яё])|варён\S*|отварн\S*|на пару|вкрутую|всмятку|مسلوق\S*|على البخار|مبخر\S*)/u],
+  ['raw', /(raw|fresh|טרי\S*|חי |(?:^|[^\p{L}])(?:cru(?:e|s|es)?|frais|fra[iî]ches?|crud[oa]s?|fresc[oa]s?)(?![\p{L}])|сыр(?:ой|ая|ое|ые|ую|ых)(?![а-яё])|свеж\S*|نيء|نيئ\S*|طازج\S*)/u],
 ];
 // Cooking phrases, for removing from the words around a food ("на пару" is "steamed", not "a couple").
 const COOKING_ANY = COOKING.map(([, re]) => new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`));
@@ -273,7 +273,7 @@ const NOT_A_MATCH = [
 ];
 const NOT_A_MATCH_X = {
   fr: [
-    /(?<![\p{L}])prunes?(?![\p{L}])/gu, // fresh plums in French; dried ones are "pruneaux"
+    /(?:^|[^\p{L}])(prunes?)(?![\p{L}])/gu, // fresh plums in French; dried ones are "pruneaux"
     /huiles?\s+de\s+(?:noix\s+de\s+)?(?:coco|palme)/gu, /galettes?\s+de\s+(?:riz|ma[iï]s)/gu,
     /lait\s+(?:de\s+|d')(?:riz|coco|noix de coco|cajou|chanvre|noisettes?)/gu, /boissons?\s+(?:au|à la|a la|de|d')\s*(?:riz|coco)/gu,
     /chocolats?\s+(?:au\s+lait|blanc)/gu, /jus\s+(?:de\s+|d')(?!citron|orange)[\p{L}'-]+/gu, /fromages?\s+(?:blanc|frais)/gu,
@@ -283,7 +283,7 @@ const NOT_A_MATCH_X = {
     /(?:infusions?|th[ée]s?|tisanes?)\s+aux\s+herbes/gu,
   ],
   es: [
-    /(?<![\p{L}])tunas?(?![\p{L}])/gu, // prickly pear in Spanish; the fish is "atún"
+    /(?:^|[^\p{L}])(tunas?)(?![\p{L}])/gu, // prickly pear in Spanish; the fish is "atún"
     /(?:tortitas|galletas)\s+de\s+(?:arroz|ma[ií]z)/gu,
     /leches?\s+(?:de\s+)?(?:arroz|coco|condensada|en\s+polvo)/gu, /bebidas?\s+de\s+(?:arroz|coco)/gu, /chocolates?\s+(?:con\s+leche|blanco)/gu,
     /(?:zumo|jugo)s?\s+de\s+(?!naranja|lim[oó]n)\p{L}+/gu, /coles\s+de\s+bruselas/gu, /uvas?\s+pasas?/gu, /agua\s+de\s+coco/gu,
@@ -307,12 +307,13 @@ const NOT_A_MATCH_X = {
   ],
 };
 // Words that only describe the food before them (a pizza's cheese, a jam's or an ice cream's fruit): skipped,
-// neither counted as a food nor reported as unrecognised.
+// neither counted as a food nor reported as unrecognised. The skipped word is the first group, at the end of the
+// match. (No lookbehind anywhere in this file: Safari before 16.4 cannot parse it, and the app would not load.)
 const IGNORE_X = {
-  fr: [/(?<=confitures?\s+(?:de\s+|d'|aux?\s+))[\p{L}'-]+/gu, /(?<=glaces?\s+(?:(?:à|a)\s+la\s+|aux?\s+))[\p{L}'-]+/gu],
-  es: [/(?<=mermeladas?\s+de\s+)\p{L}+/gu, /(?<=helados?\s+de\s+)\p{L}+/gu],
-  ru: [/(?<=пицц\S*\s+с\s+)сыр\S*/gu, /(?<![\p{L}])[а-яё]{4,}(?:ое|ым|ой|ая|ый|ую|ом|ого)(?=\s+(?:варень|джем|конфитюр|морожен)\S*)/gu, /(?<=(?:варень|джем|конфитюр)\S*\s+из\s+)\S+/gu, /(?<=морожен\S*\s+с\s+)\S+/gu],
-  ar: [/(?<=مربى\s+)\S+/gu, /(?<=(?:[اآ]يس\s+كريم|بوظ[ةه]|جيلاتي)\s+)ب\S+/gu],
+  fr: [/confitures?\s+(?:de\s+|d'|aux?\s+)([\p{L}'-]+)/gu, /glaces?\s+(?:(?:à|a)\s+la\s+|aux?\s+)([\p{L}'-]+)/gu],
+  es: [/mermeladas?\s+de\s+(\p{L}+)/gu, /helados?\s+de\s+(\p{L}+)/gu],
+  ru: [/пицц\S*\s+с\s+(сыр\S*)/gu, /(?:^|[^\p{L}])([а-яё]{4,}(?:ое|ым|ой|ая|ый|ую|ом|ого))(?=\s+(?:варень|джем|конфитюр|морожен)\S*)/gu, /(?:варень|джем|конфитюр)\S*\s+из\s+(\S+)/gu, /морожен\S*\s+с\s+(\S+)/gu],
+  ar: [/مربى\s+(\S+)/gu, /(?:[اآ]يس\s+كريم|بوظ[ةه]|جيلاتي)\s+(ب\S+)/gu],
 };
 // "without sugar", "sans sucre", "sin azúcar", "без сахара", "بدون سكر", "בלי סוכר": the food is not eaten.
 const NEG = /(?:^|[^\p{L}'])(?:(?:without|w\/o|no|sans|sin|без|ו?בלי|ו?ללא|و?بدون|و?بلا|و?دون|و?من\s+غير)\s+|pas\s+d(?:e\s+|'))(?:[\p{L}'-]+\s+){0,2}$/u;
@@ -325,13 +326,16 @@ const ADD_ONS = new Set(['sugar', 'honey', 'milk', 'soy_milk', 'oat_drink', 'alm
 function findMatches(text, langs) {
   const taken = new Array(text.length).fill(false);
   const claim = (s, e) => { for (let i = s; i < e; i++) taken[i] = true; };
+  // A pattern's span is the whole match, or its first group when it has one (always at the end of the match).
   const spans = (list, into) => {
     for (const re of list) {
       re.lastIndex = 0; let m;
       while ((m = re.exec(text))) {
         if (!m[0]) { re.lastIndex++; continue; }
-        if (taken.slice(m.index, m.index + m[0].length).some(Boolean)) continue;
-        claim(m.index, m.index + m[0].length); into.push({ start: m.index, end: m.index + m[0].length, text: m[0] });
+        const end = m.index + m[0].length;
+        const start = m[1] != null ? end - m[1].length : m.index;
+        if (taken.slice(start, end).some(Boolean)) continue;
+        claim(start, end); into.push({ start, end, text: text.slice(start, end) });
       }
     }
   };
@@ -373,8 +377,8 @@ export function findFoods(input, lang) {
   return [...new Set(findMatches(text, langsFor(text, lang)).map((m) => m.id))];
 }
 
-const SALAD = /(?<![\p{L}])(?:[ובה]|[وف]?(?:بال|ال|ب)|[وف])?(?:salad|סלט|סלט ירקות|סלט ישראלי|salade|ensalada|салат(?:а|у|ом|е|ы|ов)?|سلط[ةه]|سلطات)(?![\p{L}])/u;
-const HOT_DRINK = /(coffee|tea|קפה|תה)|(?<![\p{L}])(?:café|cafe|thé|té|cortado|кофе|ча[йяюе]|чаем)(?![\p{L}])|قهو|شاي/u;
+const SALAD = /(?:^|[^\p{L}])(?:[ובה]|[وف]?(?:بال|ال|ب)|[وف])?(?:salad|סלט|סלט ירקות|סלט ישראלי|salade|ensalada|салат(?:а|у|ом|е|ы|ов)?|سلط[ةه]|سلطات)(?![\p{L}])/u;
+const HOT_DRINK = /(coffee|tea|קפה|תה)|(?:^|[^\p{L}])(?:café|cafe|thé|té|cortado|кофе|ча[йяюе]|чаем)(?![\p{L}])|قهو|شاي/u;
 const noise = (w) => {
   const k = tokKey(w); const a = k.replace(AR_PREFIX, '');
   return STOP.test(k) || STOP.test(k.replace(/^[ובהל]/, '')) || FILLER.test(k) || FILLER.test(k.replace(/^[ובהלמש]/, ''))
