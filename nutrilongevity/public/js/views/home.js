@@ -1,5 +1,5 @@
 import { h, fill, add, icon, fmt, todayIso, dateLabel, toast } from '../ui.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { api, state } from '../api.js';
 import { ring } from '../charts.js';
 import { sumItems, indicators, dayTotals } from '/shared/nutrition.js';
@@ -50,7 +50,7 @@ export async function render(view) {
           mealArt(m, 'sm'),
           h('div', { class: 'mini-body' },
             h('small', { class: 'slot' }, t(`slot_${m.slot}`)),
-            h('h3', {}, m.name[lang()]),
+            h('h3', {}, tr(m.name)),
             h('p', { class: 'muted small' }, `${fmt(n.kcal)} kcal · ${fmt(n.protein)} g P · ${fmt(n.fiber, 1)} g ${t('fiberShort')}`),
             h('button', { class: `btn small ${done ? 'done' : 'primary'}`, disabled: done, onclick: async (e) => { e.currentTarget.disabled = true; await logMeal(m, today); toast(t('logged')); render(fill(view) || view); } },
               icon(done ? 'check' : 'plus', 15), ' ', done ? t('eaten') : t('markEaten'))));

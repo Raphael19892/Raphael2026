@@ -6,6 +6,7 @@ import { sumItems, indicators, roundGrams } from './nutrition.js';
 import { shoppingList, rng } from './planner.js';
 import { findFoods } from './mealParser.js';
 import { conditionFoodRules } from './engine.js';
+import { langName } from './langs.js';
 
 // General defaults for anyone (Mediterranean/DASH). Diet, allergies and medical conditions come from the profile;
 // personal exclusions, kosher and favourites are the user's own saved choices (see menuRulesFor).
@@ -152,7 +153,7 @@ const nextSunday = (from = new Date()) => { const d = new Date(Date.UTC(from.get
 // ── Special requests ─────────────────────────────────────────────────────
 export function requestsPrompt(text, lang) {
   return `Interpret these special requests for a weekly menu (Sunday to Saturday). Reply with only JSON:
-{"shabbat": boolean (true if a Shabbat meal is wanted), "skip": [{"day": 0-6 (0=Sunday), "slot": "breakfast"|"lunch"|"dinner"|"snack", "reason": string}], "add": [food names in English or Hebrew], "remove": [food names], "notes": string (${lang === 'en' ? 'English' : 'Hebrew'}, anything that could not be applied)}
+{"shabbat": boolean (true if a Shabbat meal is wanted), "skip": [{"day": 0-6 (0=Sunday), "slot": "breakfast"|"lunch"|"dinner"|"snack", "reason": string}], "add": [food names in English], "remove": [food names in English], "notes": string (in ${langName(lang)}, anything that could not be applied)}
 Requests: """${String(text).slice(0, 1000)}"""`;
 }
 const DAY_RE = [/ראשון|sunday/i, /שני(?!ים)|monday/i, /שלישי|tuesday/i, /רביעי|wednesday/i, /חמישי|thursday/i, /שישי|friday/i, /שבת(?!ות)|saturday/i];

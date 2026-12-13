@@ -16,6 +16,7 @@ import { sumItems } from '../shared/nutrition.js';
 import { buildContext, fallbackAnswer, extractRefs, stripUnknownRefs, SYSTEM_PROMPT, mealParsePrompt, normalizeAiMeal } from '../shared/assistant.js';
 import { parseMeal } from '../shared/mealParser.js';
 import { assessNova } from '../shared/novaAssess.js';
+import { normLang } from '../shared/langs.js';
 import { requestsPrompt, parseRequestsRules } from '../shared/menuBuilder.js';
 import { searcherPrompt, verifierPrompt, writerPrompt, localCandidates, rulePick, ruleVerify, ruleWrite, exclusionsOf } from '../shared/researchAgent.js';
 import { productPrompt, buildRecord, heuristicExtract } from '../shared/productExtract.js';
@@ -91,7 +92,7 @@ function saveFailed(e) {
   document.dispatchEvent(new CustomEvent('nl-store-error', { detail: msg }));
 }
 
-const lang = () => (document.documentElement.lang === 'he' ? 'he' : 'en');
+const lang = () => normLang(document.documentElement.lang);
 
 // ── Helpers ────────────────────────────────────────────────────────────
 const today = () => { const x = new Date(); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
@@ -251,7 +252,7 @@ async function handle(method, url, body = {}) {
   // link is reported as not opened live. Claude (sample) plays the three roles when available.
   if (p.startsWith('/api/agent/')) {
     const prof = (await load('profile', { profile: null })).profile || {};
-    const L = body.lang === 'en' ? 'en' : 'he';
+    const L = normLang(body.lang, 'he');
     const ask = async (prompt) => { if (!caps.sample) return null; try { return await caps.sample.json(prompt, { cache: false, modelTier: 'default' }); } catch (e) { try { aiError(e); } catch { /* fall back */ } return null; } };
     if (p === '/api/agent/search') {
       const topic = String(body.topic || '').trim().slice(0, 300);

@@ -145,7 +145,7 @@ function resultCard(r, idx, run) {
     h('section', { class: `sub nova-box ${nova.group ? `nova-g${nova.group}` : 'nova-none'}` },
       h('div', { class: 'card-head' }, h('h3', {}, t('novaAssessment'), ' ', refChip('monteiro2019')), pill(t('provInterp'), 'inf-mixed')),
       nova.insufficient
-        ? h('div', {}, h('p', { class: 'nova-insufficient' }, nova.message.he), L === 'en' && h('p', { class: 'muted small' }, nova.message.en), h('p', { class: 'small' }, nova.explanation[L] || nova.explanation.en))
+        ? h('div', {}, h('p', { class: 'nova-insufficient' }, nova.message.he), L !== 'he' && h('p', { class: 'muted small' }, nova.message[L] || nova.message.en), h('p', { class: 'small' }, nova.explanation[L] || nova.explanation.en))
         : h('div', {},
           h('div', { class: 'nova-head' }, h('span', { class: `nova nova-${nova.group} big` }, `NOVA ${nova.group}`), h('div', {}, h('strong', {}, t(`novaName${nova.group}`)), h('div', {}, t('confidence'), ': ', h('b', {}, t(`conf_${nova.confidence}`)), nova.borderline ? ` · ${t('borderline')}` : ''))),
           h('p', {}, nova.explanation[L] || nova.explanation.en),

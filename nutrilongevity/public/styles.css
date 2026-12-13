@@ -649,3 +649,12 @@ input[type=url]:focus, input[type=date]:focus, input[type=tel]:focus { outline: 
 .swap-btn { justify-content: flex-start; text-align: start; white-space: normal; margin-top: 4px; color: var(--primary); font-weight: 600; }
 .prep ul { margin: 4px 0 10px; padding-inline-start: 18px; }
 .prep li { margin: 3px 0; }
+
+/* ── v1.7: languages ─────────────────────────────────────────────────────── */
+.lang-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; }
+.lang-list { display: grid; gap: 6px; }
+.lang-item { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 10px 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 1.02rem; cursor: pointer; text-align: start; }
+.lang-item.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+:lang(ar) body, body:lang(ar) { line-height: 1.6; }
+.float-lang { position: fixed; z-index: 25; top: calc(10px + env(safe-area-inset-top)); inset-inline-end: 12px; }

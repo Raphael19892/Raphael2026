@@ -1,6 +1,6 @@
 import { h, fill, add, icon, pill, segmented, loading } from '../ui.js';
 import { api, state } from '../api.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { REFERENCES, FRAMEWORKS } from '/shared/evidence.js';
 import { refDetail, refChip } from './components.js';
 
@@ -30,12 +30,12 @@ function frameworks() {
     h('div', { class: 'card' },
       h('table', { class: 'fw-table' },
         h('thead', {}, h('tr', {}, h('th', {}, t('framework')), h('th', {}, t('evidenceStrength')))),
-        h('tbody', {}, FRAMEWORKS.map((f) => h('tr', {}, h('td', {}, f.name[lang()]), h('td', {}, strengthDots(f.strength)))))),
+        h('tbody', {}, FRAMEWORKS.map((f) => h('tr', {}, h('td', {}, tr(f.name)), h('td', {}, strengthDots(f.strength)))))),
       h('p', { class: 'hint' }, t('strengthLegend'))),
     ...FRAMEWORKS.map((f) => h('article', { class: 'card fw' },
-      h('div', { class: 'card-head' }, h('h3', {}, f.name[lang()]), strengthDots(f.strength)),
-      h('p', {}, f.summary[lang()]),
-      h('p', { class: 'evidence-line' }, icon('flask', 14), ' ', f.evidence[lang()]),
+      h('div', { class: 'card-head' }, h('h3', {}, tr(f.name)), strengthDots(f.strength)),
+      h('p', {}, tr(f.summary)),
+      h('p', { class: 'evidence-line' }, icon('flask', 14), ' ', tr(f.evidence)),
       h('div', { class: 'ref-row' }, f.refs.map(refChip)))),
   ];
 }

@@ -1,3 +1,4 @@
+import { langName } from './langs.js';
 // Offline assistant + context builder, shared by the server and the browser-only demo.
 import { REF_MAP, REFERENCES } from './evidence.js';
 import { FOODS, FOOD_MAP } from './foods.js';
@@ -30,7 +31,7 @@ function foodTable(ids) {
 
 export function buildContext({ profile, targets, todayMeals, week, lang, todayLogs = [] }) {
   const lines = [];
-  lines.push(`Language: ${lang === 'he' ? 'Hebrew' : 'English'}`);
+  lines.push(`Language: ${langName(lang)}`);
   if (profile) lines.push(`Profile: age ${profile.age}, sex ${profile.sex}, ${profile.heightCm} cm, ${profile.weightKg} kg, activity ${profile.activity}, goal ${profile.goal}, diet ${profile.diet}, allergies ${(profile.allergies || []).join(', ') || 'none'}, conditions ${(profile.conditions || []).join(', ') || 'none'}, medications: ${profile.medications || 'none stated'}, strength sessions/week ${profile.strengthTraining || 0}.`);
   if (targets) lines.push(`Targets: ${targets.kcal} kcal, protein ≥${targets.protein} g, fibre ≥${targets.fiber} g, sat fat <${targets.satFatMax} g, sodium <${targets.sodiumMax} mg, added sugar <${targets.addedSugarMax} g.`);
   const ids = new Set();
@@ -183,8 +184,8 @@ Rules:
 - For a food that is not in the database and cannot be broken down (e.g. a branded product, schnitzel, falafel), set foodId to null and give your best per-100 g estimate in per100; otherwise set per100 to null. Always set nova to null — processing is assessed only from a real ingredient list, never guessed.
 - grams: use the stated amount; otherwise estimate a typical adult portion and set quantity "estimated". Weights are as eaten (cooked grains and legumes are cooked weight). Add cooking oil when something was fried or sautéed and no fat is mentioned (typically 5 g per item).
 - cooking: fried, baked, grilled, boiled, raw or null.
-- questions: at most 2 short questions, only where an unclear amount would change the result a lot (e.g. "How many slices of pizza?"). Write them in ${lang === 'he' ? 'Hebrew' : 'English'}.
-- mealName: a short name for the meal in ${lang === 'he' ? 'Hebrew' : 'English'}.
+- questions: at most 2 short questions, only where an unclear amount would change the result a lot (e.g. "How many slices of pizza?"). Write them in ${langName(lang)}.
+- mealName: a short name for the meal in ${langName(lang)}.
 - Never invent nutrition values for foods that have a database id.
 
 Meal description: """${String(text || '').slice(0, 2000)}"""`;

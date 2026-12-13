@@ -1,6 +1,6 @@
 // Reusable profile form sections (used by onboarding and Profile & Settings).
 import { h, fill } from '../ui.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { ALLERGENS, FOODS } from '/shared/foods.js';
 import { CONDITIONS } from '/shared/engine.js';
 
@@ -62,7 +62,7 @@ export function sectionActivity(p) {
 }
 
 export function sectionFood(p) {
-  const dislikeOptions = FOODS.map((f) => [f.id, `${f.emoji} ${f.name[lang()]}`]);
+  const dislikeOptions = FOODS.map((f) => [f.id, `${f.emoji} ${tr(f.name)}`]);
   return h('div', { class: 'form-grid' },
     chips(p, 'diet', t('dietPref'), ['omnivore', 'pescatarian', 'vegetarian', 'vegan'].map((d) => [d, t(`diet_${d}`)]), { single: true }),
     chips(p, 'allergies', t('allergies'), ALLERGENS.map((a) => [a, t(`al_${a}`)])),

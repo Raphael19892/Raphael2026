@@ -1,13 +1,33 @@
-// English / Hebrew strings. t(key, params) falls back to English, then to the key.
+// Interface strings. English and Hebrew live here as [en, he]; Arabic, Russian, French and Spanish
+// live in ./i18n/<code>.js. t(key, params) falls back to English, then to the key.
+import { LANGS, LANG_CODES, normLang, pick } from '/shared/langs.js';
+import AR from './i18n/ar.js';
+import RU from './i18n/ru.js';
+import FR from './i18n/fr.js';
+import ES from './i18n/es.js';
+
+const EXTRA = { ar: AR, ru: RU, fr: FR, es: ES };
 let current = 'en';
 export const lang = () => current;
-export function setLang(l) { current = l === 'he' ? 'he' : 'en'; document.documentElement.lang = current; document.documentElement.dir = current === 'he' ? 'rtl' : 'ltr'; }
+export { LANGS, LANG_CODES };
+export function setLang(l) {
+  current = normLang(l);
+  document.documentElement.lang = current;
+  document.documentElement.dir = LANGS[current].dir;
+}
+/** Text from a { en, he, ar, … } object in the current language, falling back to English. */
+export const tr = (obj) => pick(obj, current);
+/** Weekday name (0 = Sunday) in the current language, from the browser's own calendar data. */
+export function weekdayName(dow, style = 'long') {
+  const s = new Date(Date.UTC(2026, 11, 6 + dow)).toLocaleDateString(LANGS[current].date, { weekday: style, timeZone: 'UTC' });
+  return s.charAt(0).toLocaleUpperCase(LANGS[current].date) + s.slice(1);
+}
 
 export const hasKey = (key) => Object.prototype.hasOwnProperty.call(D, key);
 
 export function t(key, params) {
   const e = D[key];
-  let s = e ? (e[current === 'he' ? 1 : 0] ?? e[0]) : key;
+  let s = !e ? key : current === 'en' ? e[0] : current === 'he' ? (e[1] ?? e[0]) : (EXTRA[current]?.[key] ?? e[0]);
   if (params) for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v);
   return s;
 }
@@ -154,7 +174,7 @@ const D = {
   mfav_avocado: ['Avocado', 'אבוקדו'], mfav_sweet_potato: ['Sweet potato', 'בטטה'], mfav_broccoli: ['Broccoli', 'ברוקולי'], mfav_rye_sourdough: ['Rye / wholemeal sourdough', 'שיפון / מחמצת מלאה'], mfav_oat_pancake: ['Oat pancakes', 'פנקייק שיבולת שועל'],
   menuQa: ['Quality checks', 'בדיקות איכות'], qa_noForbidden: ['No meal contains an excluded food', 'אף ארוחה לא כוללת מזון אסור'], qa_fiberRange: ['Fibre within the target range every day', 'הסיבים בטווח היעד בכל יום'],
   qa_dailyFoods: ['Every day has all the required food groups', 'בכל יום יש את כל קבוצות המזון הנדרשות'], qa_shoppingUsed: ['Every shopping item is used in at least one meal', 'כל מוצר ברשימת הקניות מופיע בלפחות ארוחה אחת'], qa_kosher: ['No meat and dairy in the same meal', 'אין בשר וחלב באותה ארוחה'],
-  menuRequestsApplied: ['Requests applied', 'בקשות שהוחלו'], reqShabbat: ['Shabbat meal on Friday evening, no-cook Shabbat lunch', 'ארוחת שבת בליל שישי, ארוחת צהריים בשבת ללא בישול'], reqSkip: ['no meal planned on', 'ללא ארוחה מתוכננת ביום'], reqAdd: ['more of', 'יותר'], reqRemove: ['without', 'בלי'],
+  menuRequestsApplied: ['Requests applied', 'בקשות שהוחלו'], reqShabbat: ['Shabbat meal on Friday evening, no-cook Shabbat lunch', 'ארוחת שבת בליל שישי, ארוחת צהריים בשבת ללא בישול'], reqSkip: ['no meal planned on', 'ללא ארוחה מתוכננת ביום'], reqSkipOn: ['no meal planned on {day}', 'ללא ארוחה מתוכננת ב{day}'], reqAdd: ['more of', 'יותר'], reqRemove: ['without', 'בלי'],
   avgFiber: ['avg fibre/day', 'ממוצע סיבים ליום'], plantsWeekly: ['different plants this week', 'צמחים שונים השבוע'], fiberTarget: ['fibre target (g)', 'יעד סיבים (ג׳)'],
   menuEstimateNote: ['Quantities and fibre are estimates from the food database, scaled to your energy target.', 'הכמויות והסיבים הם אומדן לפי מאגר המזון, מותאמים ליעד האנרגיה שלך.'],
   dayWord: ['', 'יום'], alternative: ['Alternative', 'חלופה'], dayMissing: ['Missing today', 'חסר היום'],
@@ -362,9 +382,12 @@ const D = {
   q_glucose: ['How does this meal affect blood glucose?', 'איך הארוחה הזו משפיעה על הסוכר בדם?'], q_upf: ['Is this product ultra-processed: oats, sugar, palm oil, emulsifier (soy lecithin), flavouring', 'האם המוצר אולטרה-מעובד: oats, sugar, palm oil, emulsifier (soy lecithin), flavouring'], q_exercise: ['What should I eat after exercise?', 'מה לאכול אחרי אימון?'], q_plants: ['How can I improve my weekly plant diversity?', 'איך לשפר את מגוון הצמחים השבועי?'],
 };
 
+const UNITS_T = {};
 const UNIT_HE = { cup: 'כוס', slice: 'פרוסות', medium: 'יח׳ בינוניות', 'block 1/4': 'רבע חבילה', tbsp: 'כפות', clove: 'שיני', spear: 'גבעולים', half: 'חצאים',
   olive: 'זיתים', fruit: 'יח׳', date: 'תמרים', prune: 'שזיפים', fig: 'תאנים', handful: 'חופנים', fillet: 'פילה', can: 'קופסאות', breast: 'חזה', egg: 'ביצים',
   square: 'קוביות', tsp: 'כפיות', pita: 'פיתות', bun: 'לחמניות', croissant: 'קרואסונים', cob: 'קלחים', 'medium serving': 'מנות', bag: 'שקיות', patty: 'קציצות',
   sausage: 'נקניקיות', scoop: 'כפות מדידה', cookie: 'עוגיות', glass: 'כוסות', wedge: 'פלחים' };
 /** Localised household unit name (food database units are stored in English). */
-export function unitLabel(name) { return lang() === 'he' ? (UNIT_HE[name] || name) : name; }
+UNITS_T.he = UNIT_HE;
+export function unitLabel(name) { return UNITS_T[current]?.[name] || name; }
+export { UNITS_T };

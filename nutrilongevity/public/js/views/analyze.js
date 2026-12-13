@@ -1,7 +1,7 @@
 // Analyze Food — describe (or photograph) what you ate; get nutrition, a transparent quality score,
 // an evidence-based evaluation and concrete improvements. Every analysis is saved to the diary.
 import { h, fill, add, icon, fmt, toast, todayIso, novaBadge, pill, loading, segmented, photoButton, acceptPastedImage } from '../ui.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { api, state } from '../api.js';
 import { FOOD_MAP, searchFoods, STATUS_LABEL } from '/shared/foods.js';
 import { sumItems, provenance } from '/shared/nutrition.js';
@@ -79,7 +79,7 @@ function describeTab(body) {
     h('div', { class: 'card analyze-card' },
       h('label', { class: 'field', for: 'meal-text' }, h('span', {}, t('whatDidYouEat'))),
       ta,
-      h('div', { class: 'chips examples' }, EXAMPLES[lang()].map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = ex; d.text = ex; } }, ex))),
+      h('div', { class: 'chips examples' }, (EXAMPLES[lang()] || EXAMPLES.en).map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = ex; d.text = ex; } }, ex))),
       thumb,
       h('div', { class: 'analyze-row' },
         photoButton(t('addPhoto'), setPhoto, { enabled: Boolean(state.status.photoAi) }),
@@ -240,7 +240,7 @@ function addIngredient(items, rerender) {
     const q = input.value.trim();
     fill(list, q.length < 2 ? null : searchFoods(q).slice(0, 6).map((f) => h('button', { class: 'chip', onclick: () => {
       items.push({ foodId: f.id, grams: f.unit && f.unit[1] < 300 ? f.unit[1] : 100, quantity: 'stated' }); input.value = ''; fill(list); rerender();
-    } }, `${f.emoji} ${f.name[lang()]}`)));
+    } }, `${f.emoji} ${tr(f.name)}`)));
   } });
   return h('div', { class: 'add-ing' }, h('div', { class: 'search-box' }, icon('plus', 16), input), list);
 }

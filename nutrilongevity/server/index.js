@@ -20,6 +20,7 @@ import { analyzeWeek, dailySeries } from '../shared/analysis.js';
 import { searchFoods, ALLERGENS, FOOD_MAP } from '../shared/foods.js';
 import { analyzeIngredients, nutrientDensity, highIn } from '../shared/nova.js';
 import { assessNova } from '../shared/novaAssess.js';
+import { normLang } from '../shared/langs.js';
 import { sumItems } from '../shared/nutrition.js';
 import { analyzeMeal } from '../shared/mealScore.js';
 
@@ -55,7 +56,7 @@ export function validateProfile(p) {
     budget: ['low', 'medium', 'high'].includes(p.budget) ? p.budget : 'medium',
     mealsPerDay: [3, 4, 5, 6].includes(Number(p.mealsPerDay)) ? Number(p.mealsPerDay) : 4,
     frameworks: (Array.isArray(p.frameworks) ? p.frameworks : ['med', 'greenmed']).filter((f) => ['med', 'greenmed', 'dash', 'plantforward', 'polyphenols', 'fermented'].includes(f)),
-    lang: p.lang === 'he' ? 'he' : 'en',
+    lang: normLang(p.lang),
     kosher: p.kosher === true,
     menuRules: p.menuRules ? validateMenuRules(p.menuRules) : null,
   };
@@ -243,7 +244,7 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
     if (!text && !img) throw new HttpError(400, 'Describe what you ate');
     if (img && (!mediaType || img.length > 7_000_000)) throw new HttpError(400, 'Unsupported or too large photo');
     if (img && !aiAvailable()) throw new HttpError(503, 'Photo analysis needs the AI service. Describe the meal in words instead.');
-    return parseMealAI({ text, imageBase64: img, mediaType, lang: body.lang === 'he' ? 'he' : 'en' });
+    return parseMealAI({ text, imageBase64: img, mediaType, lang: normLang(body.lang) });
   });
   route('POST', '/api/product/analyze', async ({ body }) => {
     const ai = aiAvailable();
@@ -311,15 +312,15 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
   route('POST', '/api/agent/search', async ({ user, body }) => {
     const topic = String(body.topic || '').trim().slice(0, 300);
     if (topic.length < 2) throw new HttpError(400, 'Enter a nutrition topic');
-    return serverSteps(getProfile(user.id) || {}, body.lang === 'en' ? 'en' : 'he').search(topic);
+    return serverSteps(getProfile(user.id) || {}, normLang(body.lang, 'he')).search(topic);
   });
   route('POST', '/api/agent/verify', async ({ user, body }) => {
     if (!Array.isArray(body.studies) || !body.studies.length || body.studies.length > 10) throw new HttpError(400, 'studies required');
-    return serverSteps(getProfile(user.id) || {}, body.lang === 'en' ? 'en' : 'he').verify(String(body.topic || ''), body.studies);
+    return serverSteps(getProfile(user.id) || {}, normLang(body.lang, 'he')).verify(String(body.topic || ''), body.studies);
   });
   route('POST', '/api/agent/write', async ({ user, body }) => {
     if (!Array.isArray(body.approved) || body.approved.length < 3) throw new HttpError(400, 'at least 3 approved studies required');
-    return serverSteps(getProfile(user.id) || {}, body.lang === 'en' ? 'en' : 'he').write(String(body.topic || ''), body.approved, body.verifier || {});
+    return serverSteps(getProfile(user.id) || {}, normLang(body.lang, 'he')).write(String(body.topic || ''), body.approved, body.verifier || {});
   });
   route('GET', '/api/agent/reports', ({ user }) => ({ reports: db.prepare('SELECT id, data, created_at FROM agent_reports WHERE user_id = ? ORDER BY id DESC LIMIT 30').all(user.id).map((r) => ({ id: r.id, ...j(r.data) })) }));
   route('POST', '/api/agent/reports', ({ user, body }) => {

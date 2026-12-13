@@ -1,5 +1,5 @@
 import { h, fill, add, icon, fmt, sheet, toast, todayIso, dateLabel, novaBadge, loading, emptyState } from '../ui.js';
-import { t, lang, unitLabel } from '../i18n.js';
+import { t, lang, unitLabel, tr } from '../i18n.js';
 import { api, state, loadPlan, savePlanDebounced } from '../api.js';
 import { FOOD_MAP } from '/shared/foods.js';
 import { sumItems, dayTotals, provenance } from '/shared/nutrition.js';
@@ -101,7 +101,7 @@ function mealCard(m, mi, day, logged, caution, persist, logs, redraw) {
             h('button', { class: 'icon-btn sm', 'aria-label': t('more'), onclick: () => { day.meals[mi] = setItemGrams(m, ii, it.grams + step(it.grams)); persist(); } }, icon('plus', 14))),
           it.foodId && h('button', { class: 'icon-btn sm', 'aria-label': t('swapIngredient'), title: t('swapIngredient'), onclick: () => swapSheet(m, ii, (nm) => { day.meals[mi] = nm; persist(); }) }, icon('swap', 16)));
       })),
-      m.adaptations?.length ? h('p', { class: 'hint' }, icon('info', 13), ' ', t('adaptedNote'), ' ', m.adaptations.map((a) => `${FOOD_MAP[a.from]?.name[lang()]} → ${a.to ? FOOD_MAP[a.to]?.name[lang()] : t('removed')}`).join('; ')) : null,
+      m.adaptations?.length ? h('p', { class: 'hint' }, icon('info', 13), ' ', t('adaptedNote'), ' ', m.adaptations.map((a) => `${tr(FOOD_MAP[a.from]?.name)} → ${a.to ? tr(FOOD_MAP[a.to]?.name) : t('removed')}`).join('; ')) : null,
       h('div', { class: 'prep' }, h('strong', {}, t('preparation'), ` · ${m.minutes} ${t('min')}`), h('p', {}, m.prep?.[lang()] || '')),
       h('div', {}, nutrientTable(n, { targets: state.targets }), sourceNote(provenance(m.items))));
   };
@@ -110,7 +110,7 @@ function mealCard(m, mi, day, logged, caution, persist, logs, redraw) {
       mealArt(m, 'md'),
       h('div', { class: 'meal-info' },
         h('small', { class: 'slot' }, t(`slot_${m.slot}`), isLogged ? h('span', { class: 'pill good' }, icon('check', 12), ' ', t('eaten')) : null),
-        h('h3', {}, m.name[lang()]),
+        h('h3', {}, tr(m.name)),
         h('div', { class: 'meal-macros' },
           h('span', {}, h('b', {}, fmt(n.kcal)), ' kcal'), h('span', {}, h('b', {}, fmt(n.protein)), ' g P'),
           h('span', {}, h('b', {}, fmt(n.carbs)), ' g C'), h('span', {}, h('b', {}, fmt(n.fat)), ' g F'),
@@ -139,10 +139,10 @@ function swapSheet(meal, idx, apply) {
     const f = FOOD_MAP[id];
     return h('li', {}, h('button', { onclick: () => { apply(nm); s.close(); toast(t('swapped')); } },
       h('span', { class: 'ing-emoji' }, f.emoji),
-      h('div', {}, h('strong', {}, f.name[lang()]), h('small', { class: 'muted' }, `${nm.items[idx].grams} g · ${t('fiberShort')} ${d('fiber')} g · P ${d('protein')} g · Na ${d('sodium', 0)} mg`)),
+      h('div', {}, h('strong', {}, tr(f.name)), h('small', { class: 'muted' }, `${nm.items[idx].grams} g · ${t('fiberShort')} ${d('fiber')} g · P ${d('protein')} g · Na ${d('sodium', 0)} mg`)),
       novaBadge(f.nova, 'typical', f.novaRange)));
   }) : h('li', { class: 'muted' }, t('noSwaps')));
-  const s = sheet(`${t('swapIngredient')}: ${cur.name[lang()]}`, h('div', {}, h('p', { class: 'hint' }, t('swapHint')), list));
+  const s = sheet(`${t('swapIngredient')}: ${tr(cur.name)}`, h('div', {}, h('p', { class: 'hint' }, t('swapHint')), list));
 }
 
 function shopSheet() {
@@ -153,7 +153,7 @@ function shopSheet() {
     h('h4', {}, t(`group_${g}`)),
     h('ul', {}, items.sort((a, b) => b.grams - a.grams).map((e) => {
       const f = FOOD_MAP[e.foodId];
-      const label = `${f.name[lang()]} — ${e.dry ? `${fmt(e.purchaseGrams)} g ${t('dryWeight')}` : `${fmt(e.grams)} g`}${e.units && !e.dry ? ` (~${e.units} ${unitLabel(e.unitName)})` : ''}`;
+      const label = `${tr(f.name)} — ${e.dry ? `${fmt(e.purchaseGrams)} g ${t('dryWeight')}` : `${fmt(e.grams)} g`}${e.units && !e.dry ? ` (~${e.units} ${unitLabel(e.unitName)})` : ''}`;
       lines.push(`☐ ${label}`);
       return h('li', {}, h('label', {}, h('input', { type: 'checkbox', onchange: (ev) => (ev.target.checked ? checked.add(e.foodId) : checked.delete(e.foodId)) }), ` ${f.emoji} ${label}`));
     })))),
@@ -166,7 +166,7 @@ async function favoritesSheet(day, persist) {
   const { favorites } = await api('/api/favorites');
   fill(s.body, favorites.length ? h('ul', { class: 'fav-list' }, favorites.map((f) => {
     const n = sumItems(f.items);
-    return h('li', {}, mealArt(f, 'xs'), h('div', {}, h('strong', {}, f.name[lang()]), h('small', { class: 'muted' }, `${fmt(n.kcal)} kcal · ${t(`slot_${f.slot}`)}`)),
+    return h('li', {}, mealArt(f, 'xs'), h('div', {}, h('strong', {}, tr(f.name)), h('small', { class: 'muted' }, `${fmt(n.kcal)} kcal · ${t(`slot_${f.slot}`)}`)),
       h('button', { class: 'btn small', onclick: () => {
         const i = day.meals.findIndex((m) => m.slot === f.slot);
         if (i < 0) { toast(t('noSlot'), 'err'); return; }

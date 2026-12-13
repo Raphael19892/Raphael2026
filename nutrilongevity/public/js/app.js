@@ -1,6 +1,7 @@
 // App shell, routing, theme and language handling.
-import { h, fill, icon, loading, toast, sheet } from './ui.js';
-import { t, lang, setLang, hasKey } from './i18n.js';
+import { h, fill, icon, loading, toast, sheet, langButton } from './ui.js';
+import { t, lang, setLang, hasKey, LANGS } from './i18n.js';
+import { normLang } from '/shared/langs.js';
 import { api, state, loadMe, loadPlan } from './api.js';
 
 const VIEWS = {
@@ -45,7 +46,7 @@ function header() {
     h('a', { class: 'brand', href: '#home', 'aria-label': 'NutriLongevity AI' },
       h('span', { class: 'brand-mark' }, icon('leaf', 18)), h('span', {}, 'NutriLongevity', h('b', {}, ' AI'))),
     h('div', { class: 'top-actions' },
-      h('button', { class: 'chip-btn', 'aria-label': t('language'), onclick: () => { setLang(lang() === 'he' ? 'en' : 'he'); store.set('nl_lang', lang()); render(); } }, lang() === 'he' ? 'EN' : 'עב'),
+      langButton(render),
       h('button', { class: 'icon-btn', 'aria-label': t('theme'), onclick: () => { applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); render(); } }, icon(currentTheme() === 'dark' ? 'sun' : 'moon'))));
 }
 
@@ -70,11 +71,11 @@ export async function render() {
   if (!state.user && route !== 'auth') route = 'auth';
   else if (state.user && !state.profile && route !== 'onboarding' && route !== 'auth') route = 'onboarding';
   document.documentElement.lang = lang();
-  document.documentElement.dir = lang() === 'he' ? 'rtl' : 'ltr';
+  document.documentElement.dir = LANGS[lang()].dir;
   const app = document.getElementById('app');
   const view = h('main', { id: 'view', class: `view view-${route}`, tabindex: '-1' }, loading());
   const chrome = !['auth', 'onboarding'].includes(route);
-  fill(app, ...(chrome ? [header(), view, nav(route)] : [view]));
+  fill(app, ...(chrome ? [header(), view, nav(route)] : [h('div', { class: 'float-lang' }, langButton(render)), view]));
   try {
     const mod = await VIEWS[route]();
     if (token !== renderToken) return;
@@ -94,7 +95,8 @@ export function go(route) {
 
 async function boot() {
   applyTheme();
-  setLang(store.get('nl_lang') || ((navigator.language || '').startsWith('he') ? 'he' : 'en'));
+  // Saved choice first, then the device language (any supported one), else English.
+  setLang(store.get('nl_lang') || (navigator.languages || [navigator.language]).map((l) => normLang(l, '')).find(Boolean) || 'en');
   try { state.set({ status: await api('/api/status') }); } catch { /* offline */ }
   try {
     await loadMe();

@@ -1,5 +1,5 @@
 // Tiny DOM toolkit: hyperscript, icons, toasts, bottom sheets, formatting.
-import { t, lang } from './i18n.js';
+import { t, lang, setLang, LANGS, LANG_CODES } from './i18n.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = tag === 'frag' ? document.createDocumentFragment() : document.createElement(tag);
@@ -22,6 +22,7 @@ export function h(tag, attrs = {}, ...children) {
 }
 
 const ICONS = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   menu: '<path d="M7 3v8a3 3 0 0 0 3 3v7M10 3v8M13 3v8a3 3 0 0 1-3 3M17 3c-1.5 2-2 4-2 7h3v11"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 9v6M10 9v6M13 9v6M17 9v6"/>',
@@ -94,11 +95,11 @@ export function sheet(title, content, { onClose } = {}) {
 
 export function fmt(v, dp = 0) {
   if (v == null || Number.isNaN(v)) return '—';
-  return Number(v).toLocaleString(lang() === 'he' ? 'he-IL' : 'en-US', { maximumFractionDigits: dp, minimumFractionDigits: 0 });
+  return Number(v).toLocaleString(LANGS[lang()].num, { maximumFractionDigits: dp, minimumFractionDigits: 0 });
 }
 
 export function dateLabel(iso, opts = { weekday: 'short', day: 'numeric', month: 'short' }) {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString(lang() === 'he' ? 'he-IL' : 'en-GB', opts);
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(LANGS[lang()].date, opts);
 }
 
 export const todayIso = () => {
@@ -195,4 +196,14 @@ export function acceptPastedImage(el, onPick) {
     e.preventDefault();
     try { await onPick(await compressImage(item.getAsFile())); toast(t('imagePasted')); } catch { toast(t('photoFailed'), 'err'); }
   });
+}
+
+/** Language button: opens a list of every supported language, each in its own name. */
+export function langButton(onChange) {
+  return h('button', { class: 'chip-btn lang-btn', type: 'button', 'aria-label': `${t('language')}: ${LANGS[lang()].name}`, onclick: () => {
+    const s = sheet(t('language'), h('div', { class: 'lang-list', role: 'listbox', 'aria-label': t('language') }, LANG_CODES.map((code) => h('button', {
+      class: `lang-item ${code === lang() ? 'on' : ''}`, type: 'button', role: 'option', 'aria-selected': String(code === lang()), lang: code, dir: LANGS[code].dir,
+      onclick: () => { setLang(code); try { localStorage.setItem('nl_lang', code); } catch { /* storage unavailable */ } s.close(); onChange?.(); },
+    }, h('strong', {}, LANGS[code].name), code === lang() ? icon('check', 16) : null))));
+  } }, icon('globe', 16), ' ', LANGS[lang()].short);
 }

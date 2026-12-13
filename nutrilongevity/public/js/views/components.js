@@ -1,6 +1,6 @@
 // Shared view components: reference chips, targets summary, safety flags, nutrient tables.
 import { h, icon, sheet, fmt, pill } from '../ui.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { REF_MAP, refLink } from '/shared/evidence.js';
 import { STATUS_LABEL, NUTRIENT_META, FOOD_MAP } from '/shared/foods.js';
 
@@ -77,12 +77,12 @@ export function sourceNote(prov) {
   const entries = Object.entries(prov || {});
   if (!entries.length) return null;
   return h('div', { class: 'source-note' }, icon('flask', 14), h('div', {},
-    entries.map(([k]) => h('div', {}, (STATUS_LABEL[k] || STATUS_LABEL['user-entered'])[lang()]))));
+    entries.map(([k]) => h('div', {}, tr(STATUS_LABEL[k] || STATUS_LABEL['user-entered'])))));
 }
 
 export function foodName(item) {
   if (item.product) return item.product.name?.[lang()] || item.product.name?.en;
-  return FOOD_MAP[item.foodId]?.name[lang()] || item.foodId;
+  return tr(FOOD_MAP[item.foodId]?.name) || item.foodId;
 }
 export function foodEmoji(item) { return item.product ? (item.product.emoji || '📦') : FOOD_MAP[item.foodId]?.emoji || '🍽️'; }
 

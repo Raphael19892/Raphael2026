@@ -1,10 +1,10 @@
 // Weekly menu builder (the user's weekly-menu-builder agent): rules → menu, checks, shopping list.
 import { h, fill, icon, fmt, toast, loading, dateLabel } from '../ui.js';
-import { t, lang, unitLabel } from '../i18n.js';
+import { t, lang, unitLabel, tr, weekdayName } from '../i18n.js';
 import { api, state, loadPlan } from '../api.js';
 import { FOOD_MAP } from '/shared/foods.js';
 import { sumItems } from '/shared/nutrition.js';
-import { buildWeeklyMenu, menuRulesFor, swapMeal, prepPlan, DAY_NAMES, nextSunday } from '/shared/menuBuilder.js';
+import { buildWeeklyMenu, menuRulesFor, swapMeal, prepPlan, nextSunday } from '/shared/menuBuilder.js';
 import { mealArt, foodName } from './components.js';
 
 let last = null;
@@ -89,8 +89,8 @@ function result(r, rebuild, onSwap) {
       h('h3', {}, qaAllOk ? '✅ ' : '⚠️ ', t('menuQa')),
       h('ul', { class: 'qa-list' }, r.qa.map((q) => h('li', { class: q.ok ? 'ok' : 'bad' }, q.ok ? '✓ ' : '✗ ', t(`qa_${q.key}`), q.detail.length ? h('small', { class: 'muted' }, ` — ${q.detail.join('; ')}`) : null))),
       r.requests && (r.requests.shabbat || r.requests.skip.length || r.requests.add.length || r.requests.remove.length) ? h('p', { class: 'hint' }, t('menuRequestsApplied'), ': ',
-        [r.requests.shabbat && t('reqShabbat'), ...r.requests.skip.map((s) => `${t('reqSkip')} ${DAY_NAMES[L === 'en' ? 'en' : 'he'][s.day]} (${t(`slot_${s.slot}`)})`),
-          r.requests.add.length && `${t('reqAdd')}: ${r.requests.add.map((id) => FOOD_MAP[id].name[L]).join(', ')}`, r.requests.remove.length && `${t('reqRemove')}: ${r.requests.remove.map((id) => FOOD_MAP[id].name[L]).join(', ')}`].filter(Boolean).join(' · '),
+        [r.requests.shabbat && t('reqShabbat'), ...r.requests.skip.map((s) => `${t('reqSkipOn', { day: weekdayName(s.day) })} (${t(`slot_${s.slot}`)})`),
+          r.requests.add.length && `${t('reqAdd')}: ${r.requests.add.map((id) => tr(FOOD_MAP[id].name)).join(', ')}`, r.requests.remove.length && `${t('reqRemove')}: ${r.requests.remove.map((id) => tr(FOOD_MAP[id].name)).join(', ')}`].filter(Boolean).join(' · '),
         r.requests.notes ? ` · ${r.requests.notes}` : '') : null,
       r.notes.map((n) => h('p', { class: 'hint' }, n[L] || n.en))),
     // Summary
@@ -101,18 +101,18 @@ function result(r, rebuild, onSwap) {
     h('p', { class: 'hint' }, t('menuEstimateNote')),
     // 7 days × 4 meals
     r.days.map((d, di) => h('section', { class: 'card day-menu' },
-      h('div', { class: 'card-head' }, h('h3', {}, `${t('dayWord')} ${DAY_NAMES[L === 'en' ? 'en' : 'he'][d.dow]}`, h('small', { class: 'muted' }, ` · ${dateLabel(d.date, { day: 'numeric', month: 'numeric' })}`)),
+      h('div', { class: 'card-head' }, h('h3', {}, weekdayName(d.dow), h('small', { class: 'muted' }, ` · ${dateLabel(d.date, { day: 'numeric', month: 'numeric' })}`)),
         h('span', { class: `pill ${d.fiberOk ? 'good' : 'bad'}` }, `≈${d.fiber} g ${t('fiberShort')}`)),
       h('ul', { class: 'menu-meals' }, d.meals.map((m, mi) => {
-        if (m.skipped) return h('li', { class: 'skipped' }, h('small', { class: 'slot' }, t(`slot_${m.slot}`)), h('strong', {}, m.name[L] || m.name.en), h('small', { class: 'muted' }, m.reason));
+        if (m.skipped) return h('li', { class: 'skipped' }, h('small', { class: 'slot' }, t(`slot_${m.slot}`)), h('strong', {}, tr(m.name) || m.name.en), h('small', { class: 'muted' }, m.reason));
         const n = sumItems(m.items);
         return h('li', {}, mealArt(m, 'xs'),
           h('div', {},
-            h('small', { class: 'slot' }, t(`slot_${m.slot}`)), h('strong', {}, m.name[L] || m.name.en),
+            h('small', { class: 'slot' }, t(`slot_${m.slot}`)), h('strong', {}, tr(m.name) || m.name.en),
             h('small', { class: 'muted ing-line' }, m.items.map((i) => `${foodName(i)} ${i.grams} g`).join(' · ')),
             h('small', {}, `${fmt(n.kcal)} kcal · ${fmt(n.fiber, 1)} g ${t('fiberShort')} · ${m.minutes} ${t('min')}`),
             m.alternative ? h('button', { class: 'btn small swap-btn', type: 'button', onclick: () => onSwap(di, mi) },
-              icon('refresh', 14), ' ', t('swapTo'), m.alternative.name[L] || m.alternative.name.en, ` (${fmt(sumItems(m.alternative.items).fiber, 1)} g ${t('fiberShort')})`) : null));
+              icon('refresh', 14), ' ', t('swapTo'), tr(m.alternative.name) || m.alternative.name.en, ` (${fmt(sumItems(m.alternative.items).fiber, 1)} g ${t('fiberShort')})`) : null));
       })),
       d.missing.length ? h('p', { class: 'hint' }, t('dayMissing'), ': ', d.missing.map((k) => t(`mdaily_${k}`)).join(', ')) : null)),
     // Shopping list
@@ -122,7 +122,7 @@ function result(r, rebuild, onSwap) {
         h('h4', {}, t(`dept_${dp}`)),
         h('ul', {}, r.shopping[dp].sort((a, b) => b.grams - a.grams).map((e) => {
           const f = FOOD_MAP[e.foodId];
-          const label = `${f.name[L]} — ${e.dry ? `${fmt(e.purchaseGrams)} g ${t('dryWeight')}` : `${fmt(e.grams)} g`}${e.units && !e.dry ? ` (~${e.units} ${unitLabel(e.unitName)})` : ''}`;
+          const label = `${tr(f.name)} — ${e.dry ? `${fmt(e.purchaseGrams)} g ${t('dryWeight')}` : `${fmt(e.grams)} g`}${e.units && !e.dry ? ` (~${e.units} ${unitLabel(e.unitName)})` : ''}`;
           lines.push(`${t(`dept_${dp}`)}: ${label}`);
           return h('li', {}, h('label', {}, h('input', { type: 'checkbox' }), ` ${f.emoji} ${label}`));
         })))),
@@ -140,13 +140,13 @@ function result(r, rebuild, onSwap) {
 function prepSection(r, L) {
   const plan = prepPlan(r);
   if (!plan.length) return null;
-  const dayName = (date) => DAY_NAMES[L === 'en' ? 'en' : 'he'][new Date(`${date}T00:00:00Z`).getUTCDay()];
+  const dayName = (date) => weekdayName(new Date(`${date}T00:00:00Z`).getUTCDay());
   return h('section', { class: 'card prep' },
     h('h3', {}, '🥣 ', t('prepTitle')),
     h('p', { class: 'hint' }, t('prepIntro')),
     plan.map((s) => h('section', {},
       h('h4', {}, t(`prep_${s.key}`, { from: dayName(s.dates[0]), to: dayName(s.dates[s.dates.length - 1]) })),
-      h('ul', {}, s.items.map((it) => h('li', {}, `${FOOD_MAP[it.foodId].emoji} ${FOOD_MAP[it.foodId].name[L]} — `,
+      h('ul', {}, s.items.map((it) => h('li', {}, `${FOOD_MAP[it.foodId].emoji} ${tr(FOOD_MAP[it.foodId].name)} — `,
         it.dryGrams != null ? `${fmt(it.cookedGrams)} g ${t('cookedWord')} (${t(FOOD_MAP[it.foodId].tags.includes('legume') ? 'orFromDryLegume' : 'orFromDry', { g: fmt(it.dryGrams) })})` : `${fmt(it.cookedGrams)} g`))))),
     h('p', { class: 'hint' }, icon('info', 14), ' ', t('prepSafety')));
 }

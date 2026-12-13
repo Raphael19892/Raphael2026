@@ -1,5 +1,5 @@
 import { h, fill, add, icon, toast, sheet, segmented } from '../ui.js';
-import { t, lang, setLang } from '../i18n.js';
+import { t, lang, setLang, LANGS, LANG_CODES } from '../i18n.js';
 import { api, state, loadPlan, exportData } from '../api.js';
 import { computeTargets } from '/shared/engine.js';
 import { sectionBody, sectionActivity, sectionFood, sectionHealth } from './profileForm.js';
@@ -33,7 +33,8 @@ export async function render(view, { rerender }) {
     preview,
     h('h2', {}, t('settings')),
     h('div', { class: 'card settings' },
-      h('div', { class: 'set-row' }, h('span', {}, t('language')), segmented([['en', 'English'], ['he', 'עברית']], lang(), (v) => { setLang(v); try { localStorage.setItem('nl_lang', v); } catch { /* ignore */ } rerender(); })),
+      h('div', { class: 'set-row' }, h('span', {}, t('language')), h('select', { 'aria-label': t('language'), onchange: (ev) => { setLang(ev.target.value); try { localStorage.setItem('nl_lang', ev.target.value); } catch { /* ignore */ } rerender(); } },
+        LANG_CODES.map((c) => h('option', { value: c, selected: c === lang(), lang: c }, LANGS[c].name)))),
       h('div', { class: 'set-row' }, h('span', {}, t('theme')), segmented([['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]], theme, (v) => { applyTheme(v); rerender(); })),
       h('div', { class: 'set-row' }, h('span', {}, t('exportData')),
         h('div', { class: 'row-actions' }, h('button', { class: 'btn small', onclick: () => exportData('json').catch((e) => toast(e.message, 'err')) }, icon('download', 15), ' JSON'), h('button', { class: 'btn small', onclick: () => exportData('csv').catch((e) => toast(e.message, 'err')) }, icon('download', 15), ' CSV'))),

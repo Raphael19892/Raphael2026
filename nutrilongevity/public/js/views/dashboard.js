@@ -1,5 +1,5 @@
 import { h, fill, add, icon, fmt, todayIso, dateLabel, segmented, loading, toast, emptyState } from '../ui.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { api, state, loadPlan } from '../api.js';
 import { ring, targetBar, lineChart, barChart, stackBar, donut } from '../charts.js';
 import { sumItems, indicators } from '/shared/nutrition.js';
@@ -123,8 +123,8 @@ async function gutTab(body) {
       a.nDays ? h('details', {}, h('summary', {}, t('plantsEaten', { n: ind.plantCount })), h('p', { class: 'small' }, ind.plants.join(' · '))) : null),
     h('div', { class: 'legend-levels' }, h('span', { class: 'pill lvl-established' }, t('lvl_established')), ' ', t('lvlEstablishedExplain'), h('br'), h('span', { class: 'pill lvl-emerging' }, t('lvl_emerging')), ' ', t('lvlEmergingExplain')),
     GUT_TOPICS.map((g) => h('article', { class: 'card topic' },
-      h('div', { class: 'card-head' }, h('h3', {}, g.title[lang()]), h('span', { class: `pill lvl-${g.level}` }, t(`lvl_${g.level}`))),
-      h('p', {}, g.mechanism[lang()]),
+      h('div', { class: 'card-head' }, h('h3', {}, tr(g.title)), h('span', { class: `pill lvl-${g.level}` }, t(`lvl_${g.level}`))),
+      h('p', {}, tr(g.mechanism)),
       h('div', { class: 'ref-row' }, g.refs.map(refChip)))),
     (state.profile.conditions || []).includes('ibs') && h('div', { class: 'flag flag-info' }, icon('info', 18), h('p', {}, t('ibsGutNote'))));
 }

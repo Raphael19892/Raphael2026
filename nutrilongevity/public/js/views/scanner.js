@@ -1,5 +1,5 @@
 import { h, fill, add, icon, fmt, sheet, toast, todayIso, novaBadge, pill, loading, segmented, photoButton } from '../ui.js';
-import { t, lang } from '../i18n.js';
+import { t, lang, tr } from '../i18n.js';
 import { api, state } from '../api.js';
 import { FOOD_MAP, searchFoods, STATUS_LABEL, NUTRIENT_META } from '/shared/foods.js';
 import { analyzeIngredients, nutrientDensity, compareProducts, highIn } from '/shared/nova.js';
@@ -96,7 +96,7 @@ export function productSheet(p) {
       h('small', { class: 'muted' }, ` (+${density.positive} / −${density.negative}) `), refChip('fulgoni2009'), h('p', { class: 'hint' }, t('densityNote'))),
     assessed ? ingredientPanel(assessed, analysis) : null,
     p.note && h('p', { class: 'hint' }, icon('info', 13), ' ', p.note),
-    h('div', { class: 'source-note' }, icon('flask', 14), h('div', {}, (STATUS_LABEL[p.status] || STATUS_LABEL['user-entered'])[lang()], p.usda ? h('div', { class: 'muted small' }, `USDA: “${p.usda}”`) : null,
+    h('div', { class: 'source-note' }, icon('flask', 14), h('div', {}, tr(STATUS_LABEL[p.status] || STATUS_LABEL['user-entered']), p.usda ? h('div', { class: 'muted small' }, `USDA: “${p.usda}”`) : null,
       p.link ? h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer' }, t('viewSource'), ' ↗') : null)),
     h('div', { class: 'log-row' }, h('label', {}, t('amount'), gramsIn, ' g'), slotSel,
       h('button', { class: 'btn primary small', onclick: async () => {
@@ -230,7 +230,7 @@ function compareTab(body, redraw) {
   if (!compare.a || !compare.b) {
     add(body, h('p', { class: 'hint' }, t('compareHint')));
     const quick = ['white_rice', 'brown_rice', 'ww_bread', 'oats', 'greek_yogurt', 'soy_yogurt', 'almonds', 'dark_chocolate', 'hummus', 'lentils'];
-    add(body, h('div', { class: 'chips' }, quick.map((id) => h('button', { class: 'chip', onclick: () => { const p = fromLocal(FOOD_MAP[id]); if (!compare.a) compare.a = p; else compare.b = p; redraw(); } }, `${FOOD_MAP[id].emoji} ${FOOD_MAP[id].name[lang()]}`))));
+    add(body, h('div', { class: 'chips' }, quick.map((id) => h('button', { class: 'chip', onclick: () => { const p = fromLocal(FOOD_MAP[id]); if (!compare.a) compare.a = p; else compare.b = p; redraw(); } }, `${FOOD_MAP[id].emoji} ${tr(FOOD_MAP[id].name)}`))));
     return;
   }
   const a = compare.a; const b = compare.b;

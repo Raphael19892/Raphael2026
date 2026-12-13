@@ -60,7 +60,7 @@ export async function render(view) {
     h('form', { class: 'card', onsubmit: run },
       h('label', { class: 'field', for: 'agent-topic' }, h('span', {}, t('agentTopic'))),
       input,
-      h('div', { class: 'chips examples' }, EXAMPLES[L].map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = ex; } }, ex))),
+      h('div', { class: 'chips examples' }, (EXAMPLES[L] || EXAMPLES.en).map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = ex; } }, ex))),
       go,
       h('p', { class: 'hint' }, state.status.artifact ? t('agentLibraryNote') : t('agentPubmedNote'))),
     tracker,

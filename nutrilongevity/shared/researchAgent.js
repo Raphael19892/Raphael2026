@@ -1,3 +1,4 @@
+import { langName } from './langs.js';
 // Nutrition research agent — the user's three-step pipeline (searcher → verifier → writer) run by a
 // coordinator, ported from their nutrition-research-* skills. Shared by the Node server and the claude.ai page.
 //
@@ -16,7 +17,7 @@ import { FOOD_MAP, foodIsAllowed } from './foods.js';
 export const MIN_APPROVED = 3;
 
 // ── Prompts (Claude) ────────────────────────────────────────────────────
-const L = (lang) => (lang === 'en' ? 'English' : 'Hebrew');
+const L = (lang) => langName(lang);
 
 export function queryPrompt(topic) {
   return `Turn this nutrition research topic (possibly in Hebrew) into ONE PubMed search query in English using plain keywords and OR-synonyms in parentheses, no field tags. Reply with only JSON: {"query": string, "topicEn": string}.\n\nTopic: """${String(topic).slice(0, 300)}"""`;
@@ -119,7 +120,7 @@ export function rulePick(candidates) {
   }));
 }
 export function ruleVerify(studies, lang = 'he') {
-  const he = lang !== 'en';
+  const he = lang === 'he';
   const rows = studies.map((s) => {
     const text = (s.sourceText || '').toLowerCase();
     const claimWords = (s.claim || '').toLowerCase().split(/\W+/).filter((w) => w.length > 5);
@@ -139,7 +140,7 @@ export function ruleVerify(studies, lang = 'he') {
 /** Human-readable exclusions from the profile (diet + disliked foods + allergies). */
 export function exclusionsOf(profile = {}, lang = 'he') {
   const out = new Set();
-  const he = lang !== 'en';
+  const he = lang === 'he';
   if (['vegan', 'vegetarian', 'pescatarian'].includes(profile.diet)) out.add(he ? 'בשר ועוף' : 'meat and poultry');
   if (['vegan', 'vegetarian'].includes(profile.diet)) out.add(he ? 'דגים' : 'fish');
   if (profile.diet === 'vegan') out.add(he ? 'מוצרי חלב וביצים' : 'dairy and eggs');
@@ -155,7 +156,7 @@ export const allowedFood = (id, profile) => Boolean(FOOD_MAP[id]) && foodIsAllow
 
 /** Writer fallback without AI: one line per approved study, causality labels, a profile-safe suggestion. */
 export function ruleWrite(topic, approved, verifier, profile, lang = 'he') {
-  const he = lang !== 'en';
+  const he = lang === 'he';
   const summary = approved.slice(0, 8).map((s, i) => `${s.claim}${s.studyType === 'observational' ? (he ? ' (קשר ולא סיבתיות)' : ' (association, not causation)') : ''} [${i + 1}]`);
   const tips = [
     [/fib(er|re)|סיב/i, ['lentils', 'chickpeas', 'oats', 'chia'], he ? 'להוסיף מנת קטניות (עדשים או חומוס) לארוחת הצהריים בשלושה ימים בשבוע.' : 'Add a legume portion (lentils or chickpeas) to lunch three days a week.'],
