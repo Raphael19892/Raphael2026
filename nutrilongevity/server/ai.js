@@ -1,7 +1,7 @@
 // AI integration (Claude via the official Anthropic SDK) with a transparent rule-based fallback
 // that works without an API key. The model may only cite references from the curated library.
 import Anthropic from '@anthropic-ai/sdk';
-import { buildContext, extractRefs, stripUnknownRefs, fallbackAnswer, SYSTEM_PROMPT as SYSTEM, MEAL_SCHEMA, mealParsePrompt, normalizeAiMeal } from '../shared/assistant.js';
+import { buildContext, extractRefs, stripUnknownRefs, fallbackAnswer, refusalText, SYSTEM_PROMPT as SYSTEM, MEAL_SCHEMA, mealParsePrompt, normalizeAiMeal } from '../shared/assistant.js';
 import { parseMeal } from '../shared/mealParser.js';
 import { PRODUCT_SCHEMA } from '../shared/productExtract.js';
 
@@ -21,7 +21,7 @@ function getClient() {
 
 
 
-export async function chat({ history, message, contextText, extra }) {
+export async function chat({ history, message, contextText, extra, lang }) {
   if (!aiAvailable()) return { ...fallbackAnswer(message, contextText, extra), mode: 'offline' };
   const messages = [
     ...history.map((h) => ({ role: h.role, content: h.content })),
@@ -37,7 +37,7 @@ export async function chat({ history, message, contextText, extra }) {
     messages,
   });
   if (resp.stop_reason === 'refusal') {
-    return { text: 'I can’t help with that request. For medical questions please speak with your physician or a registered dietitian.', refs: [], mode: 'ai' };
+    return { text: refusalText(lang), refs: [], mode: 'ai' };
   }
   const text = stripUnknownRefs(resp.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim());
   return { text, refs: extractRefs(text), mode: 'ai', model: resp.model };

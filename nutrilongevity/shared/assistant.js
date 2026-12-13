@@ -16,7 +16,7 @@ How to answer:
 - Nutrient numbers for foods must come from the food table provided in the user context; if a value is not there, say it is an estimate.
 - Safety: you do not diagnose, treat or replace a physician or registered dietitian. Respect the user's allergies, conditions and medications; flag anything potentially unsafe (e.g. warfarin and vitamin K, kidney disease and potassium/protein, glucose-lowering drugs and carbohydrate changes, pregnancy, eating-disorder history — never encourage restriction in that case). Recommend professional care for symptoms, red flags or medical decisions.
 - Do not present any composite score as a validated measure of longevity.
-- Reply in the user's language (Hebrew or English as given). Keep answers concise: short paragraphs or bullets, under ~250 words unless asked for more.
+- Reply in the language of the user's latest message, whatever language it is. If that is unclear (only food names or numbers), use the app language given in the user context. Keep food names, numbers and [ref:ID] tags exact. Keep answers concise: short paragraphs or bullets, under ~250 words unless asked for more.
 
 <evidence_library>
 ${LIBRARY}
@@ -76,8 +76,36 @@ function topBy(key, n = 8, filter = () => true) {
   return FOODS.filter(filter).filter((f) => f.per100.kcal > 0).sort((a, b) => b.per100[key] - a.per100[key]).slice(0, n);
 }
 
-export function fallbackAnswer(message, contextText = '', extra = {}) {
+const REFUSAL = {
+  en: 'I can’t help with that request. For medical questions please speak with your physician or a registered dietitian.',
+  he: 'אינני יכול לעזור בבקשה הזו. בשאלות רפואיות כדאי לפנות לרופא/ה או לדיאטנית קלינית.',
+  ar: 'لا يمكنني المساعدة في هذا الطلب. للأسئلة الطبية يُرجى التحدث مع طبيبك أو أخصائي تغذية معتمد.',
+  ru: 'Я не могу помочь с этим запросом. С медицинскими вопросами обратитесь к врачу или дипломированному диетологу.',
+  fr: 'Je ne peux pas vous aider avec cette demande. Pour les questions médicales, adressez-vous à votre médecin ou à un diététicien diplômé.',
+  es: 'No puedo ayudarte con esa petición. Para cuestiones médicas, consulta a tu médico o a un dietista-nutricionista titulado.',
+};
+export const refusalText = (lang) => REFUSAL[lang] || REFUSAL.en;
+
+// Offline (rule-based) answers exist in Hebrew and English. Questions in Arabic, Russian, French or Spanish are
+// recognised by adding the English keyword the rules already know; the answer is then given in English.
+const KEYWORDS = [
+  [/أكلت|وجبتي|تحسين|هدف|съел|мой приём|улучш|цел(?:ь|и|ью|ей)(?![а-яё])|j[’']ai mangé|mon repas|améliorer|objectif|he comido|comí|mi comida|mejorar|objetivo/, 'my meal improve target'],
+  [/ألياف|клетчат|волокн|fibra/, 'fiber'],
+  [/سكر الدم|غلوكوز|إنسولين|глюкоз|сахар в крови|инсулин|glycémie|insuline|glucosa|azúcar en (la )?sangre|insulina/, 'glucose'],
+  [/معالج|ультрапереработ|переработ|transformé|procesad/, 'processed'],
+  [/تمرين|спорт|тренир|sport|entraînement|ejercicio|entrenamiento/, 'exercise'],
+  [/نبات|تنوع|растени|разнообраз|végét|diversité|plantas|diversidad/, 'plant diversity'],
+  [/فطور|завтрак|petit[- ]déjeuner|desayuno/, 'breakfast'],
+  [/صحي|полезн|здоров|sain|saludable/, 'healthy'],
+];
+export function expandKeywords(message) {
   const q = String(message || '').toLowerCase();
+  const add = KEYWORDS.filter(([re]) => re.test(q)).map(([, en]) => en);
+  return add.length ? `${q} ${add.join(' ')}` : q;
+}
+
+export function fallbackAnswer(message, contextText = '', extra = {}) {
+  const q = expandKeywords(message);
   const he = /[֐-׿]/.test(q);
   const L = (en, h) => (he ? h : en);
   const has = (...w) => w.some((x) => q.includes(x));

@@ -461,7 +461,7 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
     const extra = { lastMeal: todayLogs[todayLogs.length - 1], analyze: (items) => analyzeMeal(items, profile || {}), targets };
     const history = db.prepare('SELECT role, content FROM chats WHERE user_id = ? ORDER BY id DESC LIMIT 12').all(user.id).reverse();
     let result;
-    try { result = await chat({ history, message, contextText, extra }); } catch (e) {
+    try { result = await chat({ history, message, contextText, extra, lang: normLang(body.lang || profile?.lang) }); } catch (e) {
       console.error('AI error:', e.status || '', e.message);
       throw new HttpError(502, 'The AI service is temporarily unavailable. Please try again.');
     }

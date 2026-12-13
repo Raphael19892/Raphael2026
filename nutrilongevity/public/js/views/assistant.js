@@ -18,7 +18,7 @@ export async function render(view) {
     h('div', { class: 'bubble' },
       role === 'assistant' ? linkify(content.replace(/\[ref:([a-z0-9_]+)\]/gi, (m, id) => (REF_MAP[id] ? `[${REF_MAP[id].authors.split(/[ ,]/)[0]} ${REF_MAP[id].year}]` : ''))) : content,
       meta.refs?.length ? h('div', { class: 'ref-row' }, h('small', { class: 'muted' }, t('sources'), ': '), meta.refs.map(refChip)) : null,
-      role === 'assistant' && meta.mode === 'offline' && h('small', { class: 'mode-note' }, t('offlineAnswer'))));
+      role === 'assistant' && meta.mode === 'offline' && h('small', { class: 'mode-note' }, t('offlineAnswer'), !['he', 'en'].includes(lang()) ? ` · ${t('offlineLangNote')}` : '')));
 
   const scrollEnd = () => requestAnimationFrame(() => { list.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' }); });
 
