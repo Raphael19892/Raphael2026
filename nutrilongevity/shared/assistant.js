@@ -4,7 +4,7 @@ import { msgIn } from './i18n/msg.js';
 import { REF_MAP, REFERENCES } from './evidence.js';
 import { FOODS, FOOD_MAP } from './foods.js';
 import { sumItems } from './nutrition.js';
-import { analyzeIngredients } from './nova.js';
+import { assessNova } from './novaAssess.js';
 
 const LIBRARY = REFERENCES.map((r) => `[${r.id}] ${r.title} — ${r.journal} ${r.year}. Design: ${r.design}${r.n ? `, n=${r.n}` : ''}. Inference: ${r.inference}. Finding: ${r.findings} Limitations: ${r.limitations}`).join('\n');
 
@@ -123,18 +123,25 @@ function latinScores(s) {
   if (/[àâçèêëîïôùûœ]/i.test(s)) score.fr += 2;
   return score;
 }
-export function answerLang(message, appLang) {
-  const s = String(message || '');
+// The language a text clearly signals, or null when it gives no clue.
+function langClue(s, fallback) {
   if (/[\u0590-\u05FF]/.test(s)) return 'he';
   if (/[\u0600-\u06FF]/.test(s)) return 'ar';
   if (/[\u0400-\u04FF]/.test(s)) return 'ru';
-  const app = appLang ? normLang(appLang) : 'en';
-  const fallback = LATIN.has(app) ? app : 'en';
   const score = latinScores(s);
   const top = Math.max(...Object.values(score));
-  if (top === 0) return fallback;
+  if (top === 0) return null;
   const best = Object.keys(score).filter((l) => score[l] === top);
   return best.includes(fallback) ? fallback : best[0];
+}
+export function answerLang(message, appLang) {
+  const s = String(message || '');
+  const app = appLang ? normLang(appLang) : 'en';
+  const fallback = LATIN.has(app) ? app : 'en';
+  // "Is this ultra-processed: <pasted label>": a label can be in another language than the question, so the text
+  // before the colon decides when it gives a clue, and the whole text only when it does not.
+  const colon = s.indexOf(':');
+  return (colon > 0 && langClue(s.slice(0, colon), fallback)) || langClue(s, fallback) || fallback;
 }
 
 export function fallbackAnswer(message, contextText = '', extra = {}) {
@@ -161,7 +168,22 @@ export function fallbackAnswer(message, contextText = '', extra = {}) {
     const refs = [...new Set([...a.evaluation.good, ...a.evaluation.bad, ...a.evaluation.missing].flatMap((x) => x.refs))].slice(0, 6);
     return { text: lines.filter(Boolean).join('\n') + (refs.length ? '\n' + refs.map((r) => `[ref:${r}]`).join(' ') : ''), refs };
   }
-  if (has('fiber', 'fibre', 'סיב')) {
+  // "Is this ultra-processed: <ingredient list>" — the list itself may name sugar, glucose syrup or fibre, so the
+  // question before the colon decides the topic.
+  const colon = String(message).indexOf(':');
+  const pasted = colon >= 0 ? String(message).slice(colon + 1).trim() : '';
+  const UPF_WORDS = ['ultra', 'processed', 'nova', 'מעובד'];
+  const upfList = pasted && UPF_WORDS.some((x) => expandKeywords(String(message).slice(0, colon)).includes(x));
+  const upfAnswer = () => {
+    // The same NOVA check as the scanner, so a pasted list in any of the six languages gets the same answer.
+    const a = pasted ? assessNova(pasted) : null;
+    return `${M('as_upf')}\n\n${!a ? M('as_upfTip')
+      : a.insufficient ? `${tx(a.message)} ${tx(a.explanation)}`
+        : M('as_upfYours', { nova: a.group, reason: tx(a.explanation) })}`;
+  };
+  if (upfList) {
+    text = upfAnswer();
+  } else if (has('fiber', 'fibre', 'סיב')) {
     const list = topBy('fiber', 10, (f) => f.per100.kcal < 450 || ['chia', 'flax'].includes(f.id))
       .map((f) => (f.unit
         ? M('as_fibreItemUnit', { name: pick(f.name, l), fiber: f.per100.fiber, per: Math.round(f.per100.fiber * f.unit[1] / 10) / 10, unit: f.unit[0], unitG: f.unit[1] })
@@ -170,11 +192,8 @@ export function fallbackAnswer(message, contextText = '', extra = {}) {
   } else if (has('glucose', 'sugar spike', 'blood sugar', 'insulin', 'סוכר בדם', 'גלוקוז')) {
     text = M('as_glucose');
     refs = ['atkinson2021', 'zeevi2015'];
-  } else if (has('ultra', 'processed', 'nova', 'מעובד')) {
-    const a = analyzeIngredients(String(message).split(':').slice(1).join(':'));
-    text = `${M('as_upf')}\n\n${a.ingredients.length
-      ? M('as_upfYours', { nova: a.nova, reason: a.reason, markers: a.upfMarkers.length ? ` Markers: ${a.upfMarkers.map((m) => m.label).join(', ')}.` : '' })
-      : M('as_upfTip')}`;
+  } else if (has(...UPF_WORDS)) {
+    text = upfAnswer();
   } else if (has('exercise', 'workout', 'training', 'after gym', 'אימון', 'ספורט')) {
     text = M('as_exercise');
   } else if (has('plant', 'diversity', 'variety', 'צמחים', 'מגוון')) {

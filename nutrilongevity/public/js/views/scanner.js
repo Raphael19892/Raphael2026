@@ -199,8 +199,11 @@ function labelTab(body) {
     const per100 = {};
     for (const k of fields) per100[k] = m.per100[k] === '' || m.per100[k] == null ? null : Number(m.per100[k]);
     const analysis = analyzeIngredients(m.ingredients);
-    if (per100.addedSugar == null && m.ingredients && !analysis.addedSugars.length) per100.addedSugar = 0;
-    productSheet({ id: `manual:${Date.now()}`, name: { en: m.name || t('myProduct'), he: m.name || t('myProduct') }, per100, ingredientsText: m.ingredients, nova: assessNova(m.ingredients).group, novaSource: 'ingredients', status: 'user-entered', emoji: '🏷️' });
+    const nova = assessNova(m.ingredients);
+    // "0 g added sugar" only when every ingredient was recognised: a list in a language the app cannot read
+    // (or with an unknown sweetener) must not look sugar-free.
+    if (per100.addedSugar == null && m.ingredients && !analysis.addedSugars.length && nova.counts && nova.counts.unknown === 0) per100.addedSugar = 0;
+    productSheet({ id: `manual:${Date.now()}`, name: { en: m.name || t('myProduct'), he: m.name || t('myProduct') }, per100, ingredientsText: m.ingredients, nova: nova.group, novaSource: 'ingredients', status: 'user-entered', emoji: '🏷️' });
   } },
   h('h3', {}, t('manualEntry')),
   h('label', { class: 'field' }, h('span', {}, t('productName')), h('input', { type: 'text', oninput: (e) => { m.name = e.target.value; } })),

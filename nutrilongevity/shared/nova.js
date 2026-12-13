@@ -1,6 +1,8 @@
 // NutriLongevity AI — ingredient analysis, NOVA estimation, added-sugar detection, nutrient density
 // and product comparison. Rule-based and transparent: every conclusion lists the matched ingredients.
 
+import { translateIngredient } from './i18n/ingredients.js';
+
 // Markers of ultra-processing per Monteiro et al. 2019 (industrial ingredients + cosmetic additives).
 const UPF_MARKERS = [
   // substances rarely used in kitchens
@@ -29,30 +31,35 @@ const PRESERVATIVES = [/sorbate|e20[0-3]/, /benzoate|e21[0-3]/, /nitrite|nitrate
 
 export function splitIngredients(text = '') {
   return String(text).toLowerCase()
+    .replace(/(\d),(\d)/g, '$1.$2') // decimal comma: "cacao 7,4%"
     .replace(/\([^)]*\)/g, (m) => `, ${m.slice(1, -1)}`) // flatten parenthetical sub-ingredients
-    .split(/[,;•·\n]|\band\b(?=\s+[a-z]{3,}\s*[,;])/)
-    .map((s) => s.replace(/[\d.]+\s*%/g, '').replace(/[*_:]/g, '').trim())
+    .split(/[,;•·\n،؛]|\band\b(?=\s+(?!di-?glycerid)[a-z]{3,}\s*[,;])/) // Arabic comma and semicolon too; "mono- and diglycerides" stays whole
+    .map((s) => s.replace(/[\d.]+\s*[%٪]/g, '').replace(/[*_:]/g, '').trim())
     .filter((s) => s.length > 1);
 }
 
 export function analyzeIngredients(text = '') {
   const lower = String(text).toLowerCase();
   const parts = splitIngredients(text);
+  // Each part is checked together with its English reading when it is written in French, Spanish, Russian or
+  // Arabic ("sucre" → "sugar"); the matches listed are the label's own words.
+  const read = new Map(parts.map((p) => { const en = translateIngredient(p); return [p, en ? `${p} ${en}` : p]; }));
+  const test = (re) => (p) => re.test(read.get(p));
   const upfMarkers = [];
   for (const [label, re] of UPF_MARKERS) {
-    const hits = parts.filter((p) => re.test(p));
+    const hits = parts.filter(test(re));
     if (hits.length) upfMarkers.push({ label, matches: [...new Set(hits)].slice(0, 4) });
   }
-  const addedSugars = [...new Set(parts.filter((p) => ADDED_SUGARS.some((re) => re.test(p)) && !/sugar[-\s]?free|no added sugar|sugars? \d/.test(p)))];
-  const preservatives = [...new Set(parts.filter((p) => PRESERVATIVES.some((re) => re.test(p))))];
-  const hasSalt = parts.some((p) => /\bsalt\b|sodium chloride|sea salt/.test(p));
-  const hasOil = parts.some((p) => /\boil\b|butter|fat\b/.test(p));
+  const addedSugars = [...new Set(parts.filter((p) => ADDED_SUGARS.some((re) => re.test(read.get(p))) && !/sugar[-\s]?free|no added sugar|sugars? \d/.test(p)))];
+  const preservatives = [...new Set(parts.filter((p) => PRESERVATIVES.some((re) => re.test(read.get(p)))))];
+  const hasSalt = parts.some(test(/\bsalt\b|sodium chloride|sea salt/));
+  const hasOil = parts.some(test(/\boil\b|butter|fat\b/));
   const n = parts.length;
 
   let nova; let reason;
   if (!n) { nova = null; reason = 'No ingredient list available.'; }
   else if (upfMarkers.length) { nova = 4; reason = 'Contains industrial ingredients or cosmetic additives that mark ultra-processed foods (NOVA 4).'; }
-  else if (n === 1 && /oil|sugar|salt|butter|honey|vinegar|flour/.test(parts[0])) { nova = 2; reason = 'Single culinary ingredient (NOVA 2).'; }
+  else if (n === 1 && /oil|sugar|salt|butter|honey|vinegar|flour/.test(read.get(parts[0]))) { nova = 2; reason = 'Single culinary ingredient (NOVA 2).'; }
   else if (n === 1) { nova = 1; reason = 'Single whole-food ingredient (NOVA 1).'; }
   else if (addedSugars.length || hasSalt || hasOil || preservatives.length) { nova = 3; reason = 'Food with added salt, sugar, oil or preservatives but no ultra-processing markers (NOVA 3).'; }
   else { nova = 1; reason = 'Only whole-food ingredients detected (NOVA 1).'; }
