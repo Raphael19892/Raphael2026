@@ -1,3 +1,4 @@
+import { addLangs } from './i18n/content.js';
 // NutriLongevity AI — local food composition table.
 //
 // Values are per 100 g edible portion.
@@ -498,6 +499,7 @@ export const FOODS = [
 export const NOVA_DEPENDS_ON_PRODUCT = new Set(['white_bread', 'hamburger_bun', 'croissant', 'dark_chocolate', 'soy_yogurt', 'almond_milk',
   'yogurt_fruit', 'whey', 'pizza', 'soy_milk', 'oat_drink', 'fries', 'chips', 'cookies', 'ice_cream', 'deli_turkey']);
 for (const f of FOODS) if (NOVA_DEPENDS_ON_PRODUCT.has(f.id)) { f.novaRange = [3, 4]; f.nova = null; f.novaBasis = 'depends'; }
+for (const f of FOODS) addLangs(f.name, (c) => c.food?.[f.id]);
 export const FOOD_MAP = Object.fromEntries(FOODS.map((f) => [f.id, f]));
 
 export const FOOD_GROUPS = ['grains', 'starchy', 'legumes', 'vegetables', 'fruits', 'nuts', 'seeds', 'fats', 'dairy', 'fermented', 'protein', 'drinks', 'other'];
@@ -513,6 +515,7 @@ export const STATUS_LABEL = {
   'user-entered': { en: 'Entered by you', he: 'הוזן על ידך' },
   'ai-estimate': { en: 'AI estimate (food not in the reference database) — approximate', he: 'הערכת AI (המזון אינו במאגר הייחוס) — משוער' },
 };
+for (const [k, v] of Object.entries(STATUS_LABEL)) addLangs(v, (c) => c.status?.[k]);
 
 export function searchFoods(query, lang = 'en') {
   const q = String(query || '').trim().toLowerCase();

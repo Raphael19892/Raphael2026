@@ -8,6 +8,7 @@ import { sumItems, provenance } from '/shared/nutrition.js';
 import { analyzeMeal } from '/shared/mealScore.js';
 import { scoreDial, targetBar } from '../charts.js';
 import { nutrientTable, sourceNote, foodName, foodEmoji, refChip } from './components.js';
+import { examplesFor } from '/shared/i18n/content.js';
 
 // The meal being analysed survives navigation (e.g. diary → analyze → back).
 export const session = { entry: null, draft: { text: '', slot: null }, autorun: false };
@@ -79,7 +80,7 @@ function describeTab(body) {
     h('div', { class: 'card analyze-card' },
       h('label', { class: 'field', for: 'meal-text' }, h('span', {}, t('whatDidYouEat'))),
       ta,
-      h('div', { class: 'chips examples' }, (EXAMPLES[lang()] || EXAMPLES.en).map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = ex; d.text = ex; } }, ex))),
+      h('div', { class: 'chips examples' }, (EXAMPLES[lang()] || examplesFor(lang(), 'analyze') || EXAMPLES.en).map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = ex; d.text = ex; } }, ex))),
       thumb,
       h('div', { class: 'analyze-row' },
         photoButton(t('addPhoto'), setPhoto, { enabled: Boolean(state.status.photoAi) }),

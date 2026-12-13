@@ -1,3 +1,4 @@
+import { addLangs } from './i18n/content.js';
 // NutriLongevity AI — energy, macronutrient and micronutrient target engine + safety screening.
 // All equations and reference values are cited in `basis` so the UI can show where numbers come from.
 
@@ -122,7 +123,7 @@ export function safetyScreen(p) {
   const f = [];
   const c = p.conditions || [];
   const b = bmi(p);
-  const add = (level, code, en, he) => f.push({ level, code, en, he });
+  const add = (level, code, en, he) => f.push(addLangs({ level, code, en, he }, (c) => c.safety?.[code]));
   if (p.age < 18) add('stop', 'minor', 'This app is designed for adults. Children and adolescents have different needs — please consult a paediatric dietitian.', 'האפליקציה מיועדת למבוגרים. לילדים ובני נוער צרכים שונים — יש להתייעץ עם דיאטנית ילדים.');
   if (c.includes('eating_disorder')) add('stop', 'ed', 'Because of a history of eating disorders, calorie targets and weight-loss goals are disabled. Please work with your treatment team.', 'בשל היסטוריה של הפרעת אכילה, יעדי קלוריות וירידה במשקל מושבתים. מומלץ לעבוד עם צוות המטפל.');
   if (b !== null && b < 18.5) add('warn', 'underweight', 'Your BMI is below 18.5. Weight-loss plans are disabled; consider seeing a physician or dietitian.', 'ה-BMI שלך מתחת ל-18.5. תוכניות ירידה במשקל מושבתות; מומלץ לפנות לרופא/ה או דיאטנית.');

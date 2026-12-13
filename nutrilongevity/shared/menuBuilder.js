@@ -7,6 +7,7 @@ import { shoppingList, rng } from './planner.js';
 import { findFoods } from './mealParser.js';
 import { conditionFoodRules } from './engine.js';
 import { langName } from './langs.js';
+import { addLangs } from './i18n/content.js';
 
 // General defaults for anyone (Mediterranean/DASH). Diet, allergies and medical conditions come from the profile;
 // personal exclusions, kosher and favourites are the user's own saved choices (see menuRulesFor).
@@ -111,6 +112,8 @@ export const MENU_MEALS = [
   M('mb_orange_edamame', 'snack', 'אדממה ותפוז', 'Edamame & an orange', '🫛', 120, [['edamame', 100], ['orange', 150]], 'אדממה מופשרת או מוכנה, עם תפוז.', 'Thawed or ready edamame with an orange.', 2),
   M('mb_orange_hazelnut', 'snack', 'תפוז ואגוזי לוז', 'Orange & hazelnuts', '🍊', 35, [['orange', 150], ['hazelnuts', 25]], 'לקלף וליהנות.', 'Peel and enjoy.', 2),
 ];
+
+for (const m of MENU_MEALS) { addLangs(m.name, (c) => c.menu?.[m.id]?.[0]); addLangs(m.prep, (c) => c.menu?.[m.id]?.[1]); }
 
 const SLOTS = [['breakfast', 0.25], ['lunch', 0.32], ['dinner', 0.30], ['snack', 0.13]];
 const SLOT_NAMES = { he: { breakfast: 'ארוחת בוקר', lunch: 'ארוחת צהריים', dinner: 'ארוחת ערב', snack: 'ארוחת ביניים' }, en: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack' } };

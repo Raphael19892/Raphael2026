@@ -1,3 +1,4 @@
+import { addLangs } from './i18n/content.js';
 // NutriLongevity AI — curated scientific evidence library.
 //
 // Rules for this file:
@@ -470,3 +471,5 @@ export const GUT_TOPICS = [
     mechanism: { en: 'Fibre increases stool water and bulk; kiwifruit, prunes and psyllium have randomised evidence for constipation. Increase fibre gradually (≈5 g/week) with enough fluids.', he: 'סיבים מגדילים את נפח ולחות הצואה; לקיווי, שזיפים מיובשים ופסיליום יש ראיות אקראיות לעצירות. להעלות סיבים בהדרגה (~5 ג׳ בשבוע) עם שתייה מספקת.' },
     refs: ['vanderschoot2022', 'chey2021'] },
 ];
+for (const f of FRAMEWORKS) ['name', 'summary', 'evidence'].forEach((k, i) => addLangs(f[k], (c) => c.framework?.[f.id]?.[i]));
+for (const g of GUT_TOPICS) ['title', 'mechanism'].forEach((k, i) => addLangs(g[k], (c) => c.gut?.[g.id]?.[i]));

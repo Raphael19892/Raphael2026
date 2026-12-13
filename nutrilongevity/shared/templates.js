@@ -1,3 +1,4 @@
+import { addLangs } from './i18n/content.js';
 // Meal templates used by the planner. Quantities are base portions (grams) that the planner scales
 // to each person's energy target; nutrition is always recomputed from the ingredients.
 const T = (id, slot, en, he, emoji, hue, items, prepEn, prepHe, minutes, style = []) => ({
@@ -116,4 +117,5 @@ export const TEMPLATES = [
   T('s_yogurt_cherries', 'snack', 'Greek yogurt with cherries & cocoa', 'יוגורט יווני עם דובדבנים וקקאו', '🍒', 345, [['greek_yogurt', 150], ['cherries', 100], ['cocoa', 3]], 'Top yogurt with cherries; dust with cocoa.', 'להוסיף דובדבנים ליוגורט ולפזר קקאו.', 3, ['polyphenols', 'fermented']),
 ];
 
+for (const t of TEMPLATES) { addLangs(t.name, (c) => c.tpl?.[t.id]?.[0]); if (t.prep) addLangs(t.prep, (c) => c.tpl?.[t.id]?.[1]); }
 export const TEMPLATE_MAP = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));

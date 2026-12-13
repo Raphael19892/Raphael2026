@@ -13,11 +13,13 @@
 import { splitIngredients } from './nova.js';
 import { ALIASES } from './aliases.js';
 import { FOOD_MAP } from './foods.js';
+import { addLangs } from './i18n/content.js';
 
 export const INSUFFICIENT = {
   he: 'לא ניתן לקבוע סיווג NOVA באופן אמין על סמך המידע הזמין.',
   en: 'A NOVA group cannot be determined reliably from the available information.',
 };
+addLangs(INSUFFICIENT, (c) => c.insufficient);
 
 // cls: whole | culinary | preservative | acidity | fortificant | aid | substance | cosmetic | other
 // strength (for substance/cosmetic): 'strong' = clear ultra-processing marker; 'moderate' = depends on formulation

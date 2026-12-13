@@ -3,6 +3,7 @@ import { h, fill, add, icon, toast, pill, dateLabel } from '../ui.js';
 import { t, lang } from '../i18n.js';
 import { api, state } from '../api.js';
 import { runAgent, MIN_APPROVED } from '/shared/researchAgent.js';
+import { examplesFor } from '/shared/i18n/content.js';
 
 let current = null; // last report shown
 const EXAMPLES = {
@@ -60,7 +61,7 @@ export async function render(view) {
     h('form', { class: 'card', onsubmit: run },
       h('label', { class: 'field', for: 'agent-topic' }, h('span', {}, t('agentTopic'))),
       input,
-      h('div', { class: 'chips examples' }, (EXAMPLES[L] || EXAMPLES.en).map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = ex; } }, ex))),
+      h('div', { class: 'chips examples' }, (EXAMPLES[L] || examplesFor(L, 'agent') || EXAMPLES.en).map((ex) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = ex; } }, ex))),
       go,
       h('p', { class: 'hint' }, state.status.artifact ? t('agentLibraryNote') : t('agentPubmedNote'))),
     tracker,

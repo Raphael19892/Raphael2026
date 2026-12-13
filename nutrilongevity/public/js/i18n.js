@@ -389,5 +389,21 @@ const UNIT_HE = { cup: 'כוס', slice: 'פרוסות', medium: 'יח׳ בינו
   sausage: 'נקניקיות', scoop: 'כפות מדידה', cookie: 'עוגיות', glass: 'כוסות', wedge: 'פלחים' };
 /** Localised household unit name (food database units are stored in English). */
 UNITS_T.he = UNIT_HE;
+UNITS_T.ar = { cup: 'كوب', slice: 'شرائح', medium: 'حبات متوسطة', 'block 1/4': 'ربع عبوة', tbsp: 'ملاعق كبيرة', clove: 'فصوص', spear: 'أعواد', half: 'أنصاف',
+  olive: 'حبات زيتون', fruit: 'حبات', date: 'تمرات', prune: 'حبات', fig: 'حبات', handful: 'حفنات', fillet: 'فيليه', can: 'علب', breast: 'صدور', egg: 'بيضات',
+  square: 'مربعات', tsp: 'ملاعق صغيرة', pita: 'أرغفة', bun: 'خبزات', croissant: 'كرواسون', cob: 'أكواز', 'medium serving': 'حصص', bag: 'أكياس', patty: 'أقراص',
+  sausage: 'نقانق', scoop: 'مغارف', cookie: 'قطع', glass: 'أكواب', wedge: 'شرائح' };
+UNITS_T.ru = { cup: 'стак.', slice: 'ломт.', medium: 'шт. ср. размера', 'block 1/4': '¼ упаковки', tbsp: 'ст. л.', clove: 'зубч.', spear: 'побегов', half: 'половинок',
+  olive: 'шт.', fruit: 'шт.', date: 'шт.', prune: 'шт.', fig: 'шт.', handful: 'горсти', fillet: 'филе', can: 'банки', breast: 'грудки', egg: 'шт.',
+  square: 'долек', tsp: 'ч. л.', pita: 'шт.', bun: 'шт.', croissant: 'шт.', cob: 'початка', 'medium serving': 'порции', bag: 'пачки', patty: 'котлеты',
+  sausage: 'шт.', scoop: 'мерн. ложки', cookie: 'шт.', glass: 'стак.', wedge: 'дольки' };
+UNITS_T.fr = { cup: 'tasse(s)', slice: 'tranche(s)', medium: 'moyen(s)', 'block 1/4': '¼ de bloc', tbsp: 'c. à soupe', clove: 'gousse(s)', spear: 'pointe(s)', half: 'moitié(s)',
+  olive: 'olive(s)', fruit: 'fruit(s)', date: 'datte(s)', prune: 'pruneau(x)', fig: 'figue(s)', handful: 'poignée(s)', fillet: 'filet(s)', can: 'boîte(s)', breast: 'blanc(s)', egg: 'œuf(s)',
+  square: 'carré(s)', tsp: 'c. à café', pita: 'pita(s)', bun: 'pain(s)', croissant: 'croissant(s)', cob: 'épi(s)', 'medium serving': 'portion(s)', bag: 'sachet(s)', patty: 'steak(s)',
+  sausage: 'saucisse(s)', scoop: 'dose(s)', cookie: 'cookie(s)', glass: 'verre(s)', wedge: 'quartier(s)' };
+UNITS_T.es = { cup: 'taza(s)', slice: 'rebanada(s)', medium: 'mediano(s)', 'block 1/4': '¼ de bloque', tbsp: 'cda.', clove: 'diente(s)', spear: 'espárrago(s)', half: 'mitad(es)',
+  olive: 'aceituna(s)', fruit: 'pieza(s)', date: 'dátil(es)', prune: 'ciruela(s)', fig: 'higo(s)', handful: 'puñado(s)', fillet: 'filete(s)', can: 'lata(s)', breast: 'pechuga(s)', egg: 'huevo(s)',
+  square: 'onza(s)', tsp: 'cdta.', pita: 'pita(s)', bun: 'pan(es)', croissant: 'cruasán(es)', cob: 'mazorca(s)', 'medium serving': 'ración(es)', bag: 'bolsa(s)', patty: 'hamburguesa(s)',
+  sausage: 'salchicha(s)', scoop: 'cacito(s)', cookie: 'galleta(s)', glass: 'vaso(s)', wedge: 'gajo(s)' };
 export function unitLabel(name) { return UNITS_T[current]?.[name] || name; }
 export { UNITS_T };
