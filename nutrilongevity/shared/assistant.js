@@ -1,4 +1,5 @@
-import { langName } from './langs.js';
+import { langName, normLang, pick } from './langs.js';
+import { msgIn } from './i18n/msg.js';
 // Offline assistant + context builder, shared by the server and the browser-only demo.
 import { REF_MAP, REFERENCES } from './evidence.js';
 import { FOODS, FOOD_MAP } from './foods.js';
@@ -86,8 +87,8 @@ const REFUSAL = {
 };
 export const refusalText = (lang) => REFUSAL[lang] || REFUSAL.en;
 
-// Offline (rule-based) answers exist in Hebrew and English. Questions in Arabic, Russian, French or Spanish are
-// recognised by adding the English keyword the rules already know; the answer is then given in English.
+// Offline (rule-based) answers are written in all six app languages (shared/i18n/msg.*.js).
+// Questions in Arabic, Russian, French or Spanish are matched by adding the English keyword the rules already know.
 const KEYWORDS = [
   [/أكلت|وجبتي|تحسين|هدف|съел|мой приём|улучш|цел(?:ь|и|ью|ей)(?![а-яё])|j[’']ai mangé|mon repas|améliorer|objectif|he comido|comí|mi comida|mejorar|objetivo/, 'my meal improve target'],
   [/ألياف|клетчат|волокн|fibra/, 'fiber'],
@@ -104,11 +105,45 @@ export function expandKeywords(message) {
   return add.length ? `${q} ${add.join(' ')}` : q;
 }
 
+// The answer language, as the AI does it: the language of the question. Hebrew, Arabic and Cyrillic script decide
+// at once. Latin script is scored on common question words and accents (English, French or Spanish); a question
+// with no clue at all ("fibre?") is answered in the app language when that uses Latin script, else in English.
+const LATIN = new Set(['en', 'fr', 'es']);
+const words = (s) => new Set(s.split(' '));
+const LATIN_WORDS = {
+  en: words('what which how why when is are does do can should the my i to of with without for after before eat eating foods food rich more most best good much many every day healthy'),
+  fr: words('quel quels quelle quelles comment pourquoi quand est sont les des du de la le une un mon ma mes je que qui avec sans pour après avant manger aliment aliments riche riches plus bon bonne meilleur repas légumes faut peux peut dois tous jours sain saine santé'),
+  es: words('qué que cuál cuáles cómo como por cuándo es son los las el la un una mi mis yo con sin para después antes comer alimento alimentos rico ricos más bueno buena mejor comida verduras debo puedo tienen tiene todos días saludable'),
+};
+function latinScores(s) {
+  const tokens = s.toLowerCase().match(/\p{L}+/gu) || [];
+  const score = Object.fromEntries(Object.entries(LATIN_WORDS).map(([l, set]) => [l, tokens.filter((t) => set.has(t)).length]));
+  if (/[ñ¿¡]/i.test(s)) score.es += 2;
+  if (/[áíóú]/i.test(s)) score.es += 1;
+  if (/[àâçèêëîïôùûœ]/i.test(s)) score.fr += 2;
+  return score;
+}
+export function answerLang(message, appLang) {
+  const s = String(message || '');
+  if (/[\u0590-\u05FF]/.test(s)) return 'he';
+  if (/[\u0600-\u06FF]/.test(s)) return 'ar';
+  if (/[\u0400-\u04FF]/.test(s)) return 'ru';
+  const app = appLang ? normLang(appLang) : 'en';
+  const fallback = LATIN.has(app) ? app : 'en';
+  const score = latinScores(s);
+  const top = Math.max(...Object.values(score));
+  if (top === 0) return fallback;
+  const best = Object.keys(score).filter((l) => score[l] === top);
+  return best.includes(fallback) ? fallback : best[0];
+}
+
 export function fallbackAnswer(message, contextText = '', extra = {}) {
   const q = expandKeywords(message);
-  const he = /[֐-׿]/.test(q);
-  const L = (en, h) => (he ? h : en);
+  const l = answerLang(message, extra.lang);
+  const M = (key, params) => msgIn(l, key, params);
+  const tx = (x) => x[l] || x.en;
   const has = (...w) => w.some((x) => q.includes(x));
+  const artifact = extra.where === 'artifact';
   let text; let refs = [];
 
   const last = extra.lastMeal;
@@ -116,51 +151,42 @@ export function fallbackAnswer(message, contextText = '', extra = {}) {
     const a = extra.analyze(last.items);
     const tg = extra.targets;
     const pct = (v, tv) => (tv ? Math.round((v / tv) * 100) : null);
-    const lines = he
-      ? [`הארוחה האחרונה ביומן: ${last.title || ''} — ציון איכות ${a.score ?? '—'}/100 (מדד תיאורי, לא מדד רפואי).`,
-        a.evaluation.good.length ? `מה טוב: ${a.evaluation.good.map((g) => g.he).join(' ')}` : '',
-        a.evaluation.bad.length ? `פחות מיטיב: ${a.evaluation.bad.map((g) => g.he).join(' ')}` : '',
-        a.evaluation.missing.length ? `חסר: ${a.evaluation.missing.map((g) => g.he).join(' ')}` : '',
-        a.suggestions.length ? `שיפור: ${a.suggestions.slice(0, 2).map((x) => `${x.he} (${x.before}→${x.after})`).join(' ')}` : '',
-        tg ? `תרומה ליעד היומי: ${pct(a.totals.fiber, tg.fiber)}% מהסיבים, ${pct(a.totals.protein, tg.protein)}% מהחלבון.` : '']
-      : [`Your last logged meal: ${last.title || ''} — meal quality score ${a.score ?? '—'}/100 (a descriptive index, not a medical measure).`,
-        a.evaluation.good.length ? `Good: ${a.evaluation.good.map((g) => g.en).join(' ')}` : '',
-        a.evaluation.bad.length ? `Less beneficial: ${a.evaluation.bad.map((g) => g.en).join(' ')}` : '',
-        a.evaluation.missing.length ? `Missing: ${a.evaluation.missing.map((g) => g.en).join(' ')}` : '',
-        a.suggestions.length ? `To improve: ${a.suggestions.slice(0, 2).map((x) => `${x.en} (score ${x.before}→${x.after})`).join(' ')}` : '',
-        tg ? `Contribution to your daily targets: ${pct(a.totals.fiber, tg.fiber)}% of fibre, ${pct(a.totals.protein, tg.protein)}% of protein, ${pct(a.totals.kcal, tg.kcal)}% of energy.` : ''];
+    const lines = [
+      M('as_lastMeal', { title: last.title || '', score: a.score ?? '—' }),
+      a.evaluation.good.length ? M('as_good', { list: a.evaluation.good.map(tx).join(' ') }) : '',
+      a.evaluation.bad.length ? M('as_bad', { list: a.evaluation.bad.map(tx).join(' ') }) : '',
+      a.evaluation.missing.length ? M('as_missing', { list: a.evaluation.missing.map(tx).join(' ') }) : '',
+      a.suggestions.length ? M('as_improve', { list: a.suggestions.slice(0, 2).map((x) => M('as_sugg', { text: tx(x), before: x.before, after: x.after })).join(' ') }) : '',
+      tg ? M('as_contrib', { fiber: pct(a.totals.fiber, tg.fiber), protein: pct(a.totals.protein, tg.protein), kcal: pct(a.totals.kcal, tg.kcal) }) : ''];
     const refs = [...new Set([...a.evaluation.good, ...a.evaluation.bad, ...a.evaluation.missing].flatMap((x) => x.refs))].slice(0, 6);
     return { text: lines.filter(Boolean).join('\n') + (refs.length ? '\n' + refs.map((r) => `[ref:${r}]`).join(' ') : ''), refs };
   }
   if (has('fiber', 'fibre', 'סיב')) {
     const list = topBy('fiber', 10, (f) => f.per100.kcal < 450 || ['chia', 'flax'].includes(f.id))
-      .map((f) => `• ${f.name[he ? 'he' : 'en']}: ${f.per100.fiber} g/100 g${f.unit ? ` (~${(f.per100.fiber * f.unit[1] / 100).toFixed(1)} g per ${f.unit[0]})` : ''}`).join('\n');
-    text = L(`Foods in the app's database with the most fibre (USDA reference values):\n${list}\n\nPractical: legumes (≈7–10 g per 100 g cooked) are the easiest big win. Higher fibre intake is associated with lower mortality and chronic disease in cohort studies, and trials show improved risk factors [ref:reynolds2019]. Increase gradually (~5 g/week) with fluids.`,
-      `המזונות עם הכי הרבה סיבים במאגר (ערכי ייחוס USDA):\n${list}\n\nבפועל: קטניות (≈7–10 ג׳ ל-100 ג׳ מבושל) הן הדרך הקלה ביותר. צריכת סיבים גבוהה קשורה לתמותה ותחלואה נמוכות במחקרי עוקבה, וניסויים מראים שיפור בגורמי סיכון [ref:reynolds2019]. להעלות בהדרגה (~5 ג׳ בשבוע) עם שתייה.`);
+      .map((f) => (f.unit
+        ? M('as_fibreItemUnit', { name: pick(f.name, l), fiber: f.per100.fiber, per: Math.round(f.per100.fiber * f.unit[1] / 10) / 10, unit: f.unit[0], unitG: f.unit[1] })
+        : M('as_fibreItem', { name: pick(f.name, l), fiber: f.per100.fiber }))).join('\n');
+    text = `${M('as_fibreIntro')}\n${list}\n\n${M('as_fibreTip')}`;
   } else if (has('glucose', 'sugar spike', 'blood sugar', 'insulin', 'סוכר בדם', 'גלוקוז')) {
-    text = L('Blood-glucose response to a meal depends on the amount and type of carbohydrate, fibre, protein and fat in the meal, food structure (intact grains and legumes digest slower), and the individual. Glycaemic index tables give average responses [ref:atkinson2021], but people respond very differently to the same foods [ref:zeevi2015]. Practical: pair starches with legumes/vegetables and protein, prefer intact whole grains, and keep fruit whole rather than juiced. If you take glucose-lowering medication, discuss changes with your clinician (risk of hypoglycaemia).',
-      'תגובת הסוכר לארוחה תלויה בכמות ובסוג הפחמימה, בסיבים, בחלבון ובשומן, במבנה המזון (דגנים שלמים וקטניות מתעכלים לאט) ובאדם עצמו. טבלאות אינדקס גליקמי מציגות ממוצעים [ref:atkinson2021], אך אנשים מגיבים שונה מאוד לאותו מזון [ref:zeevi2015]. בפועל: לשלב פחמימות עם קטניות/ירקות וחלבון, להעדיף דגנים שלמים ופרי שלם. אם את/ה נוטל/ת תרופות להורדת סוכר — להתייעץ לפני שינויים.');
+    text = M('as_glucose');
     refs = ['atkinson2021', 'zeevi2015'];
   } else if (has('ultra', 'processed', 'nova', 'מעובד')) {
-    const a = analyzeIngredients(message.split(':').slice(1).join(':'));
-    text = L(`NOVA classifies foods by processing. Ultra-processed foods (NOVA 4) are identified by industrial ingredients and cosmetic additives such as flavourings, emulsifiers, sweeteners or hydrolysed proteins [ref:monteiro2019]. In a small inpatient RCT, people ate ~500 kcal/day more on an ultra-processed diet [ref:hall2019]; large observational studies associate high UPF intake with many adverse outcomes, which shows association rather than proof of causation [ref:lane2024].${a.ingredients.length ? `\n\nYour ingredients → estimated NOVA ${a.nova}. ${a.reason}${a.upfMarkers.length ? ' Markers: ' + a.upfMarkers.map((m) => m.label).join(', ') + '.' : ''}` : '\n\nTip: paste the ingredient list after a colon (e.g. "Is this ultra-processed: oats, sugar, palm oil, emulsifier…") or use the Scanner.'}`,
-      `NOVA מסווג מזון לפי מידת העיבוד. מזון אולטרה-מעובד (NOVA 4) מזוהה לפי רכיבים תעשייתיים ותוספים קוסמטיים כמו חומרי טעם, מתחלבים, ממתיקים או חלבונים מפורקים [ref:monteiro2019]. בניסוי קטן במחלקה אנשים אכלו כ-500 קק״ל ביום יותר בתזונה אולטרה-מעובדת [ref:hall2019]; מחקרים תצפיתיים גדולים מקשרים צריכה גבוהה לתוצאים שליליים רבים — קשר ולא הוכחה לסיבתיות [ref:lane2024].${a.ingredients.length ? `\n\nהרכיבים שלך ← NOVA משוער ${a.nova}.` : '\n\nטיפ: הדביקו את רשימת הרכיבים אחרי נקודתיים או השתמשו בסורק.'}`);
+    const a = analyzeIngredients(String(message).split(':').slice(1).join(':'));
+    text = `${M('as_upf')}\n\n${a.ingredients.length
+      ? M('as_upfYours', { nova: a.nova, reason: a.reason, markers: a.upfMarkers.length ? ` Markers: ${a.upfMarkers.map((m) => m.label).join(', ')}.` : '' })
+      : M('as_upfTip')}`;
   } else if (has('exercise', 'workout', 'training', 'after gym', 'אימון', 'ספורט')) {
-    text = L('After exercise, aim for a meal or snack with ~0.25–0.4 g protein per kg body weight (often 20–40 g) within a few hours, plus carbohydrate if you trained long or hard or train again soon [ref:jager2017]. Total daily protein matters most; gains from extra protein plateau around 1.6 g/kg/day [ref:morton2018]. Examples from your database: Greek yogurt (10 g protein/100 g) with fruit and oats; lentil–quinoa bowl; salmon with potatoes; tofu stir-fry with rice.',
-      'אחרי אימון כדאי ארוחה/חטיף עם ~0.25–0.4 ג׳ חלבון לק״ג (לרוב 20–40 ג׳) בתוך כמה שעות, ופחמימה אם האימון היה ארוך/קשה [ref:jager2017]. סך החלבון היומי חשוב ביותר; התועלת מתוספת חלבון מתמתנת סביב 1.6 ג׳/ק״ג ליום [ref:morton2018]. דוגמאות: יוגורט יווני עם פרי ושיבולת שועל; קערת עדשים-קינואה; סלמון עם תפו״א; טופו מוקפץ עם אורז.');
+    text = M('as_exercise');
   } else if (has('plant', 'diversity', 'variety', 'צמחים', 'מגוון')) {
-    text = L('Plant diversity counts each different plant food (fruit, vegetables, legumes, whole grains, nuts, seeds, herbs) once per week. People reporting >30 plant types/week had more diverse gut microbiota in a cross-sectional study — an association, and the number 30 is a descriptive cut-off, not a proven target [ref:mcdonald2018]. Easy wins: a mixed-seed topping (chia + flax + pumpkin = 3), rotate your bean each meal, add herbs (parsley counts), buy a mixed bag of frozen berries, and swap one grain for buckwheat or barley.',
-      'מגוון צמחים סופר כל מזון צמחי שונה פעם אחת בשבוע. אנשים שדיווחו על יותר מ-30 צמחים בשבוע היו בעלי מיקרוביום מגוון יותר במחקר חתך — קשר בלבד, והמספר 30 הוא נקודת חיתוך תיאורית [ref:mcdonald2018]. דרכים קלות: תערובת זרעים (צ׳יה + פשתן + דלעת = 3), לגוון שעועית, להוסיף עשבי תיבול, פירות יער קפואים מעורבים, ולהחליף דגן בכוסמת או גריסים.');
+    text = M('as_plants');
   } else if (has('breakfast', 'ארוחת בוקר')) {
-    text = L('To improve a breakfast: (1) add a protein source (Greek yogurt, kefir, eggs, tofu, or legumes) — aim ~20–30 g; (2) add fibre and plants — oats, berries, ground flax or chia, a piece of fruit; (3) choose intact whole grains over sweetened cereals (often NOVA 4 with added sugars); (4) add a few nuts. Example from the app: overnight oats with kefir, blueberries, walnuts and chia ≈ 10+ g fibre. Fibre and whole grains are associated with lower chronic-disease risk [ref:reynolds2019] [ref:aune2016wg].',
-      'לשיפור ארוחת בוקר: (1) להוסיף חלבון (יוגורט יווני, קפיר, ביצים, טופו או קטניות) — ~20–30 ג׳; (2) להוסיף סיבים וצמחים — שיבולת שועל, פירות יער, פשתן או צ׳יה, פרי; (3) להעדיף דגנים מלאים על פני דגני בוקר ממותקים; (4) להוסיף מעט אגוזים. דוגמה: לילה-אוטס עם קפיר, אוכמניות, אגוזי מלך וצ׳יה ≈ 10+ ג׳ סיבים [ref:reynolds2019] [ref:aune2016wg].');
+    text = M('as_breakfast');
   } else if (has('healthy', 'בריא', 'meal')) {
-    const m = contextText.match(/Today's planned meals:\n([\s\S]*?)(\nLast 7|\nFood table)/);
-    text = L(`"Healthy" depends on the whole diet, but a meal is generally better when it includes vegetables and/or fruit, a fibre-rich carbohydrate (whole grain or legume), a protein source, and unsaturated fat (olive oil, nuts), and is low in sodium, added sugar and ultra-processed ingredients. Check the meal card for its computed fibre, protein, sodium and NOVA mix.${m ? '\n\nYour meals today:\n' + m[1] : ''}\n\nThis pattern reflects Mediterranean-style evidence [ref:predimed2018] [ref:dinu2018]. Offline mode: connect an API key for a personalised analysis.`,
-      `"בריא" תלוי בתזונה כולה, אך ארוחה טובה יותר כשהיא כוללת ירקות/פירות, פחמימה עשירה בסיבים (דגן מלא או קטנית), מקור חלבון ושומן בלתי רווי (שמן זית, אגוזים), ומעט נתרן, סוכר מוסף ורכיבים אולטרה-מעובדים [ref:predimed2018] [ref:dinu2018]. מצב לא מקוון: חברו מפתח API לניתוח אישי.`);
+    // The planned-meal lines in the context are written in English for the AI, so they are shown only in English answers.
+    const m = l === 'en' && contextText.match(/Today's planned meals:\n([\s\S]*?)(\nLast 7|\nFood table)/);
+    text = `${M('as_healthy')}${m ? `\n\n${M('as_mealsToday')}\n${m[1]}` : ''}\n\n${M(artifact ? 'as_offlineArtifact' : 'as_offlineServer')}`;
   } else {
-    text = L('I’m running in offline mode (no AI key configured), so I can answer common questions about fibre, plant diversity, blood glucose, ultra-processed foods, post-exercise eating, and improving breakfast. Try one of those topics — or ask your administrator to set ANTHROPIC_API_KEY for full personalised answers.',
-      'אני פועל במצב לא מקוון (ללא מפתח AI), ולכן אוכל לענות על שאלות נפוצות: סיבים, מגוון צמחים, סוכר בדם, מזון אולטרה-מעובד, תזונה אחרי אימון ושיפור ארוחת בוקר. נסו אחד מהנושאים — או בקשו מהמנהל להגדיר ANTHROPIC_API_KEY.');
+    text = M(artifact ? 'as_introArtifact' : 'as_introServer');
   }
   refs = [...new Set([...refs, ...extractRefs(text)])];
   return { text, refs };

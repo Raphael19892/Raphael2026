@@ -147,6 +147,17 @@ test('compound names the database lacks are reported, not guessed', () => {
   assert.deepEqual(ids(parseMeal('морская капуста', 'ru')), [], 'seaweed is not cabbage');
 });
 
+test('"vegetables" names a salad, but alone it is reported as not counted', () => {
+  for (const [t, lang] of [['a vegetable salad', 'en'], ['סלט ירקות', 'he'], ['salade de légumes', 'fr'], ['ensalada de verduras', 'es'], ['овощной салат', 'ru'], ['سلطة خضار', 'ar']]) {
+    const r = parseMeal(t, lang);
+    assert.ok(r.items.some((i) => i.foodId === 'cucumber'), t);
+    assert.deepEqual(r.unrecognized, [], t);
+  }
+  for (const [t, lang] of [['rice with vegetables', 'en'], ['אורז עם ירקות', 'he'], ['riz aux légumes', 'fr'], ['arroz con verduras', 'es'], ['рис с овощами', 'ru'], ['رز مع خضار', 'ar']]) {
+    assert.equal(parseMeal(t, lang).unrecognized.length, 1, t);
+  }
+});
+
 test('menu requests are understood offline in every language', () => {
   const cases = [
     ['אירוע ביום שלישי בערב, בלי דגים, להוסיף עדשים', 'he', 2, 'dinner'],

@@ -5,6 +5,8 @@
 import { FOOD_MAP } from './foods.js';
 import { sumItems, indicators, resolveFood } from './nutrition.js';
 import { isFoodOk } from './planner.js';
+import { msg, msgIn, joinT } from './i18n/msg.js';
+import { pick } from './langs.js';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -20,64 +22,51 @@ export function scoreMeal(items) {
   if (n.kcal < 40) return { score: null, components: [], totals: n, ind, reason: 'too_few_kcal' };
   const E = n.kcal;
   const comp = [];
-  const add = (key, max, frac, value, en, he) => comp.push({ key, max, points: r1(max * clamp01(frac)), value, en, he });
+  // text: the explanation in every app language ({ en, he, ar, … }).
+  const add = (key, max, frac, value, text) => comp.push({ key, max, points: r1(max * clamp01(frac)), value, ...text });
 
   // 1 Fibre density (reference: 14 g per 1000 kcal)
   const fd = (n.fiber / E) * 1000;
-  add('fiber', 15, (fd - 4) / (20 - 4), r1(n.fiber),
-    `${r1(n.fiber)} g fibre = ${r1(fd)} g per 1000 kcal (reference 14 g/1000 kcal; full points at 20).`,
-    `${r1(n.fiber)} ג׳ סיבים = ${r1(fd)} ג׳ ל-1000 קק״ל (ייחוס 14 ג׳; ניקוד מלא ב-20).`);
+  add('fiber', 15, (fd - 4) / (20 - 4), r1(n.fiber), msg('mc_fibre', { fiber: r1(n.fiber), fd: r1(fd) }));
 
   // 2 Protein share of energy and source quality
   const ps = (n.protein * 4) / E;
   const procMeat = has(items, 'processedmeat');
   add('protein', 10, (ps - 0.05) / (0.18 - 0.05) - (procMeat ? 0.3 : 0), r1(n.protein),
-    `${r1(n.protein)} g protein (${Math.round(ps * 100)}% of energy; full points at ≥18%)${procMeat ? '; reduced because part comes from processed meat' : ''}.`,
-    `${r1(n.protein)} ג׳ חלבון (${Math.round(ps * 100)}% מהאנרגיה; ניקוד מלא ב-18%)${procMeat ? '; הופחת כי חלק מבשר מעובד' : ''}.`);
+    msg('mc_protein', { g: r1(n.protein), pct: Math.round(ps * 100), proc: procMeat ? (l) => msgIn(l, 'mc_procMeat') : '' }));
 
   // 3 Fat quality: saturated fat share of energy (neutral when the meal has almost no fat)
   const sp = (n.satFat * 9) / E;
   const fatShare = (n.fat * 9) / E;
   add('fatQuality', 15, fatShare < 0.05 ? 0.5 : (0.15 - sp) / (0.15 - 0.06), r1(n.satFat),
-    fatShare < 0.05 ? 'Almost no fat in this meal: neutral score.' : `Saturated fat ${r1(n.satFat)} g = ${Math.round(sp * 100)}% of energy (full points ≤6%, zero ≥15%; guideline <10%).`,
-    fatShare < 0.05 ? 'כמעט אין שומן בארוחה: ניקוד ניטרלי.' : `שומן רווי ${r1(n.satFat)} ג׳ = ${Math.round(sp * 100)}% מהאנרגיה (מלא עד 6%, אפס מ-15%; המלצה <10%).`);
+    fatShare < 0.05 ? msg('mc_fatNone') : msg('mc_satFat', { g: r1(n.satFat), pct: Math.round(sp * 100) }));
 
   // 4 Added / free sugar share of energy
   const as = (n.addedSugar * 4) / E;
-  add('addedSugar', 15, 1 - as / 0.10, r1(n.addedSugar),
-    `Added/free sugar ${r1(n.addedSugar)} g = ${Math.round(as * 100)}% of energy (zero points at ≥10%, the WHO limit).`,
-    `סוכר מוסף/חופשי ${r1(n.addedSugar)} ג׳ = ${Math.round(as * 100)}% מהאנרגיה (אפס ב-10%, גבול ה-WHO).`);
+  add('addedSugar', 15, 1 - as / 0.10, r1(n.addedSugar), msg('mc_sugar', { g: r1(n.addedSugar), pct: Math.round(as * 100) }));
 
   // 5 Sodium density
   const nd = (n.sodium / E) * 1000;
-  add('sodium', 10, (1600 - nd) / (1600 - 600), Math.round(n.sodium),
-    `${Math.round(n.sodium)} mg sodium = ${Math.round(nd)} mg per 1000 kcal (full ≤600, zero ≥1600; the daily limit equals ~1000 mg/1000 kcal).`,
-    `${Math.round(n.sodium)} מ״ג נתרן = ${Math.round(nd)} מ״ג ל-1000 קק״ל (מלא עד 600, אפס מ-1600).`);
+  add('sodium', 10, (1600 - nd) / (1600 - 600), Math.round(n.sodium), msg('mc_sodium', { mg: Math.round(n.sodium), d: Math.round(nd) }));
 
   // 6 Processing (NOVA energy shares). Only foods with a known processing level count; unknown is never treated as ultra-processed.
   const known = E - ind.novaKcal.unknown;
   if (known / E < 0.5) {
-    add('processing', 15, 0.5, null,
-      `Processing level unknown for ${Math.round((ind.novaKcal.unknown / E) * 100)}% of the energy (no ingredient list) — neutral score, not counted as ultra-processed.`,
-      `רמת העיבוד אינה ידועה ל-${Math.round((ind.novaKcal.unknown / E) * 100)}% מהאנרגיה (אין רשימת רכיבים) — ניקוד ניטרלי, לא נספר כאולטרה-מעובד.`);
+    add('processing', 15, 0.5, null, msg('mc_procUnknown', { pct: Math.round((ind.novaKcal.unknown / E) * 100) }));
   } else {
     const n4 = ind.novaKcal[4] / known; const n3 = ind.novaKcal[3] / known;
     add('processing', 15, 1 - n4 - 0.3 * n3, Math.round(n4 * 100),
-      `${Math.round(n4 * 100)}% of the energy from foods that are typically ultra-processed (NOVA 4) and ${Math.round(n3 * 100)}% typically processed (NOVA 3) — typical levels for these food types, not checked against product labels${ind.novaKcal.unknown ? '; foods with unknown processing are excluded' : ''}.`,
-      `${Math.round(n4 * 100)}% מהאנרגיה ממזונות שבדרך כלל אולטרה-מעובדים (NOVA 4) ו-${Math.round(n3 * 100)}% בדרך כלל מעובדים (NOVA 3) — רמות טיפוסיות לסוגי המזון, לא נבדקו מול תוויות${ind.novaKcal.unknown ? '; מזונות שרמת עיבודם אינה ידועה לא נכללו' : ''}.`);
+      msg('mc_proc', { p4: Math.round(n4 * 100), p3: Math.round(n3 * 100), excl: ind.novaKcal.unknown ? (l) => msgIn(l, 'mc_procExcl') : '' }));
   }
 
   // 7 Plant diversity
   const pc = ind.plantCount;
-  add('plants', 10, [0, 0.3, 0.5, 0.7, 0.85, 1][Math.min(pc, 5)], pc,
-    `${pc} different plant food${pc === 1 ? '' : 's'} (full points at 5+).`, `${pc} מזונות צמחיים שונים (ניקוד מלא ב-5 ומעלה).`);
+  add('plants', 10, [0, 0.3, 0.5, 0.7, 0.85, 1][Math.min(pc, 5)], pc, msg(pc === 1 ? 'mc_plants1' : 'mc_plants', { n: pc }));
 
   // 8 Micronutrient density (K, Ca, Fe, Mg, vit C, folate per 1000 kcal vs half the daily value)
   const micro = Object.entries(DV2).map(([k, dv]) => clamp01(((n[k] || 0) / E * 1000) / (dv / 2)));
   const mAvg = micro.reduce((a, b) => a + b, 0) / micro.length;
-  add('micros', 10, mAvg, Math.round(mAvg * 100),
-    `Potassium, calcium, iron, magnesium, vitamin C and folate supplied at ${Math.round(mAvg * 100)}% of a nutrient-dense reference per 1000 kcal.`,
-    `אשלגן, סידן, ברזל, מגנזיום, ויטמין C וחומצה פולית: ${Math.round(mAvg * 100)}% מרמת ייחוס עשירה ל-1000 קק״ל.`);
+  add('micros', 10, mAvg, Math.round(mAvg * 100), msg('mc_micros', { pct: Math.round(mAvg * 100) }));
 
   const score = Math.round(comp.reduce((a, c) => a + c.points, 0));
   return { score, components: comp, totals: n, ind };
@@ -88,7 +77,8 @@ export function band(score) {
   return score >= 75 ? 'excellent' : score >= 60 ? 'good' : score >= 45 ? 'fair' : 'poor';
 }
 
-const L = (en, he, refs = []) => ({ en, he, refs });
+// One evaluation line: the text in every app language plus its references.
+const L = (text, refs = []) => ({ ...text, refs });
 
 /** Health evaluation: what is beneficial, less beneficial, missing — with references. */
 export function evaluateMeal(items, scored = scoreMeal(items)) {
@@ -97,38 +87,38 @@ export function evaluateMeal(items, scored = scoreMeal(items)) {
   if (n.kcal < 40) return { good, bad, missing, frameworks: {} };
   const E = n.kcal;
   const fd = (n.fiber / E) * 1000;
-  const names = (tag) => items.filter((it) => tagsOf(it).includes(tag) && it.grams >= 5).map((it) => resolveFood(it).name).map((x) => x.en);
-  const namesHe = (tag) => items.filter((it) => tagsOf(it).includes(tag) && it.grams >= 5).map((it) => resolveFood(it).name.he);
+  // Food names with this tag, joined per language.
+  const names = (tag) => joinT(items.filter((it) => tagsOf(it).includes(tag) && it.grams >= 5).map((it) => resolveFood(it).name));
 
-  if (fd >= 14) good.push(L(`Good fibre: ${r1(n.fiber)} g (${r1(fd)} g/1000 kcal).`, `סיבים טובים: ${r1(n.fiber)} ג׳.`, ['reynolds2019']));
-  if (has(items, 'legume')) good.push(L(`Contains legumes (${names('legume').join(', ')}) — fibre, plant protein and resistant starch.`, `מכיל קטניות (${namesHe('legume').join(', ')}) — סיבים, חלבון צמחי ועמילן עמיד.`, ['reynolds2019', 'fadnes2022']));
-  if (has(items, 'wholegrain')) good.push(L(`Whole grains (${names('wholegrain').join(', ')}).`, `דגנים מלאים (${namesHe('wholegrain').join(', ')}).`, ['aune2016wg']));
-  if (has(items, 'nut') || has(items, 'seed')) good.push(L('Nuts or seeds — unsaturated fat, fibre and minerals.', 'אגוזים או זרעים — שומן בלתי רווי, סיבים ומינרלים.', ['aune2016nuts']));
-  if (has(items, 'oliveoil')) good.push(L('Extra-virgin olive oil as the fat source.', 'שמן זית כתית כמקור השומן.', ['predimed2018', 'guaschferre2022']));
-  if (has(items, 'oilyfish')) good.push(L('Oily fish — long-chain omega-3 fats.', 'דג שמן — אומגה 3 ארוכת שרשרת.', ['dinu2018']));
-  if (has(items, 'fermented')) good.push(L('Fermented food (emerging evidence for gut-microbiome benefits).', 'מזון מותסס (ראיות מתפתחות לתועלת למיקרוביום).', ['wastyk2021']));
-  if (ind.polyphenolServings > 0) good.push(L('Polyphenol-rich foods (e.g. berries, cocoa, tea, olives, nuts).', 'מזונות עשירים בפוליפנולים.', ['perezjimenez2010']));
-  if (ind.fruitVegG >= 150) good.push(L(`${Math.round(ind.fruitVegG)} g fruit and vegetables.`, `${Math.round(ind.fruitVegG)} ג׳ פירות וירקות.`, ['aune2017fv']));
-  if (ind.plantCount >= 4) good.push(L(`${ind.plantCount} different plant foods — good diversity.`, `${ind.plantCount} מזונות צמחיים שונים — מגוון טוב.`, ['mcdonald2018']));
-  if (n.protein >= 20) good.push(L(`${Math.round(n.protein)} g protein supports muscle maintenance.`, `${Math.round(n.protein)} ג׳ חלבון תומכים בשמירת שריר.`, ['bauer2013', 'jager2017']));
+  if (fd >= 14) good.push(L(msg('ms_goodFibre', { fiber: r1(n.fiber), fd: r1(fd) }), ['reynolds2019']));
+  if (has(items, 'legume')) good.push(L(msg('ms_legumes', { names: names('legume') }), ['reynolds2019', 'fadnes2022']));
+  if (has(items, 'wholegrain')) good.push(L(msg('ms_wholegrain', { names: names('wholegrain') }), ['aune2016wg']));
+  if (has(items, 'nut') || has(items, 'seed')) good.push(L(msg('ms_nuts'), ['aune2016nuts']));
+  if (has(items, 'oliveoil')) good.push(L(msg('ms_evoo'), ['predimed2018', 'guaschferre2022']));
+  if (has(items, 'oilyfish')) good.push(L(msg('ms_oilyfish'), ['dinu2018']));
+  if (has(items, 'fermented')) good.push(L(msg('ms_fermented'), ['wastyk2021']));
+  if (ind.polyphenolServings > 0) good.push(L(msg('ms_polyphenols'), ['perezjimenez2010']));
+  if (ind.fruitVegG >= 150) good.push(L(msg('ms_fruitveg', { g: Math.round(ind.fruitVegG) }), ['aune2017fv']));
+  if (ind.plantCount >= 4) good.push(L(msg('ms_plants', { n: ind.plantCount }), ['mcdonald2018']));
+  if (n.protein >= 20) good.push(L(msg('ms_protein', { g: Math.round(n.protein) }), ['bauer2013', 'jager2017']));
 
   const knownE = E - ind.novaKcal.unknown;
   const n4 = knownE > 0 ? ind.novaKcal[4] / knownE : 0;
   const upfNames = items.filter((it) => resolveFood(it)?.nova === 4);
-  if ((knownE / E >= 0.5 && n4 >= 0.3) || ind.novaKcal[4] / E >= 0.3) bad.push(L(`Foods that are usually ultra-processed (${upfNames.map((it) => resolveFood(it).name.en).join(', ')}) — typical for this food type; check the actual product's ingredient list to confirm.`, `מזונות שבדרך כלל אולטרה-מעובדים (${upfNames.map((it) => resolveFood(it).name.he).join(', ')}) — טיפוסי לסוג המזון; כדי לאשר יש לבדוק את רשימת הרכיבים של המוצר בפועל.`, ['hall2019', 'lane2024']));
-  if (has(items, 'sweetdrink')) bad.push(L('Sugar-sweetened drink or juice: sugar without fibre; regular intake is associated with higher type 2 diabetes risk.', 'משקה ממותק או מיץ: סוכר ללא סיבים; צריכה קבועה קשורה לסיכון מוגבר לסוכרת סוג 2.', ['imamura2015', 'who2015sugars']));
-  else if ((n.addedSugar * 4) / E >= 0.1 || n.addedSugar >= 15) bad.push(L(`${r1(n.addedSugar)} g added sugar.`, `${r1(n.addedSugar)} ג׳ סוכר מוסף.`, ['who2015sugars']));
-  if ((n.satFat * 9) / E > 0.1 && n.satFat >= 5) bad.push(L(`Saturated fat ${r1(n.satFat)} g (${Math.round((n.satFat * 900) / E)}% of energy; guideline <10%).`, `שומן רווי ${r1(n.satFat)} ג׳.`, ['dga2020']));
-  if (n.sodium >= 800 || (n.sodium / E) * 1000 > 1200) bad.push(L(`${Math.round(n.sodium)} mg sodium (daily limit ~2000 mg).`, `${Math.round(n.sodium)} מ״ג נתרן (גבול יומי ~2000).`, ['he2013']));
-  if (has(items, 'processedmeat')) bad.push(L('Processed meat (IARC Group 1 for colorectal cancer).', 'בשר מעובד (IARC קבוצה 1 לסרטן המעי הגס).', ['bouvard2015']));
-  else if (has(items, 'redmeat')) bad.push(L('Red meat — keep to moderate amounts.', 'בשר אדום — במתינות.', ['bouvard2015']));
-  if (has(items, 'refinedgrain') && !has(items, 'wholegrain')) bad.push(L('Refined grains instead of whole grains.', 'דגנים מזוקקים במקום מלאים.', ['reynolds2019']));
+  if ((knownE / E >= 0.5 && n4 >= 0.3) || ind.novaKcal[4] / E >= 0.3) bad.push(L(msg('ms_upf', { names: joinT(upfNames.map((it) => resolveFood(it).name)) }), ['hall2019', 'lane2024']));
+  if (has(items, 'sweetdrink')) bad.push(L(msg('ms_sweetdrink'), ['imamura2015', 'who2015sugars']));
+  else if ((n.addedSugar * 4) / E >= 0.1 || n.addedSugar >= 15) bad.push(L(msg('ms_addedSugar', { g: r1(n.addedSugar) }), ['who2015sugars']));
+  if ((n.satFat * 9) / E > 0.1 && n.satFat >= 5) bad.push(L(msg('ms_satFat', { g: r1(n.satFat), pct: Math.round((n.satFat * 900) / E) }), ['dga2020']));
+  if (n.sodium >= 800 || (n.sodium / E) * 1000 > 1200) bad.push(L(msg('ms_sodium', { mg: Math.round(n.sodium) }), ['he2013']));
+  if (has(items, 'processedmeat')) bad.push(L(msg('ms_processedMeat'), ['bouvard2015']));
+  else if (has(items, 'redmeat')) bad.push(L(msg('ms_redMeat'), ['bouvard2015']));
+  if (has(items, 'refinedgrain') && !has(items, 'wholegrain')) bad.push(L(msg('ms_refined'), ['reynolds2019']));
 
   const main = E >= 300;
-  if (ind.fruitVegG < 50) missing.push(L('Vegetables or fruit.', 'ירקות או פירות.', ['aune2017fv']));
-  if (main && n.fiber < 6) missing.push(L('A fibre source (legumes, whole grains, vegetables, seeds).', 'מקור סיבים (קטניות, דגנים מלאים, ירקות, זרעים).', ['reynolds2019']));
-  if (main && n.protein < 15) missing.push(L('A protein source (~20–30 g per main meal).', 'מקור חלבון (~20–30 ג׳ בארוחה עיקרית).', ['bauer2013']));
-  if (main && fatShareLow(n) && !has(items, 'nut') && !has(items, 'oliveoil')) missing.push(L('A healthy fat (olive oil, nuts, avocado, tahini).', 'שומן בריא (שמן זית, אגוזים, אבוקדו, טחינה).', ['predimed2018']));
+  if (ind.fruitVegG < 50) missing.push(L(msg('ms_needVeg'), ['aune2017fv']));
+  if (main && n.fiber < 6) missing.push(L(msg('ms_needFibre'), ['reynolds2019']));
+  if (main && n.protein < 15) missing.push(L(msg('ms_needProtein'), ['bauer2013']));
+  if (main && fatShareLow(n) && !has(items, 'nut') && !has(items, 'oliveoil')) missing.push(L(msg('ms_needFat'), ['predimed2018']));
 
   return { good, bad, missing, frameworks: frameworkFit(items, scored) };
 }
@@ -157,6 +147,14 @@ function frameworkFit(items, { totals: n, ind }) {
 }
 
 // ── Improvement suggestions with before/after deltas ─────────────────────
+// A food name inside a sentence: lower case in English (as before), a lower-case first letter in French,
+// Spanish and Russian unless the name starts with an acronym; Hebrew and Arabic have no letter case.
+const lowerName = (name) => (l) => {
+  const s = pick(name, l);
+  if (l === 'en') return s.toLowerCase();
+  if ((l === 'fr' || l === 'es' || l === 'ru') && !/^\p{Lu}\p{Lu}/u.test(s)) return s.charAt(0).toLocaleLowerCase(l) + s.slice(1);
+  return s;
+};
 const idx = (items, ids) => items.findIndex((i) => ids.includes(i.foodId));
 const SWAPS = [
   ['white_bread', 'ww_bread'], ['yogurt_plain', 'greek_yogurt'], ['pita_white', 'pita_ww'], ['hamburger_bun', 'ww_bread'], ['white_rice', 'brown_rice'], ['white_pasta', 'ww_pasta'],
@@ -176,37 +174,38 @@ export function suggestImprovements(items, profile = {}, max = 4) {
   const n = base.totals; const ind = base.ind;
   const ok = (id) => isFoodOk(id, profile);
   const cands = [];
-  const push = (key, newItems, en, he) => { if (newItems) cands.push({ key, items: newItems, en, he }); };
-  const nameEn = (id) => FOOD_MAP[id].name.en.toLowerCase(); const nameHe = (id) => FOOD_MAP[id].name.he;
+  // text: the suggestion in every app language.
+  const push = (key, newItems, text) => { if (newItems) cands.push({ key, items: newItems, ...text }); };
+  const nameOf = (id) => lowerName(FOOD_MAP[id].name);
 
   for (const [from, to] of SWAPS) {
     const i = idx(items, [from]);
     if (i < 0 || !ok(to)) continue;
     const g = SWAP_G[from] ?? items[i].grams;
     const next = items.map((x, j) => (j === i ? { foodId: to, grams: to === 'water' ? items[i].grams : Math.round(Math.min(items[i].grams, g)) } : x));
-    push(`swap_${from}`, next, `Swap ${nameEn(from)} for ${nameEn(to)}.`, `להחליף ${nameHe(from)} ב${nameHe(to)}.`);
+    push(`swap_${from}`, next, msg('sg_swap', { from: nameOf(from), to: nameOf(to) }));
   }
   const isBreakfasty = items.some((i) => ['oats', 'greek_yogurt', 'yogurt_plain', 'kefir', 'granola', 'soy_yogurt', 'cottage'].includes(i.foodId));
   if (isBreakfasty && !has(items, 'berry')) {
     const b = ['blueberries', 'raspberries', 'strawberries'].find(ok);
-    if (b) push('add_berries', [...items, { foodId: b, grams: 80 }], `Add 80 g ${nameEn(b)} (more plant diversity and polyphenols).`, `להוסיף 80 ג׳ ${nameHe(b)} (מגוון צמחי ופוליפנולים).`);
+    if (b) push('add_berries', [...items, { foodId: b, grams: 80 }], msg('sg_addBerries', { name: nameOf(b) }));
   }
-  if (isBreakfasty && !has(items, 'seed') && ok('chia')) push('add_chia', [...items, { foodId: 'chia', grams: 10 }], 'Add 1 tbsp chia seeds (+3.4 g fibre).', 'להוסיף כף זרעי צ׳יה (+3.4 ג׳ סיבים).');
-  if (ind.fruitVegG < 100 && !isBreakfasty) push('add_salad', [...items, { foodId: 'tomato', grams: 100 }, { foodId: 'cucumber', grams: 100 }, ...(ok('evoo') ? [{ foodId: 'evoo', grams: 5 }] : [])], 'Add a tomato–cucumber salad with a little olive oil.', 'להוסיף סלט עגבניות ומלפפונים עם מעט שמן זית.');
-  if (ind.fruitVegG < 100 && isBreakfasty && ok('kiwi')) push('add_fruit', [...items, { foodId: 'kiwi', grams: 70 }], 'Add a kiwifruit.', 'להוסיף קיווי.');
+  if (isBreakfasty && !has(items, 'seed') && ok('chia')) push('add_chia', [...items, { foodId: 'chia', grams: 10 }], msg('sg_addChia'));
+  if (ind.fruitVegG < 100 && !isBreakfasty) push('add_salad', [...items, { foodId: 'tomato', grams: 100 }, { foodId: 'cucumber', grams: 100 }, ...(ok('evoo') ? [{ foodId: 'evoo', grams: 5 }] : [])], msg('sg_addSalad'));
+  if (ind.fruitVegG < 100 && isBreakfasty && ok('kiwi')) push('add_fruit', [...items, { foodId: 'kiwi', grams: 70 }], msg('sg_addFruit'));
   if (n.kcal >= 300 && (n.fiber / n.kcal) * 1000 < 12 && !isBreakfasty) {
     const l = ['chickpeas', 'lentils', 'white_beans'].find(ok);
-    if (l) push('add_legume', [...items, { foodId: l, grams: 80 }], `Add 80 g ${nameEn(l)}.`, `להוסיף 80 ג׳ ${nameHe(l)}.`);
+    if (l) push('add_legume', [...items, { foodId: l, grams: 80 }], msg('sg_addGrams', { g: 80, name: nameOf(l) }));
   }
   if (!has(items, 'nut') && !has(items, 'seed') && n.kcal >= 200) {
     const nut = ['walnuts', 'almonds', 'pumpkin_seeds'].find(ok);
-    if (nut) push('add_nuts', [...items, { foodId: nut, grams: 15 }], `Add 15 g ${nameEn(nut)}.`, `להוסיף 15 ג׳ ${nameHe(nut)}.`);
+    if (nut) push('add_nuts', [...items, { foodId: nut, grams: 15 }], msg('sg_addGrams', { g: 15, name: nameOf(nut) }));
   }
   // Halve the saltiest high-sodium item.
   if (n.sodium > 800) {
     const salty = items.map((it, i) => ({ i, na: sumItems([it]).sodium })).sort((a, b) => b.na - a.na)[0];
     const it = items[salty.i];
-    if (salty.na > 300) push('less_salt', items.map((x, j) => (j === salty.i ? { ...x, grams: Math.round(x.grams / 2) } : x)), `Halve the ${(resolveFood(it).name.en).toLowerCase()} (main sodium source).`, `לחצות את כמות ה${resolveFood(it).name.he} (מקור הנתרן העיקרי).`);
+    if (salty.na > 300) push('less_salt', items.map((x, j) => (j === salty.i ? { ...x, grams: Math.round(x.grams / 2) } : x)), msg('sg_lessSalt', { name: lowerName(resolveFood(it).name) }));
   }
 
   const out = cands.map((c) => {

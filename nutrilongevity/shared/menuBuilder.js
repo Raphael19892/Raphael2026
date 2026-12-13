@@ -6,7 +6,8 @@ import { sumItems, indicators, roundGrams } from './nutrition.js';
 import { shoppingList, rng } from './planner.js';
 import { findFoods } from './mealParser.js';
 import { conditionFoodRules } from './engine.js';
-import { langName } from './langs.js';
+import { langName, LANGS } from './langs.js';
+import { msg, msgIn } from './i18n/msg.js';
 import { addLangs } from './i18n/content.js';
 
 // General defaults for anyone (Mediterranean/DASH). Diet, allergies and medical conditions come from the profile;
@@ -116,8 +117,11 @@ export const MENU_MEALS = [
 for (const m of MENU_MEALS) { addLangs(m.name, (c) => c.menu?.[m.id]?.[0]); addLangs(m.prep, (c) => c.menu?.[m.id]?.[1]); }
 
 const SLOTS = [['breakfast', 0.25], ['lunch', 0.32], ['dinner', 0.30], ['snack', 0.13]];
-const SLOT_NAMES = { he: { breakfast: 'ארוחת בוקר', lunch: 'ארוחת צהריים', dinner: 'ארוחת ערב', snack: 'ארוחת ביניים' }, en: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack' } };
 const DAY_NAMES = { he: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+// The weekday of a date in a sentence: Hebrew and English from the table above (Hebrew without "יום",
+// which the sentence already has), other languages from Intl.
+const dayName = (date, dow) => (l) => (DAY_NAMES[l] ? DAY_NAMES[l][dow]
+  : new Intl.DateTimeFormat(LANGS[l]?.date || 'en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)));
 
 export function excludedIds(rules, requests = {}, profile = {}) {
   const out = new Set((requests.remove || []));
@@ -170,7 +174,7 @@ const DAY_RE = [
   [/שישי|friday|vendredi|viernes|пятниц/i, AR_DAY('جمع[ةه]')],
   [/שבת(?!ות)|saturday|samedi|s[áa]bado|суббот/i, AR_DAY('سبت')],
 ].map((res) => ({ test: (x) => res.some((re) => re.test(x)) }));
-const SHABBAT = /שבת|shabbat|sabbath|chabbat|sabbat|shabat|шаббат|шабат|شابات|السبت اليهودي/i;
+const SHABBAT = /שבת|shabbat|sabbath|chabbat|sabbat|shabat|шаббат|шабат|شبات|شابات|السبت اليهودي/i;
 const EVENT = /אירוע|מסעדה|בחוץ|חתונה|event|eating out|restaurant|wedding|party|[ée]v[ée]nement|resto|mariage|f[êe]te|soir[ée]e|dehors|invit[ée]|evento|restaurante|boda|fiesta|fuera|comida fuera|мероприяти|ресторан|свадьб|праздник|вечеринк|в гостях|кафе|مناسب[ةه]|مطعم|عرس|زفاف|حفل|عزوم[ةه]|خارج البيت|برا البيت/i;
 const LUNCH = /צהריים|lunch|d[ée]jeuner|almuerzo|обед|غداء|غدا(?![\p{L}])/iu; // tested with "petit-déjeuner" removed
 const BREAKFAST = /בוקר|breakfast|petit[- ]d[ée]jeuner|desayuno|завтрак|فطور|[إا]فطار/i;
@@ -216,8 +220,8 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
   const allowed = MENU_MEALS.filter((m) => mealOk(m, excluded, profile) && (!R.kosher || kosherOk(m.items)) && (!R.simplePrep || m.minutes <= (R.maxMinutes || 25)));
   const notes = [];
   const conds = profile.conditions || [];
-  if (conds.includes('pregnancy') || conds.includes('breastfeeding')) notes.push({ en: 'Fish twice a week from low-mercury choices (canned light tuna, salmon, sardines, cod), as in FDA/EPA advice for pregnancy. No high-mercury fish.', he: 'דגים פעמיים בשבוע מסוגים דלי כספית (טונה בהירה בשימורים, סלמון, סרדינים, קוד), לפי המלצות FDA/EPA להריון. בלי דגים עתירי כספית.' });
-  if (conds.includes('warfarin')) notes.push({ en: 'Warfarin: large portions of leafy greens are left out so vitamin K stays steady from day to day. If you usually eat greens, keep your usual amount and talk to your anticoagulation clinic before changing it.', he: 'וורפרין: מנות גדולות של עלים ירוקים לא נכללות, כדי שצריכת ויטמין K תישאר יציבה מיום ליום. אם בדרך כלל אתם אוכלים עלים ירוקים, המשיכו בכמות הרגילה והתייעצו עם מרפאת נוגדי הקרישה לפני שינוי.' });
+  if (conds.includes('pregnancy') || conds.includes('breastfeeding')) notes.push(msg('mb_pregnancyFish'));
+  if (conds.includes('warfarin')) notes.push(msg('mb_warfarin'));
   const used = {};
   const days = [];
   for (let d = 0; d < 7; d++) {
@@ -226,7 +230,7 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
     const meals = [];
     for (const [slot, frac] of SLOTS) {
       const skip = req.skip.find((s) => s.day === dow && s.slot === slot);
-      if (skip) { meals.push({ id: `skip-${d}-${slot}`, slot, skipped: true, reason: skip.reason, name: { he: 'אירוע — לא מתוכנן', en: 'Event — not planned' }, items: [] }); continue; }
+      if (skip) { meals.push({ id: `skip-${d}-${slot}`, slot, skipped: true, reason: skip.reason, name: msg('mb_skipName'), items: [] }); continue; }
       let pool = allowed.filter((m) => m.slot === slot && !m.shabbat);
       if (req.shabbat && dow === 5 && slot === 'dinner') { const sh = allowed.find((m) => m.shabbat); if (sh) pool = [sh]; }
       if (dow === 6 && slot === 'lunch' && req.shabbat) pool = pool.filter((m) => m.cold) .length ? pool.filter((m) => m.cold) : pool; // Shabbat lunch: no cooking
@@ -251,7 +255,7 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
         return fishSoFar < due ? 7 : -2;
       }
       const pick = pool.sort((a, b) => score(b) - score(a))[0];
-      if (!pick) { notes.push({ he: `לא נמצאה ${SLOT_NAMES.he[slot]} מתאימה ביום ${DAY_NAMES.he[dow]}`, en: `No suitable ${SLOT_NAMES.en[slot]} on ${DAY_NAMES.en[dow]}` }); continue; }
+      if (!pick) { notes.push(msg('mb_noMeal', { slot: (l) => msgIn(l, `slot_${slot}`), day: dayName(date, dow) })); continue; }
       used[pick.id] = (used[pick.id] || 0) + 1;
       const meal = scale({ ...pick, id: `${pick.id}-${d}`, templateId: pick.id, adaptations: [] }, kcalTarget * frac);
       const altPick = pool.filter((m) => m.id !== pick.id).sort((a, b) => score(b) - score(a))[0];

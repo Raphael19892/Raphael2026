@@ -8,6 +8,7 @@ import { evaluateProduct, compareMany, per100Values } from '/shared/productEval.
 import { NUTRIENT_META } from '/shared/foods.js';
 import { scoreDial, targetBar } from '../charts.js';
 import { refChip } from './components.js';
+import { msgIn } from '/shared/i18n/msg.js';
 
 export const pending = { urls: [], autorun: false };
 let results = []; // [{ input, resp, eval }]
@@ -15,6 +16,9 @@ let results = []; // [{ input, resp, eval }]
 export function queueUrl(url) { pending.urls = [url]; pending.autorun = true; }
 
 const CLASS_LABEL = (c) => t(`icls_${c}`);
+// Ingredient purposes and processing signs in the app language (older saved results carry only English and Hebrew).
+const purposeOf = (i, L) => i.purposeT?.[L] || (L === 'he' ? i.purposeHe : i.purpose) || '';
+const indicatorOf = (x, L) => x.labelT?.[L] || x.label;
 const PROV = { label: 'provLabel', calculated: 'provCalc', estimated: 'provEst' };
 
 export async function render(view) {
@@ -96,7 +100,7 @@ function resultCard(r, idx, run) {
     return h('section', { class: 'card warn-card' },
       h('h3', {}, icon('warn', 17), ' ', t('linkNotRead')),
       r.input.url && h('p', { class: 'small', dir: 'ltr' }, r.input.url),
-      h('p', {}, h('strong', {}, t('notReadHonest')), ' ', a.message || r.resp.message || r.resp.error || ''),
+      h('p', {}, h('strong', {}, t('notReadHonest')), ' ', (a.messageT || r.resp.messageT)?.[L] || a.message || r.resp.message || r.resp.error || ''),
       h('p', { class: 'muted small' }, t('tryInstead')),
       r.input.url && fallbackBox(r.input.url, run));
   }
@@ -126,7 +130,7 @@ function resultCard(r, idx, run) {
       h('h3', {}, t('ingredients')),
       rec.ingredientsText ? h('div', {},
         h('p', { class: 'ing-text' }, pill(t('provLabel'), 'good'), ' ', rec.ingredientsText),
-        h('div', { class: 'ing-chips' }, nova.ingredients.map((i) => h('span', { class: `ichip ic-${i.cls}${i.strength ? ` st-${i.strength}` : ''}`, title: (lang() === 'he' ? i.purposeHe : i.purpose) || '' }, i.text, h('small', {}, CLASS_LABEL(i.cls))))),
+        h('div', { class: 'ing-chips' }, nova.ingredients.map((i) => h('span', { class: `ichip ic-${i.cls}${i.strength ? ` st-${i.strength}` : ''}`, title: purposeOf(i, lang()) }, i.text, h('small', {}, CLASS_LABEL(i.cls))))),
         rec.ingredientsComplete === false && h('p', { class: 'hint' }, t('listIncomplete')))
         : h('p', { class: 'muted' }, t('noIngredients'))),
 
@@ -149,8 +153,8 @@ function resultCard(r, idx, run) {
         : h('div', {},
           h('div', { class: 'nova-head' }, h('span', { class: `nova nova-${nova.group} big` }, `NOVA ${nova.group}`), h('div', {}, h('strong', {}, t(`novaName${nova.group}`)), h('div', {}, t('confidence'), ': ', h('b', {}, t(`conf_${nova.confidence}`)), nova.borderline ? ` · ${t('borderline')}` : ''))),
           h('p', {}, nova.explanation[L] || nova.explanation.en),
-          nova.supporting.length ? h('div', {}, h('small', { class: 'muted' }, t('supportingIngredients')), h('ul', { class: 'marker-list' }, nova.supporting.slice(0, 12).map((i) => h('li', {}, `“${i.text}” — ${(lang() === 'he' ? i.purposeHe : i.purpose) || ''} (${CLASS_LABEL(i.cls)})`)))) : null),
-      nova.indicators?.length ? h('p', { class: 'small' }, h('strong', {}, t('procIndicators')), ': ', nova.indicators.map((x) => x.label).join('; ')) : null,
+          nova.supporting.length ? h('div', {}, h('small', { class: 'muted' }, t('supportingIngredients')), h('ul', { class: 'marker-list' }, nova.supporting.slice(0, 12).map((i) => h('li', {}, `${msgIn(L, 'q', { t: i.text })} — ${purposeOf(i, L)} (${CLASS_LABEL(i.cls)})`)))) : null),
+      nova.indicators?.length ? h('p', { class: 'small' }, h('strong', {}, t('procIndicators')), ': ', nova.indicators.map((x) => indicatorOf(x, L)).join('; ')) : null,
       nova.missing?.length ? h('div', {}, h('small', { class: 'muted' }, t('missingInfo')), h('ul', { class: 'marker-list' }, nova.missing.map((m) => h('li', {}, m[L] || m.en)))) : null,
       rec.verification?.offNova ? h('p', { class: 'hint' }, t('offNovaSays', { n: rec.verification.offNova })) : null,
       h('p', { class: 'hint' }, t('novaNotHealth'))),

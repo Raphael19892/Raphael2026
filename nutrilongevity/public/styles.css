@@ -607,7 +607,8 @@ blockquote { margin: 6px 0; padding: 8px 12px; border-inline-start: 3px solid va
 .chip-btn { height: var(--tap); min-width: var(--tap); }
 .chip { min-height: var(--tap); display: inline-flex; align-items: center; }
 .seg button { min-height: var(--tap); white-space: normal; line-height: 1.2; }
-.seg { overflow-x: visible; }
+/* Every tab stays visible: long labels (Russian, French) wrap the row instead of pushing it off screen. */
+.seg { overflow-x: visible; flex-wrap: wrap; }
 details > summary { padding: 11px 0; }
 :where(.card-head, .section-head, .row-actions) > .link { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 4px; }
 .ref-chip { position: relative; min-height: 30px; }

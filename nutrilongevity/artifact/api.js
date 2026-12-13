@@ -17,6 +17,7 @@ import { buildContext, fallbackAnswer, extractRefs, stripUnknownRefs, SYSTEM_PRO
 import { parseMeal } from '../shared/mealParser.js';
 import { assessNova } from '../shared/novaAssess.js';
 import { normLang } from '../shared/langs.js';
+import { msg, msgIn } from '../shared/i18n/msg.js';
 import { requestsPrompt, parseRequestsRules } from '../shared/menuBuilder.js';
 import { searcherPrompt, verifierPrompt, writerPrompt, localCandidates, rulePick, ruleVerify, ruleWrite, exclusionsOf } from '../shared/researchAgent.js';
 import { productPrompt, buildRecord, heuristicExtract } from '../shared/productExtract.js';
@@ -234,7 +235,7 @@ async function handle(method, url, body = {}) {
   }
   if (p === '/api/product/analyze') {
     const now = new Date().toISOString();
-    if (body.url) return { ok: false, access: { ok: false, code: 'not_supported', url: String(body.url), checkedAt: now, message: lang() === 'he' ? 'האפליקציה בגרסה זו אינה יכולה לפתוח אתרים אחרים, ולכן הקישור לא נקרא.' : 'This version of the app cannot open other websites, so the link was not read.' } };
+    if (body.url) return { ok: false, access: { ok: false, code: 'not_supported', url: String(body.url), checkedAt: now, message: msgIn(normLang(body.lang || lang()), 'pe_urlNotSupported') } };
     if (body.pdfBase64) fail(503, 'PDFs cannot be read on this page. Upload a photo of the label or paste its text.');
     const shape = '\n\nReply with only a JSON object with exactly these keys: found, productName, brand, manufacturer, barcode, category, ingredientsText, ingredientsComplete, processingInfo, claims (array), servingSize, servingSizeG, basis ("per100g"|"per100ml"|"perServing"|"unknown"), nutrition {kcal, kj, protein, carbs, sugars, addedSugar, fat, satFat, transFat, fiber, sodium, salt}, quotes {ingredients, nutrition}, notes. Use null where absent.';
     if (body.imageBase64) {
@@ -263,10 +264,10 @@ async function handle(method, url, body = {}) {
       const picked = r?.picked || rulePick(candidates);
       const byId = Object.fromEntries(candidates.map((c) => [String(c.id), c]));
       const studies = picked.filter((x) => byId[String(x.id)]).slice(0, 8).map((x) => { const { curated, ...c } = byId[String(x.id)]; return { ...c, ...x, id: String(x.id) }; });
-      return { studies, mode: 'library', note: [L === 'he' ? 'בגרסה זו אין גישה לאינטרנט: החיפוש נעשה בספריית המחקרים המאוצרת של האפליקציה.' : 'No internet access in this version: searched the app’s curated study library.', r?.note].filter(Boolean).join(' · '), ai: Boolean(r) };
+      return { studies, mode: 'library', note: [msgIn(L, 'ra_libraryNote'), r?.note].filter(Boolean).join(' · '), ai: Boolean(r) };
     }
     if (p === '/api/agent/verify') {
-      const withText = (body.studies || []).map((x) => ({ ...x, linkOpened: false, sourceText: x.findings || '', linkNote: L === 'he' ? 'רשומה מהספרייה המאוצרת; הקישור לא נפתח בזמן אמת' : 'curated library record; link not opened live' }));
+      const withText = (body.studies || []).map((x) => ({ ...x, linkOpened: false, sourceText: x.findings || '', linkNote: msgIn(L, 'ra_linkNote') }));
       const v = (await ask(verifierPrompt(String(body.topic || ''), withText, L))) || ruleVerify(withText, L);
       if (v.confidence === 'high') v.confidence = 'medium'; // links were not opened live
       return { ...v, rows: v.rows.map((r) => ({ ...r, linkOpened: false })), mode: caps.sample ? 'ai' : 'rules' };
@@ -326,7 +327,7 @@ async function handle(method, url, body = {}) {
     const per100 = label?.per100 || {};
     const analysis = analyzeIngredients(label?.ingredientsText || '');
     if (per100.addedSugar == null && label?.ingredientsText && !analysis.addedSugars.length) per100.addedSugar = 0;
-    return { product: { id: `label:${Date.now()}`, name: { en: label?.productName || 'Scanned label', he: label?.productName || 'תווית סרוקה' }, per100, ingredientsText: label?.ingredientsText || '', analysis, nova: assessNova(label?.ingredientsText || '').group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label?.basis, notes: label?.confidenceNotes || '', density: nutrientDensity(per100), highIn: highIn(per100) } };
+    return { product: { id: `label:${Date.now()}`, name: label?.productName ? { en: label.productName, he: label.productName } : msg('pe_scannedLabel'), per100, ingredientsText: label?.ingredientsText || '', analysis, nova: assessNova(label?.ingredientsText || '').group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label?.basis, notes: label?.confidenceNotes || '', density: nutrientDensity(per100), highIn: highIn(per100) } };
   }
   if (p === '/api/saved-products' && method === 'GET') return { products: (await load('saved', { items: [] })).items };
   if (p === '/api/saved-products' && method === 'POST') { const s = await load('saved', { items: [] }); const item = { savedId: await nextId(), ...body.product }; delete item.analysis; s.items.push(item); s.items = s.items.slice(-50); await save('saved', s); return item; }
@@ -343,7 +344,7 @@ async function handle(method, url, body = {}) {
     const week = prof ? analyzeWeek(await logsBetween(shift(d, -6), d), t, d) : null;
     const todayLogs = await logsBetween(d, d);
     const contextText = buildContext({ profile: prof, targets: t, todayMeals, week, todayLogs, lang: body.lang || prof?.lang });
-    const extra = { lastMeal: todayLogs[todayLogs.length - 1], analyze: (items) => analyzeMeal(items, prof || {}), targets: t };
+    const extra = { lastMeal: todayLogs[todayLogs.length - 1], analyze: (items) => analyzeMeal(items, prof || {}), targets: t, lang: normLang(body.lang || prof?.lang || lang()), where: 'artifact' };
     const chats = await load('chats', { messages: [] });
     let result = null;
     if (caps.sample) { try { result = await askClaude(chats.messages, message, contextText); } catch (e) { aiError(e); } }

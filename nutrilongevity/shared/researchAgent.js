@@ -1,4 +1,5 @@
-import { langName } from './langs.js';
+import { langName, pick } from './langs.js';
+import { msgIn } from './i18n/msg.js';
 // Nutrition research agent — the user's three-step pipeline (searcher → verifier → writer) run by a
 // coordinator, ported from their nutrition-research-* skills. Shared by the Node server and the claude.ai page.
 //
@@ -133,35 +134,36 @@ export function rulePick(candidates) {
   }));
 }
 export function ruleVerify(studies, lang = 'he') {
-  const he = lang === 'he';
+  const M = (key, params) => msgIn(lang, key, params);
   const rows = studies.map((s) => {
     const text = (s.sourceText || '').toLowerCase();
     const claimWords = (s.claim || '').toLowerCase().split(/\W+/).filter((w) => w.length > 5);
     const overlap = claimWords.length ? claimWords.filter((w) => text.includes(w)).length / claimWords.length : 0;
     const claimMatches = Boolean(s.linkOpened || s.source === 'library') && overlap >= 0.6;
     const verdict = !s.sourceText ? 'rejected' : claimMatches ? 'approved' : 'needs_correction';
-    return { id: s.id, studyType: s.studyType, sample: s.sample, linkOpened: Boolean(s.linkOpened), claimMatches, causalityNote: s.studyType === 'observational' ? 'association' : '', contradicts: [], verdict, note: verdict === 'approved' ? (he ? 'הטענה מופיעה בטקסט המקור' : 'claim found in the source text') : verdict === 'rejected' ? (he ? 'אין טקסט מקור' : 'no source text') : (he ? 'הטענה לא נאמרת במפורש במקור' : 'claim not clearly stated in the source') };
+    return { id: s.id, studyType: s.studyType, sample: s.sample, linkOpened: Boolean(s.linkOpened), claimMatches, causalityNote: s.studyType === 'observational' ? 'association' : '', contradicts: [], verdict, note: M(verdict === 'approved' ? 'ra_noteApproved' : verdict === 'rejected' ? 'ra_noteRejected' : 'ra_noteCorrection') };
   });
   const ok = rows.filter((r) => r.verdict === 'approved');
   const strong = ok.filter((r) => ['review', 'rct'].includes(r.studyType)).length;
   const opened = rows.every((r) => r.linkOpened);
   const confidence = !opened || ok.length < 3 ? 'low' : strong >= 2 ? 'high' : 'medium';
-  return { rows, confidence, confidenceReason: !opened ? (he ? 'חלק מהקישורים או כולם לא נפתחו בזמן אמת' : 'some or all links were not opened live') : he ? `${strong} מתוך ${ok.length} המחקרים שאושרו הם סקירות או ניסויים מבוקרים` : `${strong} of ${ok.length} approved studies are reviews or RCTs` };
+  return { rows, confidence, confidenceReason: !opened ? M('ra_notOpened') : M('ra_strong', { strong, ok: ok.length }) };
 }
 
 // ── Menu suggestion helpers ──────────────────────────────────────────────
 /** Human-readable exclusions from the profile (diet + disliked foods + allergies). */
 export function exclusionsOf(profile = {}, lang = 'he') {
   const out = new Set();
-  const he = lang === 'he';
-  if (['vegan', 'vegetarian', 'pescatarian'].includes(profile.diet)) out.add(he ? 'בשר ועוף' : 'meat and poultry');
-  if (['vegan', 'vegetarian'].includes(profile.diet)) out.add(he ? 'דגים' : 'fish');
-  if (profile.diet === 'vegan') out.add(he ? 'מוצרי חלב וביצים' : 'dairy and eggs');
-  for (const id of profile.dislikes || []) if (FOOD_MAP[id]) out.add(FOOD_MAP[id].name[he ? 'he' : 'en']);
+  const M = (key) => msgIn(lang, key);
+  const name = (id) => pick(FOOD_MAP[id].name, lang);
+  if (['vegan', 'vegetarian', 'pescatarian'].includes(profile.diet)) out.add(M('ra_exMeat'));
+  if (['vegan', 'vegetarian'].includes(profile.diet)) out.add(M('ra_exFish'));
+  if (profile.diet === 'vegan') out.add(M('ra_exDairyEggs'));
+  for (const id of profile.dislikes || []) if (FOOD_MAP[id]) out.add(name(id));
   const fishAll = ['salmon', 'sardines', 'tuna', 'cod'].every((id) => (profile.dislikes || []).includes(id));
   const leafyAll = ['spinach', 'kale', 'arugula', 'romaine'].every((id) => (profile.dislikes || []).includes(id));
-  if (fishAll) { ['salmon', 'sardines', 'tuna', 'cod'].forEach((id) => out.delete(FOOD_MAP[id].name[he ? 'he' : 'en'])); out.add(he ? 'דגים' : 'fish'); }
-  if (leafyAll) { ['spinach', 'kale', 'arugula', 'romaine'].forEach((id) => out.delete(FOOD_MAP[id].name[he ? 'he' : 'en'])); out.add(he ? 'עלים ירוקים' : 'leafy greens'); }
+  if (fishAll) { ['salmon', 'sardines', 'tuna', 'cod'].forEach((id) => out.delete(name(id))); out.add(M('ra_exFish')); }
+  if (leafyAll) { ['spinach', 'kale', 'arugula', 'romaine'].forEach((id) => out.delete(name(id))); out.add(M('ra_exLeafy')); }
   for (const a of profile.allergies || []) out.add(a);
   return [...out];
 }
@@ -169,20 +171,20 @@ export const allowedFood = (id, profile) => Boolean(FOOD_MAP[id]) && foodIsAllow
 
 /** Writer fallback without AI: one line per approved study, causality labels, a profile-safe suggestion. */
 export function ruleWrite(topic, approved, verifier, profile, lang = 'he') {
-  const he = lang === 'he';
-  const summary = approved.slice(0, 8).map((s, i) => `${s.claim}${s.studyType === 'observational' ? (he ? ' (קשר ולא סיבתיות)' : ' (association, not causation)') : ''} [${i + 1}]`);
+  const M = (key) => msgIn(lang, key);
+  const summary = approved.slice(0, 8).map((s, i) => `${s.claim}${s.studyType === 'observational' ? M('ra_assoc') : ''} [${i + 1}]`);
   const tips = [
-    [TOPIC_WORDS.fiber, ['lentils', 'chickpeas', 'oats', 'chia'], he ? 'להוסיף מנת קטניות (עדשים או חומוס) לארוחת הצהריים בשלושה ימים בשבוע.' : 'Add a legume portion (lentils or chickpeas) to lunch three days a week.'],
-    [new RegExp(`${TOPIC_WORDS.olive_oil.source}|polyphenol|פוליפנול|polyph[ée]nol|polifenol|полифенол|بوليفينول`, 'i'), ['evoo'], he ? 'להשתמש בשמן זית כתית כשומן העיקרי בסלטים ובבישול.' : 'Use extra-virgin olive oil as the main fat for salads and cooking.'],
-    [TOPIC_WORDS.nuts, ['walnuts', 'almonds'], he ? 'להוסיף חופן אגוזים (כ-28 ג׳) כחטיף יומי.' : 'Add a handful of nuts (~28 g) as a daily snack.'],
-    [TOPIC_WORDS.microbiome, ['kefir', 'yogurt_plain', 'sauerkraut'], he ? 'להוסיף מנה של יוגורט טבעי או קפיר לארוחת הבוקר.' : 'Add a serving of plain yogurt or kefir to breakfast.'],
-    [TOPIC_WORDS.sodium, ['lemon_juice'], he ? 'להחליף חלק מהמלח בלימון ועשבי תיבול, ולבחור לחם ומוצרים מופחתי נתרן.' : 'Replace some salt with lemon and herbs, and choose lower-sodium bread and products.'],
+    [TOPIC_WORDS.fiber, ['lentils', 'chickpeas', 'oats', 'chia'], 'ra_tipFibre'],
+    [new RegExp(`${TOPIC_WORDS.olive_oil.source}|polyphenol|פוליפנול|polyph[ée]nol|polifenol|полифенол|بوليفينول`, 'i'), ['evoo'], 'ra_tipOlive'],
+    [TOPIC_WORDS.nuts, ['walnuts', 'almonds'], 'ra_tipNuts'],
+    [TOPIC_WORDS.microbiome, ['kefir', 'yogurt_plain', 'sauerkraut'], 'ra_tipFermented'],
+    [TOPIC_WORDS.sodium, ['lemon_juice'], 'ra_tipSodium'],
   ];
   const tip = tips.find(([re, ids]) => re.test(topic) && ids.some((id) => allowedFood(id, profile)));
   return {
-    summary: summary.length ? summary : [he ? 'אין מספיק מחקרים מאושרים כדי לסכם.' : 'Not enough approved studies to summarise.'],
+    summary: summary.length ? summary : [M('ra_noSummary')],
     controversies: [],
-    menuSuggestion: tip ? tip[2] : (he ? 'אין הצעה לשינוי בתפריט על סמך המחקרים שאושרו.' : 'No menu change can be suggested from the approved studies.'),
+    menuSuggestion: M(tip ? tip[2] : 'ra_noTip'),
     automatic: true,
   };
 }

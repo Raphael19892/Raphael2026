@@ -205,7 +205,7 @@ const CONJ = /\s(?:and|with|plus|then|עם|ועם|וגם|ואז|et|avec|ou|puis|
 const CONJ_G = new RegExp(CONJ.source, 'gu');
 // Whole loaves: half a baguette is half of a 250 g baguette, not half a slice.
 const LOAF = { 'fr:baguette': [250, 60], 'es:baguette': [250, 60], 'es:barra de pan': [250, 60], 'ar:باجيت': [250, 60], 'ru:батон': [400, 60] };
-const STOP = /^(salad|סלט|ירקות|i|ate|had|have|drank|drink|eat|for|my|or|nor|after|before|around|workout|gym|training|breakfast|lunch|dinner|snack|today|this|morning|evening|with|and|of|the|some|a|an|also|then|plus|אכלתי|שתיתי|אכלנו|לארוחת|ארוחת|בוקר|צהריים|ערב|היום|עם|של|גם|ועוד|קצת|את|ה|ו|ב|ל|ארוחה|ביניים|j'ai|j|ai|mangé|mange|bu|pris|pour|le|la|les|l'|un|une|des|du|de|d'|au|aux|avec|et|ou|puis|aussi|ce|cet|cette|matin|midi|soir|aujourd'hui|petit-déjeuner|petit-dejeuner|déjeuner|dejeuner|dîner|diner|goûter|gouter|collation|en|mon|ma|mes|peu|encore|pas|sans|ni|sur|sous|dans|par|chez|vers|après|apres|avant|sport|entraînement|entrainement|manger|boire|prendre|mangé|bue|salade|légumes|legumes|comí|comi|he|comido|bebí|bebi|tomé|tome|desayuno|desayuné|almuerzo|almorcé|comida|cena|cené|merienda|hoy|esta|este|mañana|manana|tarde|noche|con|y|o|del|el|los|las|uno|unos|unas|también|tambien|luego|después|despues|más|mas|mi|mis|al|para|poco|sin|no|ni|u|sobre|desayunar|almorzar|cenar|merendar|comer|beber|tomar|desayuné|desayune|almorce|cene|merendé|merende|antes|gimnasio|entrenamiento|ensalada|verduras|я|съел|съела|ел|ела|поел|поела|выпил|выпила|пил|пила|на|завтрак|обед|ужин|перекус|сегодня|утром|вечером|днем|и|с|со|а|или|также|тоже|потом|еще|немного|мой|моя|мои|в|во|за|к|из|без|не|ни|под|около|после|до|тренировки|тренировка|тренировкой|спортзала|позавтракал|позавтракала|пообедал|пообедала|поужинал|поужинала|перекусил|перекусила|кушал|кушала|покушал|покушала|салат|салатом|салата|овощи|овощами|اكلت|اكلنا|تناولت|شربت|شربنا|افطرت|تغديت|تعشيت|علي|عند|قبل|بعد|ظهر|ظهرا|عصر|عصرا|تمرين|رياضه|نادي|فطور|افطار|غداء|عشاء|وجبه|اليوم|صباح|صباحا|مساء|مع|و|ف|ب|ل|ال|بال|وال|لل|من|في|ثم|ايضا|قليل|بعض|انا|طعام|بدون|بلا|او|سلطه|سلطات|خضار|خضروات)$/;
+const STOP = /^(salad|סלט|i|ate|had|have|drank|drink|eat|for|my|or|nor|after|before|around|workout|gym|training|breakfast|lunch|dinner|snack|today|this|morning|evening|with|and|of|the|some|a|an|also|then|plus|אכלתי|שתיתי|אכלנו|לארוחת|ארוחת|בוקר|צהריים|ערב|היום|עם|של|גם|ועוד|קצת|את|ה|ו|ב|ל|ארוחה|ביניים|j'ai|j|ai|mangé|mange|bu|pris|pour|le|la|les|l'|un|une|des|du|de|d'|au|aux|avec|et|ou|puis|aussi|ce|cet|cette|matin|midi|soir|aujourd'hui|petit-déjeuner|petit-dejeuner|déjeuner|dejeuner|dîner|diner|goûter|gouter|collation|en|mon|ma|mes|peu|encore|pas|sans|ni|sur|sous|dans|par|chez|vers|après|apres|avant|sport|entraînement|entrainement|manger|boire|prendre|mangé|bue|salade|comí|comi|he|comido|bebí|bebi|tomé|tome|desayuno|desayuné|almuerzo|almorcé|comida|cena|cené|merienda|hoy|esta|este|mañana|manana|tarde|noche|con|y|o|del|el|los|las|uno|unos|unas|también|tambien|luego|después|despues|más|mas|mi|mis|al|para|poco|sin|no|ni|u|sobre|desayunar|almorzar|cenar|merendar|comer|beber|tomar|desayuné|desayune|almorce|cene|merendé|merende|antes|gimnasio|entrenamiento|ensalada|я|съел|съела|ел|ела|поел|поела|выпил|выпила|пил|пила|на|завтрак|обед|ужин|перекус|сегодня|утром|вечером|днем|и|с|со|а|или|также|тоже|потом|еще|немного|мой|моя|мои|в|во|за|к|из|без|не|ни|под|около|после|до|тренировки|тренировка|тренировкой|спортзала|позавтракал|позавтракала|пообедал|пообедала|поужинал|поужинала|перекусил|перекусила|кушал|кушала|покушал|покушала|салат|салатом|салата|اكلت|اكلنا|تناولت|شربت|شربنا|افطرت|تغديت|تعشيت|علي|عند|قبل|بعد|ظهر|ظهرا|عصر|عصرا|تمرين|رياضه|نادي|فطور|افطار|غداء|عشاء|وجبه|اليوم|صباح|صباحا|مساء|مع|و|ف|ب|ل|ال|بال|وال|لل|من|في|ثم|ايضا|قليل|بعض|انا|طعام|بدون|بلا|او|سلطه|سلطات)$/;
 // Size, container and serving words that describe a food rather than name one.
 const FILLER = /^(גדול|גדולה|גדולים|גדולות|קטן|קטנה|קטנים|קטנות|בינוני|בינונית|חצי|רבע|טרי|טריה|טריים|ביתי|ביתית|חם|חמה|קר|קרה|מנה|מנת|צלחת|קערה|קערת|כף|כפית|כפות|כפיות|כוס|כוסות|פרוסה|פרוסות|יחידה|יחידות|חתיכה|חתיכות|בלי|ללא|קצת|הרבה|big|small|large|medium|bowl|plate|cup|cups|glass|slice|slices|piece|pieces|portion|serving|homemade|fresh|hot|cold|on|in|at|to|from|without|no|little|lot|lots|bit|soup|מרק|ישראלי|israeli|greek|יווני|chopped|קצוץ|קצוצה|grand|grande|grands|grandes|petit|petite|petits|petites|moyen|moyenne|maison|chaud|chaude|froid|froide|nature|entier|entière|entiere|soupe|potage|velouté|veloute|plat|beaucoup|gros|grosse|frais|fraîche|fraiche|filet|trait|pincée|pincee|pequeño|pequeña|pequeños|pequeñas|pequeno|pequena|mediano|mediana|casero|casera|caliente|frío|fría|frio|fria|natural|sopa|crema|caldo|mucho|mucha|fresco|fresca|chorrito|chorro|pizca|большой|большая|большое|большие|маленький|маленькая|маленькое|маленькие|средний|средняя|среднее|домашний|домашняя|домашнее|горячий|горячая|горячее|холодный|холодная|натуральный|натуральная|суп|супа|супом|супе|бульон|бульона|много|свежий|свежая|свежие|щепотка|щепотку|كبير|كبيره|صغير|صغيره|متوسط|متوسطه|بيتي|منزلي|ساخن|بارد|ساده|شوربه|حساء|كثير|طازج|طازجه|رشه)$/;
 const SPLIT = /\s*(?:,|;|\.|\+|\n|\band\b|\bwith\b|\bthen\b|\bplus\b|\s+עם\s+|\s+ועם\s+|\s+וגם\s+|\s+ואז\s+|\s+(?:et|avec|puis|ou|y|con|luego|o|и|с|со|потом|или|а|مع|ثم|او)\s+)\s*/u;
@@ -379,10 +379,13 @@ export function findFoods(input, lang) {
 
 const SALAD = /(?:^|[^\p{L}])(?:[ובה]|[وف]?(?:بال|ال|ب)|[وف])?(?:salad|סלט|סלט ירקות|סלט ישראלי|salade|ensalada|салат(?:а|у|ом|е|ы|ов)?|سلط[ةه]|سلطات)(?![\p{L}])/u;
 const HOT_DRINK = /(coffee|tea|קפה|תה)|(?:^|[^\p{L}])(?:café|cafe|thé|té|cortado|кофе|ча[йяюе]|чаем)(?![\p{L}])|قهو|شاي/u;
-const noise = (w) => {
-  const k = tokKey(w); const a = k.replace(AR_PREFIX, '');
-  return STOP.test(k) || STOP.test(k.replace(/^[ובהל]/, '')) || FILLER.test(k) || FILLER.test(k.replace(/^[ובהלמש]/, ''))
-    || (a !== k && (STOP.test(a) || FILLER.test(a)));
+// "Vegetables" says nothing countable on its own ("rice with vegetables" is reported as not recognised),
+// but in a salad it only names the salad, which is counted below.
+const VEG_WORD = /^(?:vegetables?|veggies?|ירקות|légumes|legumes|verduras|vegetales|овощи|овощей|овощами|овощн(?:ой|ая|ое|ые|ого|ым|ом|ых|ую)|خضار|خضروات|خضراوات)$/;
+const noise = (w, salad) => {
+  const k = tokKey(w); const a = k.replace(AR_PREFIX, ''); const h = k.replace(/^[ובהל]/, '');
+  return STOP.test(k) || STOP.test(h) || FILLER.test(k) || FILLER.test(k.replace(/^[ובהלמש]/, ''))
+    || (a !== k && (STOP.test(a) || FILLER.test(a))) || (salad && (VEG_WORD.test(k) || VEG_WORD.test(h) || VEG_WORD.test(a)));
 };
 
 /**
@@ -482,9 +485,10 @@ export function parseMeal(input, lang) {
   const gaps = [];
   for (const sp of spans) { if (sp.start > pos) gaps.push(text.slice(pos, sp.start)); pos = Math.max(pos, sp.end); }
   gaps.push(text.slice(pos));
+  const salad = SALAD.test(text);
   for (const gap of gaps) {
     for (const part of stripCooking(gap).split(SPLIT)) {
-      const words = part.split(/\s+/).filter((w) => !/^\d{1,2}(?:[hч:]\d{0,2})$/.test(w)).map((w) => w.replace(/[(),:!?"¿¡«»]/g, '')).filter((w) => w && !noise(w)
+      const words = part.split(/\s+/).filter((w) => !/^\d{1,2}(?:[hч:]\d{0,2})$/.test(w)).map((w) => w.replace(/[(),:!?"¿¡«»]/g, '')).filter((w) => w && !noise(w, salad)
         && readNumber(w) == null && !readUnit(w) && !COOKING.some(([, re]) => re.test(w)));
       if (words.length) unrecognized.push(words.join(' '));
     }

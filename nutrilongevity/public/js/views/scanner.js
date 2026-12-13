@@ -7,6 +7,7 @@ import { assessNova } from '/shared/novaAssess.js';
 import { conditionFoodRules } from '/shared/engine.js';
 import { isFoodOk } from '/shared/planner.js';
 import { refChip } from './components.js';
+import { msgIn } from '/shared/i18n/msg.js';
 
 let tab = 'search';
 const compare = { a: null, b: null };
@@ -115,10 +116,11 @@ function ingredientPanel(a, sugars) {
   const L = lang();
   return h('div', { class: 'ing-analysis' },
     h('h5', {}, t('novaAssessment'), ' ', refChip('monteiro2019')),
-    a.insufficient ? h('p', { class: 'nova-insufficient' }, a.message.he) : h('p', {},
+    // With too little information the Hebrew sentence from the spec is always shown, followed by the app language.
+    a.insufficient ? h('div', {}, h('p', { class: 'nova-insufficient' }, a.message.he), L !== 'he' && h('p', { class: 'muted small' }, a.message[L] || a.message.en)) : h('p', {},
       novaBadge(a.group), ' ', h('strong', {}, t(`novaName${a.group}`)), ` · ${t('confidence')}: ${t(`conf_${a.confidence}`)}${a.borderline ? ` · ${t('borderline')}` : ''}`),
     h('p', { class: 'small' }, a.explanation[L] || a.explanation.en),
-    a.supporting?.length ? h('ul', { class: 'marker-list' }, a.supporting.slice(0, 10).map((i) => h('li', {}, `“${i.text}” — ${(L === 'he' ? i.purposeHe : i.purpose) || ''}`))) : null,
+    a.supporting?.length ? h('ul', { class: 'marker-list' }, a.supporting.slice(0, 10).map((i) => h('li', {}, `${msgIn(L, 'q', { t: i.text })} — ${i.purposeT?.[L] || (L === 'he' ? i.purposeHe : i.purpose) || ''}`))) : null,
     a.missing?.length ? h('details', {}, h('summary', {}, t('missingInfo')), h('ul', {}, a.missing.map((m) => h('li', { class: 'small' }, m[L] || m.en)))) : null,
     sugars && h('p', {}, h('strong', {}, t('addedSugars')), ': ', sugars.addedSugars.length ? sugars.addedSugars.join(', ') : t('noneDetected')),
     h('details', {}, h('summary', {}, `${t('ingredients')} (${a.ingredients.length})`), h('p', { class: 'small' }, a.ingredients.map((i) => i.text).join(' · '))),

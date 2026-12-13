@@ -22,7 +22,7 @@ function getClient() {
 
 
 export async function chat({ history, message, contextText, extra, lang }) {
-  if (!aiAvailable()) return { ...fallbackAnswer(message, contextText, extra), mode: 'offline' };
+  if (!aiAvailable()) return { ...fallbackAnswer(message, contextText, { ...extra, lang }), mode: 'offline' };
   const messages = [
     ...history.map((h) => ({ role: h.role, content: h.content })),
     { role: 'user', content: `<user_context>\n${contextText}\n</user_context>\n\n${message}` },

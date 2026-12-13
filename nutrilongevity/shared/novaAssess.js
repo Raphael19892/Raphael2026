@@ -14,6 +14,8 @@ import { splitIngredients } from './nova.js';
 import { ALIASES } from './aliases.js';
 import { FOOD_MAP } from './foods.js';
 import { addLangs } from './i18n/content.js';
+import { msg, msgIn, quoted, joinT } from './i18n/msg.js';
+import { PURPOSES } from './i18n/purposes.js';
 
 export const INSUFFICIENT = {
   he: 'לא ניתן לקבוע סיווג NOVA באופן אמין על סמך המידע הזמין.',
@@ -101,26 +103,28 @@ export const PURPOSE_HE = {
   'butter / animal fat': 'חמאה / שומן מן החי', vinegar: 'חומץ', 'honey / syrup': 'דבש / סירופ', starch: 'עמילן', water: 'מים', 'whole food': 'מזון מלא',
 };
 const he = (p) => PURPOSE_HE[p] || p;
+// A purpose label in every app language.
+export const purposeT = (p) => (p ? { en: p, he: he(p), ...PURPOSES[p] } : null);
 
 const clean = (s) => s.toLowerCase().replace(/[*•]/g, '').replace(/\b(organic|אורגני(ת|ים)?)\b/g, '').replace(/\s+/g, ' ').trim();
 
 function classifyIngredient(raw) {
   const s = clean(raw);
-  for (const e of LEX) if (e.re.test(s)) return { text: raw, cls: e.cls, purpose: e.purpose, purposeHe: he(e.purpose), strength: e.strength };
-  if (WHOLE_SET.has(s)) return { text: raw, cls: 'whole', purpose: 'whole food', purposeHe: 'מזון מלא' };
+  for (const e of LEX) if (e.re.test(s)) return { text: raw, cls: e.cls, purpose: e.purpose, purposeHe: he(e.purpose), purposeT: purposeT(e.purpose), strength: e.strength };
+  if (WHOLE_SET.has(s)) return { text: raw, cls: 'whole', purpose: 'whole food', purposeHe: 'מזון מלא', purposeT: purposeT('whole food') };
   // Partial match: "toasted hazelnuts", "קמח חיטה מלא (60%)"
-  for (const w of WHOLE_SET) if (w.length >= 3 && (s.startsWith(w + ' ') || s.endsWith(' ' + w) || s === w || s.includes(` ${w} `))) return { text: raw, cls: 'whole', purpose: 'whole food', purposeHe: 'מזון מלא' };
-  return { text: raw, cls: 'unknown', purpose: null, purposeHe: null };
+  for (const w of WHOLE_SET) if (w.length >= 3 && (s.startsWith(w + ' ') || s.endsWith(' ' + w) || s === w || s.includes(` ${w} `))) return { text: raw, cls: 'whole', purpose: 'whole food', purposeHe: 'מזון מלא', purposeT: purposeT('whole food') };
+  return { text: raw, cls: 'unknown', purpose: null, purposeHe: null, purposeT: null };
 }
 
 const PROC_INDICATORS = [
-  [/extru(ded|sion)|puffed|נפוח|אקסטרוז/, 'extrusion / puffing', 'strong'],
-  [/reconstituted|reformed|moulded|molded|משוחזר|מעוצב/, 'reconstitution / moulding', 'strong'],
-  [/pre-?fried|deep-?fried|מטוגן מראש/, 'pre-frying', 'moderate'],
-  [/hydrogenat/, 'hydrogenation', 'strong'],
-  [/pasteuri[sz]ed|uht|sterili[sz]ed|מפוסטר|מעוקר/, 'pasteurisation / sterilisation (compatible with NOVA 1–3)', 'neutral'],
-  [/fermented|מותסס/, 'fermentation (compatible with NOVA 1–3)', 'neutral'],
-  [/smoked|cured|מעושן|כבוש/, 'smoking / curing', 'neutral'],
+  [/extru(ded|sion)|puffed|נפוח|אקסטרוז/, 'nv_indExtrusion', 'strong'],
+  [/reconstituted|reformed|moulded|molded|משוחזר|מעוצב/, 'nv_indReconstitution', 'strong'],
+  [/pre-?fried|deep-?fried|מטוגן מראש/, 'nv_indPrefrying', 'moderate'],
+  [/hydrogenat/, 'nv_indHydrogenation', 'strong'],
+  [/pasteuri[sz]ed|uht|sterili[sz]ed|מפוסטר|מעוקר/, 'nv_indPasteurisation', 'neutral'],
+  [/fermented|מותסס/, 'nv_indFermentation', 'neutral'],
+  [/smoked|cured|מעושן|כבוש/, 'nv_indSmoking', 'neutral'],
 ];
 
 /**
@@ -131,9 +135,9 @@ export function assessNova(ingredientsText, opts = {}) {
   const text = String(ingredientsText || '').trim();
   const missing = [];
   if (!text || text.length < 3) {
-    missing.push({ en: 'Ingredient list not available.', he: 'רשימת הרכיבים אינה זמינה.' });
-    if (!opts.processingInfo) missing.push({ en: 'No information about processing methods.', he: 'אין מידע על שיטות העיבוד.' });
-    return { group: null, confidence: null, insufficient: true, message: INSUFFICIENT, explanation: { en: 'NOVA is assessed only from the actual ingredient list, never from a product name, brand or category.', he: 'סיווג NOVA נקבע רק לפי רשימת הרכיבים בפועל, לעולם לא לפי שם המוצר, המותג או הקטגוריה.' }, ingredients: [], supporting: [], indicators: [], missing };
+    missing.push(msg('nv_noList'));
+    if (!opts.processingInfo) missing.push(msg('nv_noProcInfo'));
+    return { group: null, confidence: null, insufficient: true, message: INSUFFICIENT, explanation: msg('nv_onlyFromList'), ingredients: [], supporting: [], indicators: [], missing };
   }
   const parts = splitIngredients(text);
   const ings = parts.map(classifyIngredient);
@@ -145,7 +149,7 @@ export function assessNova(ingredientsText, opts = {}) {
   const unknown = by('unknown');
   const whole = by('whole'); const culinary = by('culinary');
   const procText = `${opts.processingInfo || ''}`.toLowerCase();
-  const indicators = PROC_INDICATORS.filter(([re]) => re.test(procText) || re.test(text.toLowerCase())).map(([, label, weight]) => ({ label, weight }));
+  const indicators = PROC_INDICATORS.filter(([re]) => re.test(procText) || re.test(text.toLowerCase())).map(([, key, weight]) => ({ label: msgIn('en', key), labelT: msg(key), weight }));
   const strongProc = indicators.filter((x) => x.weight === 'strong').length;
 
   const unknownShare = ings.length ? unknown.length / ings.length : 1;
@@ -156,39 +160,35 @@ export function assessNova(ingredientsText, opts = {}) {
   if (strong.length + strongProc >= 1 || moderate.length >= 2) {
     group = 4;
     confidence = strong.length + strongProc >= 2 || (strong.length >= 1 && moderate.length >= 1) ? 'high' : 'medium';
-    explanation = {
-      en: `Contains ${[...strong, ...moderate].map((i) => i.purpose).filter((v, i, a) => a.indexOf(v) === i).join(', ')}${strongProc ? ' and industrial processing indicators' : ''} — ingredients/processes used to make industrial formulations, not found in home cooking. This fits NOVA group 4 (ultra-processed).`,
-      he: `מכיל ${[...strong, ...moderate].map((i) => i.purposeHe).filter((v, i, a) => a.indexOf(v) === i).join(', ')} — רכיבים/תהליכים של פורמולציה תעשייתית שאינם בשימוש בבישול ביתי. מתאים לקבוצת NOVA 4 (אולטרה-מעובד).`,
-    };
+    explanation = msg('nv_g4', { purposes: joinT(distinct([...strong, ...moderate]).map((i) => i.purposeT)), proc: strongProc ? (l) => msgIn(l, 'nv_procAnd') : '' });
   } else if (moderate.length === 1) {
     borderline = true;
     group = culinaryLed || whole.length === 0 ? 4 : 3;
     confidence = 'low';
-    explanation = {
-      en: `Only one ${moderate[0].cls === 'substance' ? 'industrial ingredient (rarely used in home cooking)' : 'additive with a cosmetic function'} (${moderate[0].purpose}: “${moderate[0].text}”). Whether this is processed (NOVA 3) or ultra-processed (NOVA 4) depends on the overall formulation; ${group === 4 ? 'sugar/oil-led formulation suggests NOVA 4' : 'a mostly whole-food formulation suggests NOVA 3'}. Treat as borderline.`,
-      he: `רק ${moderate[0].cls === 'substance' ? 'רכיב תעשייתי אחד (שאינו בשימוש רגיל בבישול ביתי)' : 'תוסף אחד בעל תפקיד קוסמטי'} (${moderate[0].purposeHe}: ״${moderate[0].text}״). האם מדובר במזון מעובד (NOVA 3) או אולטרה-מעובד (NOVA 4) תלוי בפורמולציה הכוללת; ${group === 4 ? 'פורמולציה המבוססת על סוכר/שמן מרמזת על NOVA 4' : 'פורמולציה המבוססת בעיקר על מזון מלא מרמזת על NOVA 3'}. גבולי.`,
-    };
+    explanation = msg('nv_borderline', {
+      what: (l) => msgIn(l, moderate[0].cls === 'substance' ? 'nv_whatSubstance' : 'nv_whatCosmetic'),
+      purpose: moderate[0].purposeT, text: quoted(moderate[0].text),
+      lean: (l) => msgIn(l, group === 4 ? 'nv_leanSugar' : 'nv_leanWhole'),
+    });
   } else if (whole.length && !culinary.length && !by('preservative').length && !by('acidity').length) {
     group = 1; confidence = 'high';
-    explanation = { en: 'Only whole or minimally processed foods (plus water, cultures or fortificants). This fits NOVA group 1.', he: 'רק מזון מלא או מעובד מינימלית (ועוד מים, תרביות או העשרה). מתאים לקבוצת NOVA 1.' };
+    explanation = msg('nv_g1');
   } else if (!whole.length && culinary.length) {
     group = 2; confidence = 'high';
-    explanation = { en: 'A culinary ingredient (oil, sugar, salt, butter, vinegar, honey or starch). This fits NOVA group 2.', he: 'רכיב בישול (שמן, סוכר, מלח, חמאה, חומץ, דבש או עמילן). מתאים לקבוצת NOVA 2.' };
+    explanation = msg('nv_g2');
   } else {
     group = 3; confidence = 'high';
-    const extrasAll = [...culinary, ...by('preservative'), ...by('acidity')];
-    const extras = extrasAll.map((i) => i.purpose).filter((v, i, a) => a.indexOf(v) === i);
-    const extrasHe = extrasAll.map((i) => i.purposeHe).filter((v, i, a) => a.indexOf(v) === i);
-    explanation = { en: `Whole foods with added ${extras.join(', ')}; preservatives and acidity regulators keep the food stable but are not ultra-processing markers. This fits NOVA group 3 (processed).`, he: `מזון מלא בתוספת ${extrasHe.join(', ')}; חומרים משמרים ומווסתי חומציות שומרים על יציבות המזון אך אינם סמני אולטרה-עיבוד. מתאים לקבוצת NOVA 3 (מעובד).` };
+    const extras = distinct([...culinary, ...by('preservative'), ...by('acidity')]).map((i) => i.purposeT);
+    explanation = msg('nv_g3', { extras: joinT(extras) });
   }
 
   // Confidence adjustments
   const down = (c) => (c === 'high' ? 'medium' : 'low');
-  if (unknownShare > 0.3) { confidence = down(confidence); missing.push({ en: `${unknown.length} ingredient(s) could not be identified: ${unknown.map((u) => u.text).slice(0, 5).join(', ')}.`, he: `${unknown.length} רכיבים לא זוהו: ${unknown.map((u) => u.text).slice(0, 5).join(', ')}.` }); }
-  if (opts.listComplete === false || /\.\.\.|…$/.test(text)) { confidence = down(confidence); missing.push({ en: 'The ingredient list may be incomplete.', he: 'ייתכן שרשימת הרכיבים חלקית.' }); }
-  if (!opts.processingInfo) missing.push({ en: 'The source gives no information about manufacturing processes (e.g. extrusion, frying).', he: 'המקור אינו מספק מידע על תהליכי הייצור (למשל אקסטרוזיה, טיגון).' });
+  if (unknownShare > 0.3) { confidence = down(confidence); missing.push(msg('nv_unknownIngs', { n: unknown.length, list: joinT(unknown.map((u) => u.text).slice(0, 5)) })); }
+  if (opts.listComplete === false || /\.\.\.|…$/.test(text)) { confidence = down(confidence); missing.push(msg('nv_incomplete')); }
+  if (!opts.processingInfo) missing.push(msg('nv_noProcSource'));
   if (ings.length > 0 && unknownShare > 0.6) {
-    return { group: null, confidence: null, insufficient: true, message: INSUFFICIENT, explanation: { en: 'Most ingredients could not be identified, so the formulation cannot be judged.', he: 'רוב הרכיבים לא זוהו, ולכן לא ניתן להעריך את הפורמולציה.' }, ingredients: ings, supporting: [], indicators, missing };
+    return { group: null, confidence: null, insufficient: true, message: INSUFFICIENT, explanation: msg('nv_mostUnknown'), ingredients: ings, supporting: [], indicators, missing };
   }
 
   const supporting = ings.filter((i) => ['substance', 'cosmetic', 'preservative', 'acidity', 'culinary'].includes(i.cls) || (group === 1 && i.cls === 'whole'));

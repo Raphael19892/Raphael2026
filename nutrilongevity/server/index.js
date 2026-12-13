@@ -21,6 +21,7 @@ import { searchFoods, ALLERGENS, FOOD_MAP } from '../shared/foods.js';
 import { analyzeIngredients, nutrientDensity, highIn } from '../shared/nova.js';
 import { assessNova } from '../shared/novaAssess.js';
 import { normLang } from '../shared/langs.js';
+import { msg } from '../shared/i18n/msg.js';
 import { sumItems } from '../shared/nutrition.js';
 import { analyzeMeal } from '../shared/mealScore.js';
 
@@ -253,16 +254,16 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
     if (body.url) {
       let got;
       try { got = await safeFetch(String(body.url).trim()); } catch (e) {
-        if (e instanceof FetchError) return { ok: false, access: { ok: false, code: e.code, message: e.message, url: String(body.url), checkedAt: now } };
+        if (e instanceof FetchError) return { ok: false, access: { ok: false, code: e.code, message: e.message, messageT: e.key ? msg(e.key, e.params) : undefined, url: String(body.url), checkedAt: now } };
         throw e;
       }
       const source = { type: 'url', url: String(body.url), finalUrl: got.finalUrl, domain: new URL(got.finalUrl).hostname, status: got.status, contentType: got.contentType, retrievedAt: got.retrievedAt };
       if (got.contentType.includes('pdf')) {
-        if (!ai) return { ok: false, access: { ok: true, ...source }, needs: 'ai_pdf', message: 'This link is a PDF. Reading PDFs needs the AI service; paste the ingredient list or upload a label photo instead.' };
+        if (!ai) return { ok: false, access: { ok: true, ...source }, needs: 'ai_pdf', message: 'This link is a PDF. Reading PDFs needs the AI service; paste the ingredient list or upload a label photo instead.', messageT: msg('fe_pdf') };
         const x = await extractProductAI([{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: got.buffer.toString('base64') } }, { type: 'text', text: productPrompt({ kind: 'pdf' }) }]);
         rec = buildRecord(x, source, 'ai');
       } else if (got.contentType.startsWith('image/')) {
-        if (!ai || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(got.contentType)) return { ok: false, access: { ok: true, ...source }, needs: 'ai_image', message: 'This link is an image. Reading label images needs the AI service.' };
+        if (!ai || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(got.contentType)) return { ok: false, access: { ok: true, ...source }, needs: 'ai_image', message: 'This link is an image. Reading label images needs the AI service.', messageT: msg('fe_image') };
         const x = await extractProductAI([{ type: 'image', source: { type: 'base64', media_type: got.contentType, data: got.buffer.toString('base64') } }, { type: 'text', text: productPrompt({ kind: 'image' }) }]);
         rec = buildRecord(x, source, 'ai');
       } else if (/html|xml|text\/plain/.test(got.contentType) || !got.contentType) {
@@ -273,9 +274,9 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
           if (!x.productName && page.jsonld[0]?.name) x.productName = page.jsonld[0].name;
           rec = buildRecord(x, source, 'ai');
         } else rec = buildRecord(heuristicExtract(page), source, 'heuristic');
-        if (!page.text || page.text.length < 200) rec.notes.push({ en: 'The page returned very little text — its content may load with JavaScript, which this reader does not run.', he: 'הדף החזיר מעט מאוד טקסט — ייתכן שהתוכן נטען ב-JavaScript, שהקורא אינו מריץ.' });
+        if (!page.text || page.text.length < 200) rec.notes.push(msg('pe_littleText'));
       } else {
-        return { ok: false, access: { ok: true, ...source }, needs: 'unsupported', message: `Unsupported content type (${got.contentType}).` };
+        return { ok: false, access: { ok: true, ...source }, needs: 'unsupported', message: `Unsupported content type (${got.contentType}).`, messageT: msg('fe_unsupported', { type: got.contentType }) };
       }
     } else if (body.text) {
       const text = String(body.text).slice(0, 20000);
@@ -433,7 +434,7 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
     const analysis = analyzeIngredients(label.ingredientsText || '');
     const per100 = label.per100 || {};
     if (per100.addedSugar == null && label.ingredientsText && !analysis.addedSugars.length) per100.addedSugar = 0;
-    return { product: { id: `label:${Date.now()}`, name: { en: label.productName || 'Scanned label', he: label.productName || 'תווית סרוקה' }, per100, ingredientsText: label.ingredientsText, analysis, nova: assessNova(label.ingredientsText).group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label.basis, notes: label.confidenceNotes, density: nutrientDensity(per100), highIn: highIn(per100) } };
+    return { product: { id: `label:${Date.now()}`, name: label.productName ? { en: label.productName, he: label.productName } : msg('pe_scannedLabel'), per100, ingredientsText: label.ingredientsText, analysis, nova: assessNova(label.ingredientsText).group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label.basis, notes: label.confidenceNotes, density: nutrientDensity(per100), highIn: highIn(per100) } };
   });
   route('GET', '/api/saved-products', ({ user }) => ({ products: db.prepare('SELECT id, data FROM saved_products WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(user.id).map((r) => ({ savedId: r.id, ...j(r.data) })) }));
   route('POST', '/api/saved-products', ({ user, body }) => {

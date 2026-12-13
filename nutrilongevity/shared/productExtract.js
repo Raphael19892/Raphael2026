@@ -1,6 +1,7 @@
 // Product information extraction from retrieved content (HTML pages, pasted text, label photos, PDFs).
 // The AI (or the heuristic parser) may only report what the source actually contains; unit conversions
 // (kJ→kcal, salt↔sodium, per-serving→per-100 g) are done here in code and labelled "calculated".
+import { msg } from './i18n/msg.js';
 
 const KEYS = ['kcal', 'protein', 'carbs', 'sugars', 'addedSugar', 'fat', 'satFat', 'fiber', 'sodium'];
 const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.').replace(/[^\d.\-]/g, '')); return Number.isFinite(n) ? n : null; };
@@ -135,7 +136,7 @@ export function buildRecord(x, source, extraction) {
   const factor = x.basis === 'perServing' ? (x.servingSizeG ? 100 / x.servingSizeG : null) : 1;
   const provBase = x.basis === 'perServing' ? 'calculated' : 'label';
   const notes = [];
-  if (factor == null && Object.values(n).some((v) => v != null)) notes.push({ en: 'Only per-serving values with no serving weight — per-100 g values could not be calculated.', he: 'רק ערכים למנה ללא משקל המנה — לא ניתן לחשב ערכים ל-100 ג׳.' });
+  if (factor == null && Object.values(n).some((v) => v != null)) notes.push(msg('pe_perServingOnly'));
   if (factor != null) {
     for (const k of ['protein', 'carbs', 'sugars', 'addedSugar', 'fat', 'satFat', 'fiber']) set(k, num(n[k]) == null ? null : num(n[k]) * factor, provBase);
     if (num(n.kcal) != null) set('kcal', num(n.kcal) * factor, provBase);

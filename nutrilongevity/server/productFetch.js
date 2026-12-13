@@ -7,6 +7,7 @@ import net from 'node:net';
 const MAX_BYTES = 4 * 1024 * 1024;
 const UA = 'Mozilla/5.0 (compatible; NutriLongevityAI/1.2; product label reader)';
 
+// `key`/`params` name the same message in shared/i18n/msg.*.js, so the app can show it in the user's language.
 export class FetchError extends Error { constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); } }
 
 function privateIp(ip) {
@@ -21,16 +22,16 @@ function privateIp(ip) {
 
 export async function assertPublicUrl(raw) {
   let u;
-  try { u = new URL(raw); } catch { throw new FetchError('invalid_url', 'This is not a valid web address.'); }
-  if (!['http:', 'https:'].includes(u.protocol)) throw new FetchError('invalid_url', 'Only http and https links are supported.');
-  if (u.username || u.password) throw new FetchError('invalid_url', 'Links with embedded credentials are not supported.');
+  try { u = new URL(raw); } catch { throw new FetchError('invalid_url', 'This is not a valid web address.', { key: 'fe_invalidUrl' }); }
+  if (!['http:', 'https:'].includes(u.protocol)) throw new FetchError('invalid_url', 'Only http and https links are supported.', { key: 'fe_onlyHttp' });
+  if (u.username || u.password) throw new FetchError('invalid_url', 'Links with embedded credentials are not supported.', { key: 'fe_credentials' });
   const testBypass = process.env.NODE_ENV === 'test' && process.env.NL_TEST_ALLOW_PRIVATE_URLS === '1';
   if (testBypass) return u; // test-only: lets the suite read a sample page served from localhost
-  if (u.port && !['80', '443', ''].includes(u.port)) throw new FetchError('blocked', 'Links to non-standard ports are not supported.');
+  if (u.port && !['80', '443', ''].includes(u.port)) throw new FetchError('blocked', 'Links to non-standard ports are not supported.', { key: 'fe_port' });
   const host = u.hostname.replace(/^\[|\]$/g, '');
-  if (/^localhost$|\.local$|\.internal$/i.test(host)) throw new FetchError('blocked', 'Local addresses are not allowed.');
-  const addrs = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true }).catch(() => { throw new FetchError('unreachable', 'The website could not be found (DNS lookup failed).'); });
-  if (!addrs.length || addrs.some((a) => privateIp(a.address))) throw new FetchError('blocked', 'This address points to a private network and is not allowed.');
+  if (/^localhost$|\.local$|\.internal$/i.test(host)) throw new FetchError('blocked', 'Local addresses are not allowed.', { key: 'fe_local' });
+  const addrs = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true }).catch(() => { throw new FetchError('unreachable', 'The website could not be found (DNS lookup failed).', { key: 'fe_dns' }); });
+  if (!addrs.length || addrs.some((a) => privateIp(a.address))) throw new FetchError('blocked', 'This address points to a private network and is not allowed.', { key: 'fe_private' });
   return u;
 }
 
@@ -45,7 +46,7 @@ export async function safeFetch(raw, { fetchImpl = fetch } = {}) {
       res = await fetchImpl(url, { redirect: 'manual', signal: ctrl.signal, headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml,application/pdf,image/*;q=0.8,*/*;q=0.5', 'Accept-Language': 'he,en;q=0.8' } });
     } catch (e) {
       clearTimeout(timer);
-      throw new FetchError('unreachable', e.name === 'AbortError' ? 'The website did not respond in time.' : 'The website could not be reached.');
+      throw new FetchError('unreachable', e.name === 'AbortError' ? 'The website did not respond in time.' : 'The website could not be reached.', { key: e.name === 'AbortError' ? 'fe_timeout' : 'fe_unreachable' });
     }
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       clearTimeout(timer);
@@ -53,13 +54,13 @@ export async function safeFetch(raw, { fetchImpl = fetch } = {}) {
       continue;
     }
     try {
-      if (!res.ok) throw new FetchError('http_error', `The website answered with HTTP ${res.status}${res.status === 403 || res.status === 401 ? ' (access denied — the site may block automated readers)' : ''}.`, { status: res.status });
+      if (!res.ok) throw new FetchError('http_error', `The website answered with HTTP ${res.status}${res.status === 403 || res.status === 401 ? ' (access denied — the site may block automated readers)' : ''}.`, { status: res.status, key: res.status === 403 || res.status === 401 ? 'fe_httpDenied' : 'fe_http', params: { status: res.status } });
       const len = Number(res.headers.get('content-length') || 0);
-      if (len > MAX_BYTES) throw new FetchError('too_large', 'The page is too large to read.');
+      if (len > MAX_BYTES) throw new FetchError('too_large', 'The page is too large to read.', { key: 'fe_tooLarge' });
       const chunks = []; let size = 0;
-      for await (const c of res.body) { size += c.length; if (size > MAX_BYTES) throw new FetchError('too_large', 'The page is too large to read.'); chunks.push(c); }
+      for await (const c of res.body) { size += c.length; if (size > MAX_BYTES) throw new FetchError('too_large', 'The page is too large to read.', { key: 'fe_tooLarge' }); chunks.push(c); }
       return { finalUrl: url.toString(), status: res.status, contentType: (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), buffer: Buffer.concat(chunks), retrievedAt: new Date().toISOString() };
     } finally { clearTimeout(timer); }
   }
-  throw new FetchError('unreachable', 'Too many redirects.');
+  throw new FetchError('unreachable', 'Too many redirects.', { key: 'fe_redirects' });
 }
