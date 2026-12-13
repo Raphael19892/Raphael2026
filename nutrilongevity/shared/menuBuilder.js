@@ -159,25 +159,41 @@ export function requestsPrompt(text, lang) {
 {"shabbat": boolean (true if a Shabbat meal is wanted), "skip": [{"day": 0-6 (0=Sunday), "slot": "breakfast"|"lunch"|"dinner"|"snack", "reason": string}], "add": [food names in English], "remove": [food names in English], "notes": string (in ${langName(lang)}, anything that could not be applied)}
 Requests: """${String(text).slice(0, 1000)}"""`;
 }
-const DAY_RE = [/ראשון|sunday/i, /שני(?!ים)|monday/i, /שלישי|tuesday/i, /רביעי|wednesday/i, /חמישי|thursday/i, /שישי|friday/i, /שבת(?!ות)|saturday/i];
-/** Rule-based request reader (works without AI). */
-export function parseRequestsRules(text = '') {
+// Day names in every app language. Arabic needs "ال" or "يوم" in front: "أحد" alone means "anyone", "اثنين" is "two".
+const AR_DAY = (w) => new RegExp(`(?:^|[^\\p{L}])(?:[وب]?ال|يوم\\s+)${w}(?![\\p{L}])`, 'iu');
+const DAY_RE = [
+  [/ראשון|sunday|dimanche|domingo|воскресень[еяю]/i, AR_DAY('[أا]حد')],
+  [/שני(?!ים)|monday|lundi|lunes|понедельник/i, AR_DAY('[إا]ثنين')],
+  [/שלישי|tuesday|mardi|martes|вторник/i, AR_DAY('ثلاثاء')],
+  [/רביעי|wednesday|mercredi|mi[ée]rcoles|сред(?:а|у|ы|е)(?![а-яё])/i, AR_DAY('[أا]ربعاء')],
+  [/חמישי|thursday|jeudi|jueves|четверг/i, AR_DAY('خميس')],
+  [/שישי|friday|vendredi|viernes|пятниц/i, AR_DAY('جمع[ةه]')],
+  [/שבת(?!ות)|saturday|samedi|s[áa]bado|суббот/i, AR_DAY('سبت')],
+].map((res) => ({ test: (x) => res.some((re) => re.test(x)) }));
+const SHABBAT = /שבת|shabbat|sabbath|chabbat|sabbat|shabat|шаббат|шабат|شابات|السبت اليهودي/i;
+const EVENT = /אירוע|מסעדה|בחוץ|חתונה|event|eating out|restaurant|wedding|party|[ée]v[ée]nement|resto|mariage|f[êe]te|soir[ée]e|dehors|invit[ée]|evento|restaurante|boda|fiesta|fuera|comida fuera|мероприяти|ресторан|свадьб|праздник|вечеринк|в гостях|кафе|مناسب[ةه]|مطعم|عرس|زفاف|حفل|عزوم[ةه]|خارج البيت|برا البيت/i;
+const LUNCH = /צהריים|lunch|(?<!petit[- ])d[ée]jeuner|almuerzo|обед|غداء|غدا(?![\p{L}])/iu;
+const BREAKFAST = /בוקר|breakfast|petit[- ]d[ée]jeuner|desayuno|завтрак|فطور|[إا]فطار/i;
+const REMOVE = /(?:בלי|ללא|להוריד|להוציא|without|no |remove|skip|sans|pas de|pas d'|enlever|retirer|supprimer|[ée]viter|sin|quitar|quita|eliminar|evitar|nada de|без|убрать|убери|исключить|исключи|не надо|не хочу|بدون|بلا|احذف|[أا]زل|[إا]زال[ةه]|شيل|من غير)\s*(.+)/iu;
+const ADD = /(?:להוסיף|יותר|תוסיף|add|more|include|ajouter|ajoute|plus de|davantage|inclure|a[ñn]adir|a[ñn]ade|agregar|agrega|m[áa]s|incluir|incluye|добавить|добавь|больше|включить|включи|[أا]ضف|[إا]ضاف[ةه]|[أا]كثر|المزيد|زياد[ةه]|زود)\s*(.+)/iu;
+/** Rule-based request reader (works without AI). `lang` adds that language's food names. */
+export function parseRequestsRules(text = '', lang) {
   const t = String(text);
-  const out = { shabbat: /שבת|shabbat|sabbath/i.test(t), skip: [], add: [], remove: [], notes: '' };
-  for (const part of t.split(/[,.;\n]|\sו(?=ב?יום)/)) {
-    if (/אירוע|מסעדה|בחוץ|חתונה|event|eating out|restaurant|wedding|party/i.test(part)) {
+  const out = { shabbat: SHABBAT.test(t), skip: [], add: [], remove: [], notes: '' };
+  for (const part of t.split(/[,.;\n،؛]|\sו(?=ב?יום)|\sو(?=يوم)/)) {
+    if (EVENT.test(part)) {
       const day = DAY_RE.findIndex((re) => re.test(part));
-      if (day >= 0) out.skip.push({ day, slot: /צהריים|lunch/i.test(part) ? 'lunch' : /בוקר|breakfast/i.test(part) ? 'breakfast' : 'dinner', reason: part.trim() });
+      if (day >= 0) out.skip.push({ day, slot: LUNCH.test(part) ? 'lunch' : BREAKFAST.test(part) ? 'breakfast' : 'dinner', reason: part.trim() });
     }
-    const rem = part.match(/(?:בלי|ללא|להוריד|להוציא|without|no |remove|skip)\s*(.+)/i);
-    const addM = part.match(/(?:להוסיף|יותר|תוסיף|add|more|include)\s*(.+)/i);
-    if (rem) out.remove.push(...findFoods(rem[1]));
-    else if (addM) out.add.push(...findFoods(addM[1]));
+    const rem = part.match(REMOVE);
+    const addM = part.match(ADD);
+    if (rem) out.remove.push(...findFoods(rem[1], lang));
+    else if (addM) out.add.push(...findFoods(addM[1], lang));
   }
   return out;
 }
-export function normalizeRequests(r = {}) {
-  const ids = (arr) => [...new Set((arr || []).flatMap((x) => (FOOD_MAP[x] ? [x] : findFoods(String(x)))))];
+export function normalizeRequests(r = {}, lang) {
+  const ids = (arr) => [...new Set((arr || []).flatMap((x) => (FOOD_MAP[x] ? [x] : findFoods(String(x), lang))))];
   return {
     shabbat: Boolean(r.shabbat), notes: r.notes || '',
     skip: (r.skip || []).filter((s) => Number.isInteger(s.day) && s.day >= 0 && s.day <= 6 && ['breakfast', 'lunch', 'dinner', 'snack'].includes(s.slot)),
@@ -189,10 +205,10 @@ export function normalizeRequests(r = {}) {
  * Build the week. Returns { plan (compatible with the app's plan format), days[] with fibre/checks,
  * alternatives, shopping (by department), plants, qa[], notes[] }.
  */
-export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcalTarget = 2000, requests = {}, startDate, seed = Date.now() } = {}) {
+export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcalTarget = 2000, requests = {}, startDate, seed = Date.now(), lang } = {}) {
   const R = { ...DEFAULT_MENU_RULES, ...rules };
+  const req = normalizeRequests(requests, lang || profile.lang);
   profile = { ...effectiveProfile(profile), menuKosher: R.kosher === true };
-  const req = normalizeRequests(requests);
   const rand = rng(seed);
   const excluded = excludedIds(R, req, profile);
   const start = startDate || nextSunday();

@@ -200,7 +200,7 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
     const text = String(body.text || '').trim().slice(0, 1000);
     if (!text) return { shabbat: false, skip: [], add: [], remove: [], notes: '', mode: 'none' };
     if (aiAvailable()) { try { return { ...(await aiJson(requestsPrompt(text, body.lang), { effort: 'low' })), mode: 'ai' }; } catch { /* fall back */ } }
-    return { ...parseRequestsRules(text), mode: 'rules' };
+    return { ...parseRequestsRules(text, normLang(body.lang)), mode: 'rules' };
   });
   route('PUT', '/api/plan/:id', ({ user, params, body }) => {
     const row = db.prepare('SELECT id FROM plans WHERE id = ? AND user_id = ?').get(Number(params.id), user.id);

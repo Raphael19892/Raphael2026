@@ -41,7 +41,7 @@ export async function render(view) {
     fill(out, loading(t('menuBuilding')));
     let requests = {};
     try { if (req.value.trim()) requests = await api('/api/menu/requests', { method: 'POST', body: { text: req.value.trim(), lang: lang() } }); } catch { /* build without requests */ }
-    last = buildWeeklyMenu({ rules, profile: state.profile || {}, kcalTarget: state.targets?.kcal || 2000, requests, startDate: start.value || nextSunday(), seed: seed ?? Date.now() });
+    last = buildWeeklyMenu({ rules, profile: state.profile || {}, kcalTarget: state.targets?.kcal || 2000, requests, startDate: start.value || nextSunday(), seed: seed ?? Date.now(), lang: lang() });
     last.requestMode = requests.mode;
     go.disabled = false;
     draw();

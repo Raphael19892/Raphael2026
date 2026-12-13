@@ -87,7 +87,7 @@ export async function readLabel(imageBase64, mediaType) {
 
 /** Understand a free-text (and optionally photographed) meal. Falls back to the rule-based parser. */
 export async function parseMealAI({ text, imageBase64, mediaType, lang }) {
-  if (!aiAvailable()) return parseMeal(text);
+  if (!aiAvailable()) return parseMeal(text, lang);
   const content = [];
   if (imageBase64) content.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } });
   content.push({ type: 'text', text: mealParsePrompt(text, lang, Boolean(imageBase64)) });
@@ -97,12 +97,12 @@ export async function parseMealAI({ text, imageBase64, mediaType, lang }) {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: MEAL_SCHEMA } },
       messages: [{ role: 'user', content }],
     });
-    if (resp.stop_reason === 'refusal') return parseMeal(text);
+    if (resp.stop_reason === 'refusal') return parseMeal(text, lang);
     const json = JSON.parse(resp.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-    return normalizeAiMeal(json, text);
+    return normalizeAiMeal(json, text, lang);
   } catch (e) {
     console.error('meal parse AI error:', e.status || '', e.message);
-    return { ...parseMeal(text), aiError: true };
+    return { ...parseMeal(text, lang), aiError: true };
   }
 }
 

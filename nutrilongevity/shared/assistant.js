@@ -220,7 +220,7 @@ Meal description: """${String(text || '').slice(0, 2000)}"""`;
 }
 
 /** Convert the AI's JSON into app items; anything unusable falls back to the rule-based parser. */
-export function normalizeAiMeal(json, text) {
+export function normalizeAiMeal(json, text, lang) {
   const items = [];
   for (const it of json?.items || []) {
     const grams = Math.max(1, Math.min(3000, Math.round(Number(it.grams) || 0)));
@@ -233,6 +233,6 @@ export function normalizeAiMeal(json, text) {
     items.push({ grams, label: it.name, quantity: it.quantity === 'stated' ? 'stated' : 'assumed', cooking: it.cooking || null,
       product: { id: `ai:${String(it.name).slice(0, 40)}`, name: { en: it.name, he: it.name }, per100, nova: null, novaBasis: 'unknown', status: 'ai-estimate', emoji: '🍽️', tags: [] } });
   }
-  if (!items.length) return parseMeal(text);
+  if (!items.length) return parseMeal(text, lang);
   return { items, questions: (json.questions || []).slice(0, 3).map((q) => ({ text: String(q) })), unrecognized: [], mealName: json.mealName || '', mode: 'ai' };
 }

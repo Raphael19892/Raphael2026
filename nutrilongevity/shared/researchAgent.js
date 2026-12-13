@@ -76,12 +76,25 @@ ${approved.map((s, i) => `[${i + 1}] ${s.title} — ${s.journal} ${s.year}. Type
 }
 
 // ── Local corpus (curated library) — used where the web cannot be reached ──
+// Topic words in every app language (French, Spanish, Russian, Arabic after the Hebrew and English ones).
 const TOPIC_WORDS = {
-  fiber: /fib(er|re)|סיב|prebiotic|פרה-?ביוט|constipation|עצירות|bowel|יציאות/i, microbiome: /microbio|מיקרוביו|gut|מעי|ferment|מותסס|probiotic|פרוביוט/i,
-  upf: /ultra|processed|nova|מעובד/i, polyphenols: /polyphenol|פוליפנול|olive|זית|cocoa|קקאו|tea|תה|berr|פירות יער/i, cardiovascular: /heart|cardio|לב|cholesterol|כולסטרול|blood pressure|לחץ דם/i,
-  sodium: /salt|sodium|מלח|נתרן|blood pressure|לחץ דם/i, blood_pressure: /blood pressure|hypertens|לחץ דם|יתר לחץ/i, protein: /protein|חלבון|muscle|שריר|exercise|אימון/i, longevity: /longevity|aging|ageing|אריכות|הזדקנות|mortality|תמותה/i,
-  metabolic: /diabet|סוכרת|glucose|סוכר|insulin|אינסולין|metabolic|מטבולי|weight|משקל/i, glucose: /glucose|סוכר בדם|glyc|גליקמ/i, wholegrain: /whole ?grain|דגנים מלאים|דגן מלא/i,
-  nuts: /nut|אגוז|almond|שקד/i, legumes: /legum|קטני|lentil|עדש|bean|שעועית|chickpea|חומוס/i, olive_oil: /olive|זית/i, red_meat: /meat|בשר/i, sugar: /sugar|סוכר/i,
+  fiber: /fib(er|re)|סיב|prebiotic|פרה-?ביוט|constipation|עצירות|bowel|יציאות|fibra|estre[ñn]imiento|клетчатк|волокн|запор|ألياف|الياف|إمساك|امساك/i,
+  microbiome: /microbio|מיקרוביו|gut|מעי|ferment|מותסס|probiotic|פרוביוט|intestin|probiotique|probi[óo]tico|микробиом|микрофлор|кишечн|пробиотик|ферментир|ميكروبيوم|أمعاء|امعاء|مخمر|بروبيوتيك/i,
+  upf: /ultra|processed|nova|מעובד|transform[ée]|procesad|ультрапереработ|переработанн|معالج|مصنع/i,
+  polyphenols: /polyphenol|פוליפנול|olive|זית|cocoa|קקאו|tea|תה|berr|פירות יער|polyph[ée]nol|polifenol|oliva|cacao|th[ée](?![a-zé])|baies|bayas|frutos rojos|полифенол|оливк|какао|чай|ягод|بوليفينول|زيتون|كاكاو|شاي|توت/i,
+  cardiovascular: /heart|cardio|לב|cholesterol|כולסטרול|blood pressure|לחץ דם|c(?:œ|oe)ur|coraz[óo]n|chol[ée]st[ée]rol|colesterol|tension art[ée]rielle|presi[óo]n arterial|сердц|сердечн|холестерин|давлени|قلب|كوليسترول|ضغط الدم/i,
+  sodium: /salt|sodium|מלח|נתרן|blood pressure|לחץ דם|\bsel\b|\bsal\b|sodio|tension art[ée]rielle|presi[óo]n arterial|сол(?:ь|и|ью)(?![а-яё])|натри|давлени|ملح|صوديوم|ضغط الدم/i,
+  blood_pressure: /blood pressure|hypertens|לחץ דם|יתר לחץ|tension art[ée]rielle|presi[óo]n arterial|hipertensi[óo]n|давлени|гипертони|ضغط الدم|ارتفاع الضغط/i,
+  protein: /protein|חלבון|muscle|שריר|exercise|אימון|prot[ée]ine|prote[íi]na|m[úu]sculo|exercice|ejercicio|белок|белк|протеин|мышц|тренир|بروتين|عضل|تمرين/i,
+  longevity: /longevity|aging|ageing|אריכות|הזדקנות|mortality|תמותה|long[ée]vit[ée]|longevidad|vieillissement|envejecimiento|mortalit[ée]|mortalidad|долголет|старени|смертност|طول العمر|الشيخوخة|الوفيات/i,
+  metabolic: /diabet|סוכרת|glucose|סוכר|insulin|אינסולין|metabolic|מטבולי|weight|משקל|diab[èe]te|glucosa|insulin[ae]|m[ée]tabol|poids|peso|диабет|глюкоз|инсулин|метабол|вес(?:а|у|ом|е)?(?![а-яё])|سكري|غلوكوز|جلوكوز|[إا]نسولين|أيض|وزن/i,
+  glucose: /glucose|סוכר בדם|glyc|גליקמ|gluc[ée]m|glucosa|az[úu]car en (?:la )?sangre|сахар в крови|глюкоз|гликем|سكر الدم|غلوكوز|جلوكوز/i,
+  wholegrain: /whole ?grain|דגנים מלאים|דגן מלא|c[ée]r[ée]ales compl[èe]tes|grains? entiers?|cereales integrales|granos enteros|цельн\S* зерн|цельнозерн|حبوب كاملة|القمح الكامل/i,
+  nuts: /nut|אגוז|almond|שקד|noix|fruits [àa] coque|frutos secos|nueces|amande|almendra|орех|миндал|مكسرات|جوز|لوز/i,
+  legumes: /legum|קטני|lentil|עדש|bean|שעועית|chickpea|חומוס|l[ée]gumineuse|legumbre|haricot|frijol|alubia|pois chiche|garbanzo|lenteja|бобов|чечевиц|фасол|(?<![а-яё])нут(?![а-яё])|بقوليات|عدس|فاصوليا|حمص/i,
+  olive_oil: /olive|זית|oliva|оливков|زيت الزيتون|زيت زيتون/i,
+  red_meat: /meat|בשר|viande|carne|мяс|لحم|لحوم/i,
+  sugar: /sugar|סוכר|sucre|az[úu]car|сахар|سكر/i,
 };
 export function localCandidates(topic) {
   const hits = Object.entries(TOPIC_WORDS).filter(([, re]) => re.test(topic)).map(([k]) => k);
@@ -159,11 +172,11 @@ export function ruleWrite(topic, approved, verifier, profile, lang = 'he') {
   const he = lang === 'he';
   const summary = approved.slice(0, 8).map((s, i) => `${s.claim}${s.studyType === 'observational' ? (he ? ' (קשר ולא סיבתיות)' : ' (association, not causation)') : ''} [${i + 1}]`);
   const tips = [
-    [/fib(er|re)|סיב/i, ['lentils', 'chickpeas', 'oats', 'chia'], he ? 'להוסיף מנת קטניות (עדשים או חומוס) לארוחת הצהריים בשלושה ימים בשבוע.' : 'Add a legume portion (lentils or chickpeas) to lunch three days a week.'],
-    [/olive|זית|polyphenol|פוליפנול/i, ['evoo'], he ? 'להשתמש בשמן זית כתית כשומן העיקרי בסלטים ובבישול.' : 'Use extra-virgin olive oil as the main fat for salads and cooking.'],
-    [/nut|אגוז/i, ['walnuts', 'almonds'], he ? 'להוסיף חופן אגוזים (כ-28 ג׳) כחטיף יומי.' : 'Add a handful of nuts (~28 g) as a daily snack.'],
-    [/ferment|מותסס|microbio|מיקרוביו/i, ['kefir', 'yogurt_plain', 'sauerkraut'], he ? 'להוסיף מנה של יוגורט טבעי או קפיר לארוחת הבוקר.' : 'Add a serving of plain yogurt or kefir to breakfast.'],
-    [/salt|sodium|מלח|נתרן|blood pressure|לחץ דם/i, ['lemon_juice'], he ? 'להחליף חלק מהמלח בלימון ועשבי תיבול, ולבחור לחם ומוצרים מופחתי נתרן.' : 'Replace some salt with lemon and herbs, and choose lower-sodium bread and products.'],
+    [TOPIC_WORDS.fiber, ['lentils', 'chickpeas', 'oats', 'chia'], he ? 'להוסיף מנת קטניות (עדשים או חומוס) לארוחת הצהריים בשלושה ימים בשבוע.' : 'Add a legume portion (lentils or chickpeas) to lunch three days a week.'],
+    [new RegExp(`${TOPIC_WORDS.olive_oil.source}|polyphenol|פוליפנול|polyph[ée]nol|polifenol|полифенол|بوليفينول`, 'i'), ['evoo'], he ? 'להשתמש בשמן זית כתית כשומן העיקרי בסלטים ובבישול.' : 'Use extra-virgin olive oil as the main fat for salads and cooking.'],
+    [TOPIC_WORDS.nuts, ['walnuts', 'almonds'], he ? 'להוסיף חופן אגוזים (כ-28 ג׳) כחטיף יומי.' : 'Add a handful of nuts (~28 g) as a daily snack.'],
+    [TOPIC_WORDS.microbiome, ['kefir', 'yogurt_plain', 'sauerkraut'], he ? 'להוסיף מנה של יוגורט טבעי או קפיר לארוחת הבוקר.' : 'Add a serving of plain yogurt or kefir to breakfast.'],
+    [TOPIC_WORDS.sodium, ['lemon_juice'], he ? 'להחליף חלק מהמלח בלימון ועשבי תיבול, ולבחור לחם ומוצרים מופחתי נתרן.' : 'Replace some salt with lemon and herbs, and choose lower-sodium bread and products.'],
   ];
   const tip = tips.find(([re, ids]) => re.test(topic) && ids.some((id) => allowedFood(id, profile)));
   return {

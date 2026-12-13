@@ -192,7 +192,7 @@ async function handle(method, url, body = {}) {
     const text = String(body.text || '').trim().slice(0, 1000);
     if (!text) return { shabbat: false, skip: [], add: [], remove: [], notes: '', mode: 'none' };
     if (caps.sample) { try { return { ...(await caps.sample.json(requestsPrompt(text, body.lang), { cache: false, modelTier: 'quick' })), mode: 'ai' }; } catch (e) { try { aiError(e); } catch { /* fall back */ } } }
-    return { ...parseRequestsRules(text), mode: 'rules' };
+    return { ...parseRequestsRules(text, normLang(body.lang || lang())), mode: 'rules' };
   }
   if (p === '/api/logs' && method === 'GET') return { logs: await logsBetween(isDate(q.from) ? q.from : shift(today(), -30), isDate(q.to) ? q.to : today()) };
   if (p === '/api/logs' && method === 'POST') {
@@ -219,16 +219,17 @@ async function handle(method, url, body = {}) {
     const text = String(body.text || '').trim().slice(0, 2000);
     if (!text && !body.imageBase64) fail(400, 'Describe what you ate');
     if (body.imageBase64 && !(caps.sample && caps.labelAi)) fail(503, 'Photo analysis is not available here. Describe the meal in words instead.');
-    if (!caps.sample) return parseMeal(text);
+    const ml = normLang(body.lang || lang());
+    if (!caps.sample) return parseMeal(text, ml);
     try {
       const opts = { cache: false, modelTier: 'default' };
       if (body.imageBase64) opts.images = [b64ToBlob(body.imageBase64, body.mediaType)];
       const json = await caps.sample.json(`${mealParsePrompt(text, body.lang, Boolean(body.imageBase64))}\n\nReply with only a JSON object: {"mealName": string, "items": [{"name": string, "foodId": string|null, "grams": number, "quantity": "stated"|"estimated", "cooking": string|null, "nova": 1|2|3|4|null, "per100": null | {"kcal","protein","carbs","fat","satFat","fiber","sugars","addedSugar","sodium"} as numbers}], "questions": [string]}`, opts);
-      return normalizeAiMeal(json, text);
+      return normalizeAiMeal(json, text, ml);
     } catch (e) {
       if (body.imageBase64 && !text) fail(503, 'The photo could not be analysed. Describe the meal in words instead.');
       try { aiError(e); } catch { /* fall back below */ }
-      return { ...parseMeal(text), aiError: true };
+      return { ...parseMeal(text, ml), aiError: true };
     }
   }
   if (p === '/api/product/analyze') {
