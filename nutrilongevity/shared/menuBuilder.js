@@ -121,7 +121,7 @@ export function excludedIds(rules, requests = {}, profile = {}) {
   const cond = conditionFoodRules(profile.conditions || []);
   for (const id of cond.exclude) out.add(id);
   // Foods flagged for caution (e.g. tuna in pregnancy, leafy greens with warfarin) are not put into a generated menu.
-  for (const id of Object.keys(cond.caution || {})) out.add(id);
+  for (const id of Object.keys(cond.caution || {})) if (!cond.menuOk?.has(id)) out.add(id);
   return out;
 }
 const tags = (id) => FOOD_MAP[id]?.tags || [];
@@ -194,6 +194,9 @@ export function buildWeeklyMenu({ rules = DEFAULT_MENU_RULES, profile = {}, kcal
   const start = startDate || nextSunday();
   const allowed = MENU_MEALS.filter((m) => mealOk(m, excluded, profile) && (!R.kosher || kosherOk(m.items)) && (!R.simplePrep || m.minutes <= (R.maxMinutes || 25)));
   const notes = [];
+  const conds = profile.conditions || [];
+  if (conds.includes('pregnancy') || conds.includes('breastfeeding')) notes.push({ en: 'Fish twice a week from low-mercury choices (canned light tuna, salmon, sardines, cod), as in FDA/EPA advice for pregnancy. No high-mercury fish.', he: 'דגים פעמיים בשבוע מסוגים דלי כספית (טונה בהירה בשימורים, סלמון, סרדינים, קוד), לפי המלצות FDA/EPA להריון. בלי דגים עתירי כספית.' });
+  if (conds.includes('warfarin')) notes.push({ en: 'Warfarin: large portions of leafy greens are left out so vitamin K stays steady from day to day. If you usually eat greens, keep your usual amount and talk to your anticoagulation clinic before changing it.', he: 'וורפרין: מנות גדולות של עלים ירוקים לא נכללות, כדי שצריכת ויטמין K תישאר יציבה מיום ליום. אם בדרך כלל אתם אוכלים עלים ירוקים, המשיכו בכמות הרגילה והתייעצו עם מרפאת נוגדי הקרישה לפני שינוי.' });
   const used = {};
   const days = [];
   for (let d = 0; d < 7; d++) {

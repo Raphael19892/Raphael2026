@@ -143,11 +143,13 @@ export function safetyScreen(p) {
 export function conditionFoodRules(conditions = []) {
   const exclude = new Set();
   const caution = {};
+  const menuOk = new Set(); // caution foods a generated menu may still include
   if (conditions.includes('maoi')) ['sauerkraut', 'kimchi', 'miso', 'feta'].forEach((id) => exclude.add(id));
-  if (conditions.includes('pregnancy')) { caution.tuna = 'mercury'; caution.coffee = 'caffeine'; caution.green_tea = 'caffeine'; caution.feta = 'pasteurised only'; }
+  // FDA/EPA fish advice: canned light tuna is a 'best choice' (2–3 servings of low-mercury fish a week); albacore is limited to one serving a week.
+  if (conditions.includes('pregnancy')) { caution.tuna = 'mercury'; menuOk.add('tuna'); caution.coffee = 'caffeine'; caution.green_tea = 'caffeine'; caution.feta = 'pasteurised only'; }
   if (conditions.includes('warfarin')) { caution.spinach = 'vitamin K'; caution.kale = 'vitamin K'; caution.arugula = 'vitamin K'; caution.parsley = 'vitamin K'; }
   if (conditions.includes('ckd')) ['potato', 'banana', 'dates', 'prunes', 'figs_dried', 'avocado'].forEach((id) => { caution[id] = 'potassium'; });
   if (conditions.includes('celiac')) exclude.add('oats');
   if (conditions.includes('gout')) caution.sardines = 'purines';
-  return { exclude, caution };
+  return { exclude, caution, menuOk };
 }

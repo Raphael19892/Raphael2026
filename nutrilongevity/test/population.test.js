@@ -88,7 +88,9 @@ test('profile: menu rules are stored only when the user saved them; kosher is an
 });
 
 test('foods a condition flags for caution are not put into generated menus', () => {
-  const cases = { pregnancy: ['tuna'], warfarin: ['spinach', 'kale', 'arugula', 'parsley'], gout: ['sardines'] };
+  // Canned light tuna is a FDA/EPA "best choice" in pregnancy, so it may appear (fish stays at twice a week);
+  // unpasteurised-cheese risk (feta) is left out. Warfarin: leafy greens are left out to keep vitamin K steady day to day.
+  const cases = { pregnancy: ['feta'], warfarin: ['spinach', 'kale', 'arugula', 'parsley'], gout: ['sardines'] };
   for (const [cond, ids] of Object.entries(cases)) {
     const p = { ...base, conditions: [cond] }; const tg = targetsOf(p);
     for (let seed = 1; seed <= 6; seed++) {
@@ -107,4 +109,16 @@ test('saved rules still follow later profile choices; fibre range never inverts;
   const quick = { ...base, cookingTime: 15 }; const tg = targetsOf(quick);
   const menu = buildWeeklyMenu({ rules: menuRulesFor(quick, tg), profile: quick, kcalTarget: tg.kcal, seed: 3 });
   for (const d of menu.days) for (const m of d.meals) assert.ok(m.minutes <= 15, `${m.templateId} ${m.minutes} min`);
+});
+
+test('pregnancy: canned light tuna is allowed (FDA/EPA best choice) and fish stays at about twice a week', () => {
+  const p = { ...base, conditions: ['pregnancy'] }; const tg = targetsOf(p);
+  let tunaWeeks = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const r = buildWeeklyMenu({ rules: menuRulesFor(p, tg), profile: p, kcalTarget: tg.kcal, seed });
+    if (r.days.some((d) => d.meals.some((m) => (m.items || []).some((i) => i.foodId === 'tuna')))) tunaWeeks++;
+    assert.ok(r.qa.find((q) => q.key === 'fishSpread')?.ok !== false);
+    assert.ok(r.notes.some((n) => /mercury/.test(n.en)), 'the menu explains the fish choice');
+  }
+  assert.ok(tunaWeeks > 0, 'light tuna is not excluded');
 });

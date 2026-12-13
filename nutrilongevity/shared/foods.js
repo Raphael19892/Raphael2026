@@ -335,7 +335,7 @@ export const FOODS = [
   F('tuna', 'Light tuna, canned in water', 'טונה בהירה במים', '🐟', 'protein',
     [116, 25.5, 0, 0.8, 0.23, 0, 0, 338, 237, 11, 1.53, 27, 0, 4, 2.99, 1.7],
     { tags: ['fish'], animal: 'fish', nova: 3, allergens: ['fish'], unit: ['can', 112], swap: 'protein', cost: 2, usda: 'Fish, tuna, light, canned in water, drained solids',
-      note: 'Contains methylmercury; pregnancy guidance limits tuna intake.' }),
+      note: 'Canned light tuna is a low-mercury \"best choice\" in FDA/EPA fish advice, including in pregnancy (2–3 servings of low-mercury fish a week); albacore is limited to one serving a week and bigeye tuna should be avoided.' }),
   F('cod', 'Cod (cooked)', 'בקלה / קוד (מבושל)', '🐟', 'protein',
     [105, 22.8, 0, 0.9, 0.17, 0, 0, 78, 244, 14, 0.49, 42, 1, 8, 1.05, 1.2],
     { tags: ['fish'], animal: 'fish', allergens: ['fish'], unit: ['fillet', 180], swap: 'protein', cost: 3, usda: 'Fish, cod, Atlantic, cooked, dry heat' }),
