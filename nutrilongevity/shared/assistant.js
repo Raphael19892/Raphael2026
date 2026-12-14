@@ -89,15 +89,21 @@ export const refusalText = (lang) => REFUSAL[lang] || REFUSAL.en;
 
 // Offline (rule-based) answers are written in all six app languages (shared/i18n/msg.*.js).
 // Questions in Arabic, Russian, French or Spanish are matched by adding the English keyword the rules already know.
+// A keyword must start a word, so "transport" is not "sport"; stems stay open at the end ("клетчатк…", "objectifs").
+// Arabic words may carry "ال", "و", "ف", "ب", "ل" or "ك" in front ("الألياف", "للتمارين"). Words that would also
+// start other words end at a word boundary: "صحي" (healthy) is not "صحيح" (correct), "végétaux" is not "végétarien".
+const KW = (src) => new RegExp(String.raw`(?:^|[^\p{L}])(?:${src})`, 'u');
+const AR = (src) => String.raw`[وف]?(?:[بلك]?ال|لل)?(?:${src})`;
+const END = String.raw`(?![\p{L}])`;
 const KEYWORDS = [
-  [/أكلت|وجبتي|تحسين|هدف|съел|мой приём|улучш|цел(?:ь|и|ью|ей)(?![а-яё])|j[’']ai mangé|mon repas|améliorer|objectif|he comido|comí|mi comida|mejorar|objetivo/, 'my meal improve target'],
-  [/ألياف|клетчат|волокн|fibra/, 'fiber'],
-  [/سكر الدم|غلوكوز|إنسولين|глюкоз|сахар в крови|инсулин|glycémie|insuline|glucosa|azúcar en (la )?sangre|insulina/, 'glucose'],
-  [/معالج|ультрапереработ|переработ|transformé|procesad/, 'processed'],
-  [/تمرين|спорт|тренир|sport|entraînement|ejercicio|entrenamiento/, 'exercise'],
-  [/نبات|تنوع|растени|разнообраз|végét|diversité|plantas|diversidad/, 'plant diversity'],
-  [/فطور|завтрак|petit[- ]déjeuner|desayuno/, 'breakfast'],
-  [/صحي|полезн|здоров|sain|saludable/, 'healthy'],
+  [KW(`${AR('أكلت|وجبتي|تحسين|هدف')}|съел|мой приём|улучш|цел(?:ь|и|ью|ей)(?![а-яё])|j[’']ai mangé|mon repas|améliorer|objectif|he comido|comí|mi comida|mejorar|objetivo`), 'my meal improve target'],
+  [KW(`${AR('[أا]لياف')}|клетчат|волокн|fibras?${END}`), 'fiber'],
+  [KW(`${AR('سكر الدم|[غج]لوكوز|[إا]نسولين')}|глюкоз|сахар в крови|инсулин|glycémie|insuline|glucosa|azúcar en (?:la )?sangre|insulina`), 'glucose'],
+  [KW(`${AR('معالج')}|(?:ультра)?переработ|(?:ultra-?)?transformé|(?:ultra-?)?procesad`), 'processed'],
+  [KW(`${AR('تمرين|تمارين')}|спорт|тренир|sport(?:s|if|ive|ifs|ives)?${END}|entraînement|ejercicio|entrenamiento`), 'exercise'],
+  [KW(`${AR(`نبات(?:ات)?${END}|تنوع`)}|растени|разнообраз|v[ée]g[ée]ta(?:l|le|les|ux)${END}|diversité|plantas|diversidad`), 'plant diversity'],
+  [KW(`${AR('فطور|[إا]فطار')}|завтрак|petit[- ]déjeuner|desayuno`), 'breakfast'],
+  [KW(`${AR(`صحي(?:[ةه])?${END}`)}|полезн|здоров|sain(?:e|s|es)?${END}|saludable`), 'healthy'],
 ];
 export function expandKeywords(message) {
   const q = String(message || '').toLowerCase();

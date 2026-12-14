@@ -178,8 +178,27 @@ const SHABBAT = /שבת|shabbat|sabbath|chabbat|sabbat|shabat|шаббат|ша�
 const EVENT = /אירוע|מסעדה|בחוץ|חתונה|event|eating out|restaurant|wedding|party|[ée]v[ée]nement|resto|mariage|f[êe]te|soir[ée]e|dehors|invit[ée]|evento|restaurante|boda|fiesta|fuera|comida fuera|мероприяти|ресторан|свадьб|праздник|вечеринк|в гостях|кафе|مناسب[ةه]|مطعم|عرس|زفاف|حفل|عزوم[ةه]|خارج البيت|برا البيت/i;
 const LUNCH = /צהריים|lunch|d[ée]jeuner|almuerzo|обед|غداء|غدا(?![\p{L}])/iu; // tested with "petit-déjeuner" removed
 const BREAKFAST = /בוקר|breakfast|petit[- ]d[ée]jeuner|desayuno|завтрак|فطور|[إا]فطار/i;
-const REMOVE = /(?:בלי|ללא|להוריד|להוציא|without|no |remove|skip|sans|pas de|pas d'|enlever|retirer|supprimer|[ée]viter|sin|quitar|quita|eliminar|evitar|nada de|без|убрать|убери|исключить|исключи|не надо|не хочу|بدون|بلا|احذف|[أا]زل|[إا]زال[ةه]|شيل|من غير)\s*(.+)/iu;
-const ADD = /(?:להוסיף|יותר|תוסיף|add|more|include|ajouter|ajoute|plus de|davantage|inclure|a[ñn]adir|a[ñn]ade|agregar|agrega|m[áa]s|incluir|incluye|добавить|добавь|больше|включить|включи|[أا]ضف|[إا]ضاف[ةه]|[أا]كثر|المزيد|زياد[ةه]|زود)\s*(.+)/iu;
+// Request words count only as whole words, so "sin" is not found in "raisins", "skip" in "skipjack" or "без" in
+// "безлактозное". Hebrew and Arabic words may carry "and" (ו, و), "so" (ف) or "with" (ب) in front.
+const REQ_WORD = (words) => new RegExp(String.raw`(?:^|[^\p{L}])(?:[וש]|[وفب])?(?:${words})(?![\p{L}])\s*(.+)`, 'iu');
+const REMOVE = REQ_WORD([
+  'בלי|ללא|להוריד|להוציא',
+  'without|no|remove[sd]?|skip(?:s|ped|ping)?',
+  'sans|pas de|enl[eè]ve[rz]?|retire[rz]?|supprime[rz]?|[ée]vite[rz]?',
+  'sin|quit(?:ar|a|e)|elimin(?:ar|a|e)|evit(?:ar|a|e)|nada de',
+  'без|убрать|убери(?:те)?|исключить|исключи(?:те)?|не надо|не хочу',
+  'بدون|بلا|احذف(?:ي|وا)?|[أا]زل|[إا]زال[ةه]|شيل(?:ي|وا)?|من غير',
+].join('|'));
+// French "pas d'œufs" runs straight into the food.
+const REMOVE_ELIDED = /(?:^|[^\p{L}])pas d['’](.+)/iu;
+const ADD = REQ_WORD([
+  'להוסיף|יותר|תוסיף',
+  'add(?:s|ed|ing)?|more|include[sd]?|including',
+  'ajoute[rz]?|plus de|davantage|inclu(?:re|ez|s)',
+  'a[ñn]ad(?:ir|e|a)|agreg(?:ar|a|ue)|m[áa]s|inclu(?:ir|ye|ya)',
+  'добавить|добавь(?:те)?|больше|включить|включи(?:те)?',
+  '[أا]ضف|[أا]ضيف(?:ي|وا)|[إا]ضاف[ةه]|[أا]كثر|المزيد|زياد[ةه]|زو[ّ]?د(?:ي|وا)?',
+].join('|'));
 /** Rule-based request reader (works without AI). `lang` adds that language's food names. */
 export function parseRequestsRules(text = '', lang) {
   const t = String(text);
@@ -190,7 +209,7 @@ export function parseRequestsRules(text = '', lang) {
       const lunch = LUNCH.test(part.replace(/petit[- ]d[ée]jeuner/gi, ' '));
       if (day >= 0) out.skip.push({ day, slot: lunch ? 'lunch' : BREAKFAST.test(part) ? 'breakfast' : 'dinner', reason: part.trim() });
     }
-    const rem = part.match(REMOVE);
+    const rem = part.match(REMOVE) || part.match(REMOVE_ELIDED);
     const addM = part.match(ADD);
     if (rem) out.remove.push(...findFoods(rem[1], lang));
     else if (addM) out.add.push(...findFoods(addM[1], lang));

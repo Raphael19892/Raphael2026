@@ -89,7 +89,7 @@ function result(r, rebuild, onSwap) {
       h('h3', {}, qaAllOk ? '✅ ' : '⚠️ ', t('menuQa')),
       h('ul', { class: 'qa-list' }, r.qa.map((q) => h('li', { class: q.ok ? 'ok' : 'bad' }, q.ok ? '✓ ' : '✗ ', t(`qa_${q.key}`), q.detail.length ? h('small', { class: 'muted' }, ` — ${q.detail.join('; ')}`) : null))),
       r.requests && (r.requests.shabbat || r.requests.skip.length || r.requests.add.length || r.requests.remove.length) ? h('p', { class: 'hint' }, t('menuRequestsApplied'), ': ',
-        [r.requests.shabbat && t('reqShabbat'), ...r.requests.skip.map((s) => `${t('reqSkipOn', { day: weekdayName(s.day) })} (${t(`slot_${s.slot}`)})`),
+        [r.requests.shabbat && t('reqShabbat'), ...r.requests.skip.map((s) => `${t('reqSkipOn', { day: weekdayName(s.day, 'long', { inSentence: true }) })} (${t(`slot_${s.slot}`)})`),
           r.requests.add.length && `${t('reqAdd')}: ${r.requests.add.map((id) => tr(FOOD_MAP[id].name)).join(', ')}`, r.requests.remove.length && `${t('reqRemove')}: ${r.requests.remove.map((id) => tr(FOOD_MAP[id].name)).join(', ')}`].filter(Boolean).join(' · '),
         r.requests.notes ? ` · ${r.requests.notes}` : '') : null,
       r.notes.map((n) => h('p', { class: 'hint' }, n[L] || n.en))),
@@ -140,7 +140,7 @@ function result(r, rebuild, onSwap) {
 function prepSection(r, L) {
   const plan = prepPlan(r);
   if (!plan.length) return null;
-  const dayName = (date) => weekdayName(new Date(`${date}T00:00:00Z`).getUTCDay());
+  const dayName = (date) => weekdayName(new Date(`${date}T00:00:00Z`).getUTCDay(), 'long', { inSentence: true });
   return h('section', { class: 'card prep' },
     h('h3', {}, '🥣 ', t('prepTitle')),
     h('p', { class: 'hint' }, t('prepIntro')),

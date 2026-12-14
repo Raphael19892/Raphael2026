@@ -517,12 +517,14 @@ export const STATUS_LABEL = {
 };
 for (const [k, v] of Object.entries(STATUS_LABEL)) addLangs(v, (c) => c.status?.[k]);
 
-export function searchFoods(query, lang = 'en') {
-  const q = String(query || '').trim().toLowerCase();
+// Search ignores case, accents, Hebrew points and Arabic marks ("epinards" finds "Épinards", "ارز" finds "أرز",
+// "свекла" finds "Свёкла") and treats both apostrophes alike.
+const fold = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/’/g, "'").toLowerCase();
+/** Foods whose name in any app language, id or plant name contains the query. */
+export function searchFoods(query) {
+  const q = fold(String(query || '').trim());
   if (!q) return FOODS.slice(0, 20);
-  return FOODS.filter((f) =>
-    f.name.en.toLowerCase().includes(q) || f.name.he.includes(q) || f.id.includes(q) || (f.plant || '').includes(q),
-  );
+  return FOODS.filter((f) => [...Object.values(f.name), f.id, f.plant || ''].some((s) => fold(s).includes(q)));
 }
 
 export function foodIsAllowed(food, profile = {}) {

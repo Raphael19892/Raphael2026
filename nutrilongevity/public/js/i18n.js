@@ -17,10 +17,13 @@ export function setLang(l) {
 }
 /** Text from a { en, he, ar, … } object in the current language, falling back to English. */
 export const tr = (obj) => pick(obj, current);
-/** Weekday name (0 = Sunday) in the current language, from the browser's own calendar data. */
-export function weekdayName(dow, style = 'long') {
+/**
+ * Weekday name (0 = Sunday) in the current language, from the browser's own calendar data. Capitalised for a
+ * heading; `{ inSentence: true }` keeps the language's own case ("pas de repas prévu dimanche").
+ */
+export function weekdayName(dow, style = 'long', { inSentence = false } = {}) {
   const s = new Date(Date.UTC(2026, 11, 6 + dow)).toLocaleDateString(LANGS[current].date, { weekday: style, timeZone: 'UTC' });
-  return s.charAt(0).toLocaleUpperCase(LANGS[current].date) + s.slice(1);
+  return inSentence ? s : s.charAt(0).toLocaleUpperCase(LANGS[current].date) + s.slice(1);
 }
 
 export const hasKey = (key) => Object.prototype.hasOwnProperty.call(D, key);
@@ -190,7 +193,7 @@ const D = {
   shareFailed: ['Sharing is not available here. Use WhatsApp or Copy instead.', 'השיתוף לא זמין כאן. אפשר להשתמש בוואטסאפ או בהעתקה.'],
   orFromDry: ['ready-cooked, or {g} g dry if you cook it yourself', 'מוכן, או {g} ג׳ יבש אם מבשלים בעצמכם'], orFromDryLegume: ['ready or canned, or {g} g dry if you cook it yourself', 'מוכן או משימורים, או {g} ג׳ יבש אם מבשלים בעצמכם'], qa_fishSpread: ['Fish about twice a week, at most once a day', 'דגים בערך פעמיים בשבוע, לכל היותר פעם ביום'],
   prepTitle: ['Cook ahead', 'הכנה מראש'], prepIntro: ['Cook legumes, grains and roasting vegetables in two short sessions, so weekday meals are just assembly.', 'מבשלים קטניות, דגנים וירקות לצלייה בשני סבבים קצרים, וכך בימי השבוע רק מרכיבים את הארוחות.'],
-  prep_first: ['Session 1, for {from}–{to}', 'סבב 1, לימים {from}–{to}'], prep_second: ['Session 2, for {from}–{to}', 'סבב 2, לימים {from}–{to}'],
+  prep_first: ['Session 1, for {from}–{to}', 'סבב 1, מ{from} עד {to}'], prep_second: ['Session 2, for {from}–{to}', 'סבב 2, מ{from} עד {to}'],
   prepSafety: ['Refrigerate cooked food within 2 hours, or within 1 hour on a hot day above 32 °C (cool rice quickly), and use it within 3–4 days. That is why there are two sessions (USDA food-safety guidance).', 'מכניסים אוכל מבושל למקרר תוך שעתיים, או תוך שעה ביום חם מעל 32 מעלות (אורז לקרר מהר), ומשתמשים בו תוך 3–4 ימים. לכן יש שני סבבים (לפי הנחיות בטיחות המזון של USDA).'],
   agentEnglishQuotes: ['findings of PubMed studies are quoted in English; with the AI connected, they come in your language', 'ממצאי מחקרים מ-PubMed מובאים באנגלית; כשה-AI מחובר, הם מוצגים בשפה שלכם'],
   // NOVA explanations (badges and hints)

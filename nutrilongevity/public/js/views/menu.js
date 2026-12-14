@@ -1,5 +1,5 @@
 import { h, fill, add, icon, fmt, sheet, toast, todayIso, dateLabel, novaBadge, loading, emptyState } from '../ui.js';
-import { t, lang, unitLabel, tr } from '../i18n.js';
+import { t, unitLabel, tr } from '../i18n.js';
 import { api, state, loadPlan, savePlanDebounced } from '../api.js';
 import { FOOD_MAP } from '/shared/foods.js';
 import { sumItems, dayTotals, provenance } from '/shared/nutrition.js';
@@ -102,7 +102,7 @@ function mealCard(m, mi, day, logged, caution, persist, logs, redraw) {
           it.foodId && h('button', { class: 'icon-btn sm', 'aria-label': t('swapIngredient'), title: t('swapIngredient'), onclick: () => swapSheet(m, ii, (nm) => { day.meals[mi] = nm; persist(); }) }, icon('swap', 16)));
       })),
       m.adaptations?.length ? h('p', { class: 'hint' }, icon('info', 13), ' ', t('adaptedNote'), ' ', m.adaptations.map((a) => `${tr(FOOD_MAP[a.from]?.name)} → ${a.to ? tr(FOOD_MAP[a.to]?.name) : t('removed')}`).join('; ')) : null,
-      h('div', { class: 'prep' }, h('strong', {}, t('preparation'), ` · ${m.minutes} ${t('min')}`), h('p', {}, m.prep?.[lang()] || '')),
+      h('div', { class: 'prep' }, h('strong', {}, t('preparation'), ` · ${m.minutes} ${t('min')}`), h('p', {}, tr(m.prep))),
       h('div', {}, nutrientTable(n, { targets: state.targets }), sourceNote(provenance(m.items))));
   };
   return h('article', { class: `meal-card ${isLogged ? 'is-logged' : ''}` },

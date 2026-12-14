@@ -84,7 +84,12 @@ function latinBody(alias, plural) {
 }
 // Russian: "*" after a word allows any case ending; the ending of the last word is captured to tell plurals.
 const RU_END = 'ями|ами|ого|его|ому|ему|ыми|ими|ьев|ью|ья|ой|ей|ом|ем|ам|ям|ах|ях|ов|ев|ую|юю|ая|яя|ое|ее|ые|ие|ый|ий|ых|их|ым|им|а|я|о|е|ы|и|у|ю|ь|й';
-const RU_PLURAL = /^(?:ы|и|ов|ев|ами|ями|ах|ях|ей|ья|ьев)$/;
+const RU_PLURAL = /^(?:ов|ев|ами|ями|ах|ях|ья|ьев)$/;
+// "ы"/"и" end the plural ("бананы") but also a feminine noun in the singular genitive after a quantity word or a
+// preposition ("немного моркови", "салат из моркови", "кусок дыни"); one adjective may come between. ("Ей" is left
+// out: "с грушей" is one pear.)
+const RU_PLURAL_YI = /^(?:ы|и)$/;
+const RU_GENITIVE_BEFORE = /(?:^|[^а-яё])(?:немного|много|мало|чуть-чуть|чуть|из|от|до|для|у|около|вместо|кроме|пол|половин[а-яё]*|четверть|кус(?:ок|оч(?:ек|ка|ки)|ка|ки)|ломтик[а-яё]*|дольк[а-яё]*|стакан[а-яё]*|чашк[а-яё]*|ложк[а-яё]*|порци[а-яё]*|тарелк[а-яё]*|миск[а-яё]*|банк[а-яё]*|пачк[а-яё]*|горст[а-яё]*)\s+(?:[а-яё]+\s+)?$/i;
 function ruBody(alias) {
   const words = alias.split(/[\s-]+/);
   return words.map((w, i) => {
@@ -139,10 +144,10 @@ function langsFor(text, lang) {
   if (CYR.test(text)) out.add('ru');
   return [...out].sort();
 }
-function isPlural(e, m) {
+function isPlural(e, m, before = '') {
   if (e.plural) return true;
   if (e.lang === 'he') return /(ים|ות)$/.test(e.alias);
-  if (e.lang === 'ru') return RU_PLURAL.test(m[4] || '');
+  if (e.lang === 'ru') return RU_PLURAL.test(m[4] || '') || (RU_PLURAL_YI.test(m[4] || '') && !RU_GENITIVE_BEFORE.test(before));
   if (e.lang === 'ar') return /^(?:ات|تين|تان|ين|ان)$/.test(m[4] || '');
   return e.lang === 'fr' ? /[sx]$/.test(m[3]) : /s$/.test(m[3]);
 }
@@ -353,7 +358,7 @@ function findMatches(text, langs) {
       const end = start + m[3].length;
       if (taken.slice(start, end).some(Boolean)) continue;
       claim(start, end);
-      found.push({ id: e.id, start, end, alias: e.alias, lang: e.lang, plural: isPlural(e, m), dual: e.lang === 'ar' && /^(?:تين|تان|ين|ان)$/.test(m[4] || '') });
+      found.push({ id: e.id, start, end, alias: e.alias, lang: e.lang, plural: isPlural(e, m, text.slice(Math.max(0, start - 40), start)), dual: e.lang === 'ar' && /^(?:تين|تان|ين|ان)$/.test(m[4] || '') });
     }
   }
   found.sort((a, b) => a.start - b.start);

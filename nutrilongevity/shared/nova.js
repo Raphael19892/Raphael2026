@@ -34,12 +34,19 @@ const PRESERVATIVES = [/sorbate|e20[0-3]/, /benzoate|e21[0-3]/, /nitrite|nitrate
 
 // A heading ending a part with its colon, as on a label that starts a new section on its own line.
 const PART_HEADER = new RegExp(`^\\s*(?:${LIST_HEADER})\\s*[:：]\\s*`, 'i');
+// A claim that something is absent names what the product does NOT contain: "no preservatives", "sans sucres
+// ajoutés", "sin colorantes", "без консервантов", "ללא צבעי מאכל", "بدون سكر مضاف". It is cut from its part, from the
+// negation to the end, so the ingredient it denies is never read as present ("chocolat sans sucre" stays
+// "chocolat"). "Ni"/"ни" continue such a claim after a comma. "Non-hydrogenated" describes an ingredient and stays.
+const NEG_CLAIM = /(?:^|[^\p{L}])(?:(?:no|without|free from|sans|pas de|sin|libre de|ni|без|не содержит|ни|[וש]?(?:ללא|בלי)|נטול[תי]?|[وف]?(?:بدون|بلا|دون|من غير)|خال(?:ي|ية)? من)\s|pas d['’])[\s\S]*$/u;
+// "Sugar-free", "gluten free": the word before "free" is what is absent.
+const FREE_CLAIM = /(?:^|[^\p{L}])\p{L}+[-\s]free(?![\p{L}])/gu;
 export function splitIngredients(text = '') {
   return stripListHeader(String(text)).toLowerCase()
     .replace(/(\d),(\d)/g, '$1.$2') // decimal comma: "cacao 7,4%"
     .replace(/\([^)]*\)/g, (m) => `, ${m.slice(1, -1)}`) // flatten parenthetical sub-ingredients
     .split(/[,;•·\n،؛]|\band\b(?=\s+(?!di-?glycerid)[a-z]{3,}\s*[,;])/) // Arabic comma and semicolon too; "mono- and diglycerides" stays whole
-    .map((s) => s.replace(PART_HEADER, '').replace(/[\d.]+\s*[%٪]/g, '').replace(/[*_:]/g, '').trim())
+    .map((s) => s.replace(PART_HEADER, '').replace(NEG_CLAIM, '').replace(FREE_CLAIM, ' ').replace(/[\d.]+\s*[%٪]/g, '').replace(/[*_:]/g, '').trim())
     .filter((s) => s.length > 1);
 }
 
