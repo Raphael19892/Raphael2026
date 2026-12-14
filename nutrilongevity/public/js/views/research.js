@@ -1,7 +1,7 @@
 import { h, fill, add, icon, pill, segmented, loading } from '../ui.js';
 import { api, state } from '../api.js';
 import { t, lang, tr } from '../i18n.js';
-import { REFERENCES, FRAMEWORKS } from '/shared/evidence.js';
+import { REFERENCES, FRAMEWORKS, refText } from '/shared/evidence.js';
 import { refDetail, refChip } from './components.js';
 
 let tab = 'frameworks';
@@ -41,7 +41,9 @@ function frameworks() {
 }
 
 function library(draw) {
-  const list = REFERENCES.filter((r) => (topic === 'all' || r.topics.includes(topic)) && (!q || `${r.title} ${r.journal} ${r.authors}`.toLowerCase().includes(q.toLowerCase())))
+  // Titles stay as published; the findings are searched in the reader's language too.
+  const L = lang();
+  const list = REFERENCES.filter((r) => (topic === 'all' || r.topics.includes(topic)) && (!q || `${r.title} ${r.journal} ${r.authors} ${refText(r, 'findings', L)}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => b.year - a.year);
   return [
     h('div', { class: 'search-box' }, icon('search', 18), h('input', { type: 'search', value: q, placeholder: t('searchRefs'), 'aria-label': t('searchRefs'), oninput: (e) => { q = e.target.value; clearTimeout(window.__rq); window.__rq = setTimeout(() => { draw(); document.querySelector('.view input[type=search]')?.focus(); }, 250); } })),

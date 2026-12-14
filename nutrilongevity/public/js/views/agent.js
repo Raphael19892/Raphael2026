@@ -93,7 +93,7 @@ function reportView(r) {
     const approved = r.approved || [];
     blocks.push(h('section', { class: 'card agent-summary' },
       h('div', { class: 'card-head' }, h('h2', {}, r.topic), h('span', { class: `pill conf-${r.verify.confidence}` }, `${t('confidence')}: ${t(`conf_${r.verify.confidence}`)}`)),
-      r.write.automatic ? h('p', { class: 'hint' }, t('agentAutoSummary'), !['he', 'en'].includes(lang()) ? ` · ${t('offlineLangNote')}` : '') : null,
+      r.write.automatic ? h('p', { class: 'hint' }, t('agentAutoSummary'), r.write.englishQuotes ? ` · ${t('agentEnglishQuotes')}` : '') : null,
       h('ol', { class: 'summary-lines' }, (r.write.summary || []).map((line) => h('li', {}, line))),
       r.write.controversies?.length ? h('div', { class: 'flag flag-warn' }, icon('info', 16), h('div', {}, h('strong', {}, t('agentControversies')), h('ul', {}, r.write.controversies.map((c) => h('li', {}, c))))) : null,
       h('p', { class: 'small' }, h('strong', {}, t('confidence')), ': ', t(`conf_${r.verify.confidence}`), r.verify.confidenceReason ? ` — ${r.verify.confidenceReason}` : ''),
@@ -129,7 +129,7 @@ function reportView(r) {
     blocks.push(h('details', { class: 'card' }, h('summary', {}, `${t('agent_search')}: ${studies.length} ${t('agentStudies')}`),
       h('ul', { class: 'searcher-list' }, studies.map((s) => h('li', {},
         h('strong', {}, s.title), h('div', { class: 'small muted' }, `${s.journal} · ${s.year} · ${t(`stype_${s.studyType || 'other'}`)} · ${s.sample || t('uncertain')}`),
-        h('div', { class: 'small' }, s.claim, s.uncertain ? ` (${t('uncertain')})` : ''),
+        h('div', { class: 'small' }, s.claimLocal || s.claim, s.uncertain ? ` (${t('uncertain')})` : ''),
         h('a', { class: 'small', href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.url)))),
       h('p', { class: 'hint' }, t('agentReadyForVerifier'))));
   }

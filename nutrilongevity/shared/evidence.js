@@ -1,4 +1,5 @@
 import { addLangs } from './i18n/content.js';
+import { STUDY_TEXT, STUDY_FIELDS } from './i18n/evidence.js';
 // NutriLongevity AI — curated scientific evidence library.
 //
 // Rules for this file:
@@ -395,6 +396,14 @@ export const REFERENCES = [
 ];
 
 export const REF_MAP = Object.fromEntries(REFERENCES.map((r) => [r.id, r]));
+
+/** A study's design, findings, strengths or limitations in a language; English when there is no translation. */
+export function refText(r, field, lang) {
+  const i = STUDY_FIELDS.indexOf(field);
+  return (lang && lang !== 'en' && i >= 0 && STUDY_TEXT[lang]?.[r.id]?.[i]) || r[field];
+}
+/** True when a study has its own text in this language (English counts as its own). */
+export const hasRefText = (r, lang) => lang === 'en' || Boolean(STUDY_TEXT[lang]?.[r.id]);
 
 export function refLink(r) {
   return r.doi ? `https://doi.org/${r.doi}` : r.url;

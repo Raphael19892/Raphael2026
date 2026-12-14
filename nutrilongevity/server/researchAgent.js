@@ -64,7 +64,7 @@ export function serverSteps(profile = {}, lang = 'he') {
       if (ai && candidates.length) {
         try { const r = await aiJson(searcherPrompt(topic, candidates, lang)); picked = r.picked; note = [note, r.note].filter(Boolean).join(' · '); } catch { /* fall back */ }
       }
-      if (!picked) picked = rulePick(candidates);
+      if (!picked) picked = rulePick(candidates, lang);
       const byId = Object.fromEntries(candidates.map((c) => [String(c.id), c]));
       const studies = picked.filter((p) => byId[String(p.id)]).slice(0, 8).map((p) => ({ ...byId[String(p.id)], ...p, id: String(p.id) }));
       return { studies: studies.map(({ curated, ...s }) => s), mode, query, note, ai };

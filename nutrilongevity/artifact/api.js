@@ -261,7 +261,7 @@ async function handle(method, url, body = {}) {
       if (topic.length < 2) fail(400, 'Enter a nutrition topic');
       const candidates = localCandidates(topic);
       const r = candidates.length ? await ask(searcherPrompt(topic, candidates, L)) : null;
-      const picked = r?.picked || rulePick(candidates);
+      const picked = r?.picked || rulePick(candidates, L);
       const byId = Object.fromEntries(candidates.map((c) => [String(c.id), c]));
       const studies = picked.filter((x) => byId[String(x.id)]).slice(0, 8).map((x) => { const { curated, ...c } = byId[String(x.id)]; return { ...c, ...x, id: String(x.id) }; });
       return { studies, mode: 'library', note: [msgIn(L, 'ra_libraryNote'), r?.note].filter(Boolean).join(' · '), ai: Boolean(r) };

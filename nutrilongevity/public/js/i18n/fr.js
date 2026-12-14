@@ -845,7 +845,7 @@ export default {
   "assistantDisclaimer": "Les réponses sont éducatives et ne constituent pas un avis médical. Interrogez votre médecin sur les symptômes, les médicaments ou les pathologies.",
   "aiOnline": "IA connectée",
   "aiOffline": "Mode hors ligne",
-  "offlineLangNote": "les réponses hors ligne sont en anglais ou en hébreu ; avec l’IA connectée, les réponses sont dans votre langue",
+  "agentEnglishQuotes": "les résultats des études PubMed sont cités en anglais ; avec l’IA connectée, ils sont dans votre langue",
   "offlineAnswer": "Réponse hors ligne (par règles)",
   "clearChat": "Effacer la conversation",
   "q_healthy": "Le déjeuner d’aujourd’hui est-il sain ?",

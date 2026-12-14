@@ -845,7 +845,7 @@ export default {
   "assistantDisclaimer": "Las respuestas son educativas, no consejo médico. Consulta a tu médico sobre síntomas, medicamentos o afecciones.",
   "aiOnline": "IA conectada",
   "aiOffline": "Modo sin conexión",
-  "offlineLangNote": "las respuestas sin conexión están en inglés o hebreo; con la IA conectada, las respuestas llegan en tu idioma",
+  "agentEnglishQuotes": "los hallazgos de los estudios de PubMed se citan en inglés; con la IA conectada, llegan en tu idioma",
   "offlineAnswer": "Respuesta sin conexión (por reglas)",
   "clearChat": "Borrar conversación",
   "q_healthy": "¿Es saludable la comida de hoy?",

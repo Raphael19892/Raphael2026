@@ -12,7 +12,7 @@ import { msgIn } from './i18n/msg.js';
 //  * Writer: only approved studies; 6–8 lines; every claim cites its study; "association, not causation"
 //    for observational studies; contradictions; confidence; ONE menu suggestion respecting the person's
 //    exclusions; sources with links. Reading material only — never changes the menu or recommends supplements.
-import { REFERENCES, refLink } from './evidence.js';
+import { REFERENCES, refLink, refText, hasRefText } from './evidence.js';
 import { FOOD_MAP, foodIsAllowed } from './foods.js';
 
 export const MIN_APPROVED = 3;
@@ -125,12 +125,15 @@ function conclusionOf(abstract = '') {
   const txt = (m ? m[1] : abstract).trim();
   return (txt.match(/[^.]+\./) || [txt.slice(0, 220)])[0].trim();
 }
-export function rulePick(candidates) {
+export function rulePick(candidates, lang = 'en') {
   // Candidates arrive in relevance order; design and recency only break near-ties.
   const scored = candidates.map((c, i) => ({ c, s: -i + 0.15 * (TYPE_OF(c.types, c.abstract) === 'review' ? 2 : TYPE_OF(c.types, c.abstract) === 'rct' ? 1 : 0) + (c.year >= new Date().getFullYear() - 3 ? 0.1 : 0) + (c.abstract || c.findings ? 0.05 : 0) }));
   return scored.sort((a, b) => b.s - a.s).slice(0, 8).map(({ c }) => ({
     id: c.id, studyType: c.curatedType || TYPE_OF(c.types, c.abstract), sample: c.n ? `n = ${c.n}` : (c.abstract?.match(SAMPLE_RE)?.[0] || 'uncertain'),
-    claim: c.findings || conclusionOf(c.abstract), uncertain: !(c.findings || c.abstract),
+    // The claim stays in English, the language of the source text it is checked against; a library study also
+    // carries its translated finding for display.
+    claim: c.findings || conclusionOf(c.abstract), claimLang: 'en', uncertain: !(c.findings || c.abstract),
+    ...(c.curated && lang !== 'en' && hasRefText(c.curated, lang) ? { claimLocal: refText(c.curated, 'findings', lang) } : {}),
   }));
 }
 export function ruleVerify(studies, lang = 'he') {
@@ -172,7 +175,10 @@ export const allowedFood = (id, profile) => Boolean(FOOD_MAP[id]) && foodIsAllow
 /** Writer fallback without AI: one line per approved study, causality labels, a profile-safe suggestion. */
 export function ruleWrite(topic, approved, verifier, profile, lang = 'he') {
   const M = (key) => msgIn(lang, key);
-  const summary = approved.slice(0, 8).map((s, i) => `${s.claim}${s.studyType === 'observational' ? M('ra_assoc') : ''} [${i + 1}]`);
+  const used = approved.slice(0, 8);
+  const summary = used.map((s, i) => `${s.claimLocal || s.claim}${s.studyType === 'observational' ? M('ra_assoc') : ''} [${i + 1}]`);
+  // A PubMed finding has no translation: say so when the summary quotes one in English.
+  const englishQuotes = lang !== 'en' && used.some((s) => !s.claimLocal && s.claimLang === 'en');
   const tips = [
     [TOPIC_WORDS.fiber, ['lentils', 'chickpeas', 'oats', 'chia'], 'ra_tipFibre'],
     [new RegExp(`${TOPIC_WORDS.olive_oil.source}|polyphenol|פוליפנול|polyph[ée]nol|polifenol|полифенол|بوليفينول`, 'i'), ['evoo'], 'ra_tipOlive'],
@@ -186,6 +192,7 @@ export function ruleWrite(topic, approved, verifier, profile, lang = 'he') {
     controversies: [],
     menuSuggestion: M(tip ? tip[2] : 'ra_noTip'),
     automatic: true,
+    ...(englishQuotes ? { englishQuotes: true } : {}),
   };
 }
 

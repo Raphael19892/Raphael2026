@@ -1,7 +1,7 @@
 // Shared view components: reference chips, targets summary, safety flags, nutrient tables.
 import { h, icon, sheet, fmt, pill } from '../ui.js';
 import { t, lang, tr } from '../i18n.js';
-import { REF_MAP, refLink } from '/shared/evidence.js';
+import { REF_MAP, refLink, refText } from '/shared/evidence.js';
 import { STATUS_LABEL, NUTRIENT_META, FOOD_MAP } from '/shared/foods.js';
 
 export function refSheet(id) {
@@ -11,6 +11,7 @@ export function refSheet(id) {
 }
 
 export function refDetail(r) {
+  const L = lang();
   return h('article', { class: 'ref' },
     h('h4', {}, r.title),
     h('p', { class: 'muted' }, `${r.authors} · `, h('em', {}, r.journal), ` · ${r.year}`),
@@ -19,10 +20,10 @@ export function refDetail(r) {
       pill(t(`lvl_${r.level}`), `lvl-${r.level}`),
       r.n ? pill(`n = ${fmt(r.n)}`) : null),
     h('dl', { class: 'ref-dl' },
-      h('dt', {}, t('studyDesign')), h('dd', {}, r.design),
-      h('dt', {}, t('mainFindings')), h('dd', {}, r.findings),
-      h('dt', {}, t('strengths')), h('dd', {}, r.strengths),
-      h('dt', {}, t('limitations')), h('dd', {}, r.limitations),
+      h('dt', {}, t('studyDesign')), h('dd', {}, refText(r, 'design', L)),
+      h('dt', {}, t('mainFindings')), h('dd', {}, refText(r, 'findings', L)),
+      h('dt', {}, t('strengths')), h('dd', {}, refText(r, 'strengths', L)),
+      h('dt', {}, t('limitations')), h('dd', {}, refText(r, 'limitations', L)),
       h('dt', {}, t('causalNote')), h('dd', {}, t(`infExplain_${r.inference}`))),
     h('a', { class: 'btn ghost small', href: refLink(r), target: '_blank', rel: 'noopener noreferrer' }, r.doi ? `DOI: ${r.doi}` : t('openSource'), ' ↗'));
 }
