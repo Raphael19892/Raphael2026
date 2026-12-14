@@ -16,7 +16,7 @@ import { FOOD_MAP } from './foods.js';
 import { addLangs } from './i18n/content.js';
 import { msg, msgIn, quoted, joinT } from './i18n/msg.js';
 import { PURPOSES } from './i18n/purposes.js';
-import { translateIngredient } from './i18n/ingredients.js';
+import { translateIngredient, LIST_HEADER } from './i18n/ingredients.js';
 
 export const INSUFFICIENT = {
   he: 'לא ניתן לקבוע סיווג NOVA באופן אמין על סמך המידע הזמין.',
@@ -118,13 +118,15 @@ export const purposeT = (p) => (p ? { en: p, he: he(p), ...PURPOSES[p] } : null)
 // "Non-hydrogenated" says the fat was NOT hydrogenated (Hebrew, French, Spanish, Russian, Arabic forms too).
 const NOT_HYDROGENATED = /\b(non|not|un)[- ]?hydrogenated\b|(לא|שאינו|שאינה|שאינם) מוקש(ה|ים|ות)?|non[- ]hydrogéné(e|s|es)?|no hidrogenad[oa]s?|sin hidrogenar|не ?гидрогенизированн[а-я]*|غير مهدرج[ةه]?/g;
 
+// A list heading left at the start of a part ("ingredients flour" once the colon is gone), in all six languages.
+const PART_HEADING = new RegExp(`^(?:${LIST_HEADER})\\s+`);
 const clean = (s) => s.toLowerCase()
   .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
   // E-numbers as labels write them: "E 471" as its own item, "E-471", and Russian labels' Cyrillic "Е471".
   .replace(/^[eе][\s-]?(?=\d{3,4}[a-z]?\b)/, 'e').replace(/(^|[^a-zа-я])[eе]-?(?=\d{3,4}[a-z]?\b)/g, '$1e')
   .replace(/[*•]/g, '')
   .replace(NOT_HYDROGENATED, '')
-  .replace(/^(ingredients?|רכיבים|מרכיבים)\s+/, '')
+  .replace(PART_HEADING, '')
   .replace(/\b(organic|אורגני(ת|ים)?)\b/g, '').replace(/\s+/g, ' ').trim();
 
 function classifyText(s) {

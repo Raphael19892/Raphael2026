@@ -23,9 +23,12 @@ export function normalizeOff(p, barcode) {
   };
   const ingredientsText = p.ingredients_text_en || p.ingredients_text || p.ingredients_text_he || '';
   const analysis = analyzeIngredients(ingredientsText);
-  if (per100.addedSugar == null && analysis.addedSugars.length === 0 && ingredientsText) per100.addedSugar = 0;
+  const assessed = ingredientsText ? assessNova(ingredientsText) : null;
+  // "0 g added sugar" only when every ingredient was recognised: a list in a language the app cannot read, or with an
+  // unknown sweetener, must not look sugar-free.
+  if (per100.addedSugar == null && analysis.addedSugars.length === 0 && assessed?.counts?.unknown === 0) per100.addedSugar = 0;
   const offNova = num(p.nova_group);
-  const own = ingredientsText ? assessNova(ingredientsText).group : null;
+  const own = assessed ? assessed.group : null;
   return {
     id: `off:${barcode}`, barcode, source: 'openfoodfacts', status: 'label-declared',
     name: { en: p.product_name_en || p.product_name || p.generic_name || barcode, he: p.product_name_he || p.product_name || p.product_name_en || barcode },

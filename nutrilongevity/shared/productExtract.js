@@ -2,6 +2,7 @@
 // The AI (or the heuristic parser) may only report what the source actually contains; unit conversions
 // (kJ→kcal, salt↔sodium, per-serving→per-100 g) are done here in code and labelled "calculated".
 import { msg } from './i18n/msg.js';
+import { LIST_HEADER } from './i18n/ingredients.js';
 
 const KEYS = ['kcal', 'protein', 'carbs', 'sugars', 'addedSugar', 'fat', 'satFat', 'fiber', 'sodium'];
 const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.').replace(/[^\d.\-]/g, '')); return Number.isFinite(n) ? n : null; };
@@ -28,7 +29,7 @@ export function parseHtml(html) {
   return { jsonld: products, meta, title, lang, text };
 }
 
-const KEYWORDS = /(ingredient|רכיבים|מרכיבים|nutrition|ערכים תזונתיים|סימון תזונתי|energy|אנרגיה|kcal|קלוריות|calories|allergen|אלרגנים|serving|מנה|per 100|ל-?100|100 ?(g|ml|גרם|מ"ל))/i;
+const KEYWORDS = /(ingredient|ingr[ée]dient|ingrediente|состав|المكونات|مكونات|רכיבים|מרכיבים|nutrition|nutricional|пищевая ценность|энергетическая ценность|الغذائية|ערכים תזונתיים|סימון תזונתי|energy|[ée]nergie|energ[íi]a|энерг|الطاقة|אנרגיה|kcal|ккал|سعرة|קלוריות|calories|allergen|allerg[èe]ne|al[ée]rgeno|аллерген|مسببات الحساسية|אלרגנים|serving|portion|porci[óo]n|порци|حصة|מנה|per 100|pour 100|por 100|на 100|в 100|لكل 100|ל-?100|100 ?(g|ml|г|мл|غ|مل|גרם|מ"ל))/i;
 /** Keep the parts of the page text that matter (around ingredient/nutrition keywords), capped in size. */
 export function focusText(text, max = 24000) {
   if (text.length <= max) return text;
@@ -40,19 +41,45 @@ export function focusText(text, max = 24000) {
 }
 
 // ── Heuristic extraction (no AI) ────────────────────────────────────────
+// Label words in English, Hebrew, French, Spanish, Russian and Arabic. A value counts only when it follows its own
+// word; "fat" and "salt" must also start a cell, line or list item, so "saturated fat" or "salted" never count.
+const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
+const GAP = String.raw`[^\n\d]{0,20}`;
+const ITEM = String.raw`(?:^|[\n|,;:(،؛])\s*`;
+const KJ = String.raw`(?:kj|кдж|كيلو ?جول)`;
+const KCAL = String.raw`(?:kcal|ккал|كيلو ?كالوري|سعرة(?: حرارية)?|سعرات(?: حرارية)?)`;
+const ENERGY = String.raw`(?:energy|[ée]nergie|energ[íi]a|valor energ[ée]tico|calories|энергетическая ценность|калорийность|энерги[яи]|الطاقة|السعرات(?: الحرارية)?)`;
+const R = (src) => new RegExp(src, 'i');
 const NUTRI_RE = [
-  ['kcal', /(?:energy|energie|calories|אנרגיה|קלוריות)[^\n\d]{0,40}?(?:(\d+(?:[.,]\d+)?)\s*kj[^\n\d]{0,8})?(\d+(?:[.,]\d+)?)\s*(?:kcal|קק"ל|קלוריות)/i],
+  ['kcal', R(String.raw`(?:${ENERGY}|אנרגיה|קלוריות)[^\n\d]{0,40}?(?:${NUM}\s*${KJ}[^\n\d]{0,8})?${NUM}\s*(?:${KCAL}|קק"ל|קלוריות)`)],
   ['kcalHe', /(?:אנרגיה|קלוריות)\s*\(?\s*(?:קלוריות|קק"ל|kcal)?\s*\)?[^\n\d]{0,12}(\d+(?:[.,]\d+)?)/i],
-  ['satFat', /(?:saturat\w*|of which saturates|שומן רווי|חומצות שומן רוויות|מתוכם שומן רווי|מתוכן שומן רווי)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['fat', /(?:^|\n|\|)\s*(?:total fat|fat|שומנים|שומן)(?!\s*רווי)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['sugars', /(?:of which sugars|sugars|סוכרים|מתוכן סוכרים|מתוכם סוכרים)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['addedSugar', /(?:added sugars?|סוכר מוסף|סוכרים מוספים)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['carbs', /(?:carbohydrates?|פחמימות)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['fiber', /(?:fib(?:re|er)|dietary fib(?:re|er)|סיבים תזונתיים|סיבים)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['protein', /(?:proteins?|חלבונים|חלבון)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
-  ['sodium', /(?:sodium|נתרן)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)\s*(mg|g|מ"ג|מג|גרם)?/i],
-  ['salt', /(?:^|\n|\|)\s*(?:salt|מלח)[^\n\d]{0,20}(\d+(?:[.,]\d+)?)/i],
+  // The unit before the number: "ккал: 260", "(سعرة حرارية) 250", "(kcal) 250". Never a kJ value, and never after
+  // a heading that names both units ("(kJ/kcal) 1850/441"), where the first number is kJ.
+  ['kcalUnitFirst', R(String.raw`${ENERGY}(?:(?!${KJ})[^\n\d]){0,40}?${KCAL}\s*\)?\s*[:\-–]?\s*${NUM}(?![\d.,]|\s*${KJ})`)],
+  ['satFat', R(String.raw`(?:saturat\w*|of which saturates|satur[ée]s|saturad[oa]s|насыщенн[а-яё]*(?:\s+жирн[а-яё]*\s+кислот[а-яё]*|\s+жир[а-яё]*)?|(?:ال)?دهون (?:ال)?مشبعة|שומן רווי|חומצות שומן רוויות|מתוכם שומן רווי|מתוכן שומן רווי)${GAP}${NUM}`)],
+  ['fat', R(String.raw`${ITEM}(?:total fat|fat|mati[èe]res grasses|lipides|grasas(?: totales)?|l[íi]pidos|жиры|жир(?![а-яё])|(?:ال)?دهون(?: الكلية)?|שומנים|שומן)(?!\s*(?:רווי|satur|(?:ال)?مشبع))${GAP}${NUM}`)],
+  ['sugars', R(String.raw`(?:of which sugars|sugars|sucres|az[úu]cares|сахара|сахар(?:ов)?(?![а-яё])|(?:ال)?سكريات|סוכרים|מתוכן סוכרים|מתוכם סוכרים)(?!\s*(?:ajout|a[ñn]adid|(?:ال)?مضاف))${GAP}${NUM}`)],
+  ['addedSugar', R(String.raw`(?:added sugars?|sucres ajout[ée]s|az[úu]cares a[ñn]adidos|добавленн[а-яё]* сахар[а-яё]*|(?:ال)?سكريات (?:ال)?مضافة|سكر مضاف|סוכר מוסף|סוכרים מוספים)${GAP}${NUM}`)],
+  ['carbs', R(String.raw`(?:carbohydrates?|glucides|hidratos de carbono|carbohidratos|углевод[а-яё]*|(?:ال)?كربوهيدرات|פחמימות)${GAP}${NUM}`)],
+  ['fiber', R(String.raw`(?:fib(?:re|er)|dietary fib(?:re|er)|fibras?|пищев[а-яё]* волокн[а-яё]*|клетчатк[а-яё]*|(?:ال)?[أا]لياف|סיבים תזונתיים|סיבים)${GAP}${NUM}`)],
+  ['protein', R(String.raw`(?:proteins?|prot[ée]ines?|prote[íi]nas?|белк[а-яё]*|белок|(?:ال)?بروتين(?:ات)?|חלבונים|חלבון)${GAP}${NUM}`)],
+  ['sodium', R(String.raw`(?:sodium|sodio|натри[йя]|(?:ال)?صوديوم|נתרן)${GAP}${NUM}\s*(mg|g|мг|г|ملغ|مغ|ملجم|غ|جم|מ"ג|מג|גרם)?`)],
+  ['salt', R(String.raw`${ITEM}(?:salt|sel|sal|сол[ьи]|(?:ال)?ملح|מלח)(?![a-zà-ÿа-яё؀-ۿ])${GAP}${NUM}`)],
 ];
+// Where an ingredient list ends: the next section of the label.
+const SECTION = [
+  'nutrition', 'ערכים תזונתיים', 'סימון תזונתי', 'allergen', 'אלרגנים', 'may contain', 'עלול להכיל', 'storage', 'אחסון', 'best before',
+  'valeurs? nutritionnelles?', 'informations? nutritionnelles?', 'd[ée]claration nutritionnelle', 'allerg[èe]nes?', 'peut contenir', 'traces? [ée]ventuelles?', '[àa] conserver', 'conditions de conservation', '[àa] consommer',
+  'informaci[óo]n nutricional', 'valor(?:es)? nutricional(?:es)?', 'al[ée]rgenos?', 'puede contener', 'conservar', 'condiciones de conservaci[óo]n', 'consumir preferentemente',
+  'пищевая ценность', 'энергетическая ценность', 'может содержать', 'хранить', 'условия хранения', 'срок годности', 'годен до',
+  'القيم(?:ة)? الغذائية', '(?:ال)?معلومات (?:ال)?غذائية', 'الحقائق الغذائية', 'قد يحتوي', 'يحفظ', 'تاريخ الانتهاء',
+].join('|');
+const NEXT = `(?:${SECTION}|${LIST_HEADER})`;
+// The list ends at a line or cell that opens the next section, or at ". Nutrition…" on one pasted line.
+const ING_RE = R(String.raw`(?:${LIST_HEADER})\s*[:：]\s*([\s\S]{2,1500}?)(?=[.;]?\s*\n\s*(?:${NEXT}|$)|[.;]\s+${NEXT}|\s+\|\s*${NEXT}|[.;]?\s*$)`);
+const NUTRI_HEAD = R(String.raw`(?:nutrition|ערכים תזונתיים|סימון תזונתי|informaci[óo]n nutricional|valor(?:es)? nutricional(?:es)?|пищевая ценность|энергетическая ценность|القيم(?:ة)? الغذائية|(?:ال)?معلومات (?:ال)?غذائية|الحقائق الغذائية)[\s\S]{0,1500}`);
+// Arabic-Indic and Persian digits, and the Arabic decimal and thousands signs.
+const westernDigits = (t) => t.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/٫/g, '.').replace(/٬/g, '');
 
 function jsonldNutrition(prod) {
   const n = prod?.nutrition;
@@ -65,24 +92,26 @@ function jsonldNutrition(prod) {
   };
 }
 
-export function heuristicExtract({ text = '', jsonld = [], meta = {}, title = '' }) {
+export function heuristicExtract({ text: raw = '', jsonld = [], meta = {}, title = '' }) {
+  const text = westernDigits(String(raw));
   const prod = jsonld[0] || null;
   const brand = typeof prod?.brand === 'string' ? prod.brand : prod?.brand?.name || meta['product:brand'] || null;
   const name = prod?.name || meta['og:title'] || title || null;
-  const ingM = text.match(/(?:ingredients|רכיבים|מרכיבים)\s*[:：]\s*([\s\S]{2,1500}?)(?=\n\s*(?:nutrition|ערכים תזונתיים|סימון תזונתי|allergen|אלרגנים|may contain|עלול להכיל|storage|אחסון|best before|ingredients|$)|$)/i);
-  const ingredientsText = (prod?.ingredients || ingM?.[1] || '').toString().replace(/\s+/g, ' ').trim() || null;
+  const ingM = text.match(ING_RE);
+  const ingredientsText = (prod?.ingredients || ingM?.[1] || '').toString().replace(/\s+/g, ' ').trim().replace(/[\s.;,]+$/, '') || null;
   const jl = jsonldNutrition(prod);
   let values = jl?.values || {};
   let basis = jl?.basis || 'unknown';
   if (!jl) {
-    const zone = text.match(/(?:nutrition|ערכים תזונתיים|סימון תזונתי|nutritional)[\s\S]{0,1500}/i)?.[0] || '';
+    const zone = text.match(NUTRI_HEAD)?.[0] || '';
     if (zone) {
-      basis = /100\s*(ml|מ"ל|מל)/i.test(zone) ? 'per100ml' : /100\s*(g|גרם|gr)/i.test(zone) ? 'per100g' : 'unknown';
+      // "مل" is ml but "ملغ"/"ملجم" is mg.
+      basis = /100\s*(ml|מ"ל|מל|мл|مل(?!غ|ج))/i.test(zone) ? 'per100ml' : /100\s*(g|גרם|gr|г|غ|جم|جرام)/i.test(zone) ? 'per100g' : 'unknown';
       for (const [k, re] of NUTRI_RE) {
         const m = zone.match(re); if (!m) continue;
         if (k === 'kcal') values.kcal = num(m[2]);
-        else if (k === 'kcalHe') values.kcal ??= num(m[1]);
-        else if (k === 'sodium') values.sodium = m[2] && /^(g|גרם)$/.test(m[2]) ? num(m[1]) * 1000 : num(m[1]);
+        else if (k === 'kcalHe' || k === 'kcalUnitFirst') values.kcal ??= num(m[1]);
+        else if (k === 'sodium') values.sodium = m[2] && /^(g|г|غ|جم|גרם)$/i.test(m[2]) ? num(m[1]) * 1000 : num(m[1]);
         else values[k] ??= num(m[1]);
       }
     }

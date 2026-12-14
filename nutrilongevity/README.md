@@ -1,6 +1,6 @@
 # NutriLongevity AI
 
-An evidence-based nutrition app that builds and improves personalised meal plans for healthy ageing, heart and metabolic health, gut health and diet quality. It runs as a mobile-first installable web app (PWA), in English and Hebrew (full RTL), with light and dark themes.
+An evidence-based nutrition app that builds and improves personalised meal plans for healthy ageing, heart and metabolic health, gut health and diet quality. It runs as a mobile-first installable web app (PWA) in six languages (English, Hebrew, Arabic, Russian, French and Spanish, with right-to-left layout for Hebrew and Arabic), with light and dark themes.
 
 > NutriLongevity AI gives general nutrition information. It does not diagnose or treat any condition and does not replace a physician or registered dietitian.
 
@@ -38,7 +38,7 @@ Not available there: barcode lookup (no camera access, and Open Food Facts can't
 
 ## AI Food Analyzer (core feature)
 
-Describe what you ate in Hebrew or English, for example "I ate two slices of pizza and drank a Coca-Cola" or "אכלתי שתי פרוסות לחם מלא עם אבוקדו וחביתה". You can also add a photo.
+Describe what you ate in any of the six app languages, for example "I ate two slices of pizza and drank a Coca-Cola" or "אכלתי שתי פרוסות לחם מלא עם אבוקדו וחביתה". You can also add a photo.
 
 1. **Recognition.** Claude maps each food to the reference database and estimates amounts, using a JSON schema for the output (`shared/assistant.js`). It splits home-made dishes into their ingredients and adds frying oil. Foods outside the database get an estimate per 100 g, labelled **AI estimate**. Without AI, `shared/mealParser.js` recognises about 120 foods by their Hebrew/English names, including Hebrew prefixes, number words ("שתי", "half a"), units and cooking words. It also reports any part of the description it couldn't recognise.
 2. **Amounts.** Every amount is marked as stated or assumed. Assumed amounts that matter come with one-tap options.
@@ -77,7 +77,7 @@ Screen: **More → Weekly menu builder** (also a card on Home and a button on "M
   - Diet, allergies and medical conditions are always respected. Coeliac disease excludes gluten, and other conditions apply their own exclusions.
   - Kosher (no meat and dairy in one meal) only if the person chose it in their profile.
 - **Personal rules are optional and saved on the profile (`menuRules`):** excluded food groups, daily groups, fibre range, kosher, simple preparation and favourite foods. The screen says which rules are in use and offers "Back to profile defaults". Menu rules are stored only when the user saves them.
-- **Optional special requests** in free text (Shabbat, an event day, "without broccoli", "more tahini"). Read by the AI when a key is set, otherwise by rules (Hebrew and English).
+- **Optional special requests** in free text (Shabbat, an event day, "without broccoli", "more tahini"). Read by the AI when a key is set, otherwise by rules (all six languages).
 - **Output:** 7 days × 4 meals with one alternative per meal, a daily fibre estimate from the food database, the weekly plant count, and a shopping list by department.
 - **QA before showing:** no excluded food, fibre in range every day, required groups every day, every shopping item used, and kosher when chosen. A failed check is shown, never hidden.
 - **Population tests (`test/population.test.js`):** 17 profiles cover sex, ages 30–75, small and large energy needs, omnivore, pescatarian, vegetarian and vegan, tree-nut, peanut, sesame, milk, egg and soy allergies, coeliac disease, pregnancy and kosher. No one is served an excluded food. At least 90% of menus (currently 136/136) pass every check.
@@ -91,20 +91,21 @@ Screen: **More → Weekly menu builder** (also a card on Home and a button on "M
 
 ## Food recognition
 
-`shared/mealParser.js` matches free text (Hebrew and English) to the food database. A wrong match is treated as worse than no match:
+`shared/mealParser.js` matches free text in all six languages to the food database. A wrong match is treated as worse than no match:
 - Compound names made of other foods' words (rice milk, apple juice, milk chocolate, white cheese) stay unrecognised and are reported.
 - Generic words (juice, cheese, diet) are not aliases.
 - Every unrecognised word between foods is reported.
 - Cooking words stay with their own food (Hebrew after the noun, English before it).
 
 `test/corpus.test.js` checks 182 everyday phrases: 182/182 correct with 0 wrong matches (before: 87%, 21 wrong matches).
+`test/intl-parser.test.js` does the same in French, Spanish, Russian and Arabic (159–165 scored phrases each). It requires at least 95% exact matches and no wrong match; all four are currently at 100%.
 
 ## Product & Link Intelligence
 
 Paste up to four product links (manufacturer pages, supermarkets, online grocers, label images or PDF specifications) from the **Product link** card on Home. You can also upload a label photo or paste the label text.
 
 - **Reading.** `server/productFetch.js` fetches the page safely: http(s) only, and every hostname and redirect hop must resolve to a public IP address. Limits: 5 redirects, 12 s, 4 MB. The app records the final URL, HTTP status and retrieval time. If a page can't be read, the result says so and asks for a label photo or the pasted ingredient list. It never pretends to have read the page.
-- **Extraction** (`shared/productExtract.js`). Claude copies the ingredients and nutrition table verbatim from the retrieved content, using a JSON schema, and returns null for anything absent. Without AI, a heuristic reader handles JSON-LD and Hebrew/English nutrition tables. Unit conversions (kJ→kcal, salt→sodium, per serving→per 100 g) are done in code and labelled **Calculated**. Every value shows its provenance: Label, Calculated, Estimated or Interpretation.
+- **Extraction** (`shared/productExtract.js`). Claude copies the ingredients and nutrition table verbatim from the retrieved content, using a JSON schema, and returns null for anything absent. Without AI, a heuristic reader handles JSON-LD and label text in all six languages: the ingredient list, which ends where the next label section starts, and the nutrition table. Unit conversions (kJ→kcal, salt→sodium, per serving→per 100 g) are done in code and labelled **Calculated**. Every value shows its provenance: Label, Calculated, Estimated or Interpretation.
 - **NOVA** (`shared/novaAssess.js`). The group is assessed only from the actual ingredient list, never from the name, brand or category. Each ingredient is classified by purpose:
   - preservatives, antioxidants, acidity regulators, fortificants and processing aids are not ultra-processing markers;
   - cosmetic additives and industrial substances are, weighed by strength;
@@ -115,6 +116,30 @@ Paste up to four product links (manufacturer pages, supermarkets, online grocers
 - **Advantages, disadvantages, better alternatives, verification and comparison.** Advantages and disadvantages come with references. When a barcode is found, values are checked against Open Food Facts as a supplementary source. For 2–4 products, the comparison is weighted for your health goals.
 
 On the claude.ai page, links can't be opened, because the sandbox blocks other websites. The page says so and offers label photos (read by Claude) or pasted text instead.
+
+## Languages
+
+The app runs in English, Hebrew, Arabic, Russian, French and Spanish. It starts in the browser's language when that is one of the six, otherwise English. You can change it from the globe button in the header or in Profile settings. Hebrew and Arabic switch the whole layout to right-to-left. Numbers use Western digits in every language.
+
+**What is translated**
+- The interface, food and meal names, household measures (cup, slice), weekdays and safety messages: `public/js/i18n.js` (English and Hebrew), `public/js/i18n/{ar,ru,fr,es}.js` and `shared/i18n/content.*.js`.
+- Offline answers, NOVA explanations and the research agent's messages: `shared/i18n/msg.*.js`.
+- The design, findings, strengths and limitations of the 40 library studies: `shared/i18n/evidence.*.js`. Titles, authors and journals stay as published. The translations keep every number and every "associated with" of the English text (`test/evidence-i18n.test.js`).
+
+**Answers in the language of the question.** With the AI connected, Claude answers in the language you wrote in. Offline, rule-based answers do the same in all six languages.
+
+**Reading meals and labels**
+- Meals typed in any of the six languages are recognised (see Food recognition).
+- Without the AI, pasted label text is read in all six languages: the list heading ("Ingrédients :", "Состав:", "المكونات:"), the end of the list, and the nutrition table, including Arabic-Indic digits (`test/label-intl.test.js`).
+- Added sugar is shown as 0 g only when every ingredient was recognised, so a list the app cannot fully read never looks sugar-free.
+- NOVA reads ingredient lists in all six languages. French, Spanish, Russian and Arabic ingredients are read word by word into English (`shared/i18n/ingredients.js`) and then classified like an English list.
+- A label in any other language, German for example, is not guessed. The result says the NOVA group cannot be determined reliably, and explains why.
+
+**What stays in English**
+- PubMed abstracts. Without the AI, the research agent quotes PubMed findings in English and its summary says so. With the AI connected, the summary is written in your language.
+- AI prompts and the claim checks read only the English originals, so a translation cannot change what is checked.
+
+`test/i18n.test.js` fails if any interface key is missing in a language or loses a `{placeholder}`. `test/i18n-msg.test.js`, `test/ai-lang.test.js`, `test/nova-intl.test.js`, `test/label-intl.test.js` and `test/evidence-i18n.test.js` cover the messages, the answer language, NOVA, label reading and the study texts.
 
 ## Features
 
@@ -185,8 +210,10 @@ nutrilongevity/
     nova.js        ingredient/NOVA analysis, NRF density, comparison
     analysis.js    weekly analysis & optimisation signals
     evidence.js    references, frameworks, gut topics
+    langs.js       the six languages: names, direction, number and date formats
+    i18n/          translations: messages, content, meal-word aliases, ingredient words, study texts
   server/        node:http API, SQLite (node:sqlite), auth, Open Food Facts/FDC, Claude
-  public/        PWA: vanilla JS views, SVG charts, i18n (en/he), service worker
+  public/        PWA: vanilla JS views, SVG charts, interface strings in six languages, service worker
   scripts/       verify-refs.mjs, sync-usda.mjs
   test/          node:test unit + API integration tests
 ```
@@ -199,3 +226,6 @@ There is no build step. The browser imports `/shared/*.js` directly, so calculat
 - Meal images are illustrated plates made from ingredient emoji. No stock food photography is bundled.
 - Open Food Facts coverage of Israeli products varies, and product data quality depends on whoever contributed it.
 - The planner builds menus from curated templates, so variety is limited to 39 meals before ingredient swaps.
+- Ingredient labels are read only in the six app languages. Any other language gives "cannot be determined" for NOVA.
+- Without the AI, research-agent findings from PubMed are shown in English. Library studies are translated.
+- Nutrient units are shown as international symbols (g, mg, kcal) in every language.

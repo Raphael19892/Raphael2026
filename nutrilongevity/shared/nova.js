@@ -1,7 +1,7 @@
 // NutriLongevity AI — ingredient analysis, NOVA estimation, added-sugar detection, nutrient density
 // and product comparison. Rule-based and transparent: every conclusion lists the matched ingredients.
 
-import { translateIngredient } from './i18n/ingredients.js';
+import { translateIngredient, LIST_HEADER, stripListHeader } from './i18n/ingredients.js';
 
 // Markers of ultra-processing per Monteiro et al. 2019 (industrial ingredients + cosmetic additives).
 const UPF_MARKERS = [
@@ -25,16 +25,21 @@ const UPF_MARKERS = [
 const ADDED_SUGARS = [
   /\bsugar\b/, /cane sugar|brown sugar|raw sugar|coconut sugar|beet sugar|icing sugar|caster sugar/, /sucrose/, /glucose/, /fructose/, /dextrose/, /maltose/,
   /syrup/, /honey/, /agave/, /molasses|treacle/, /fruit juice concentrate|juice concentrate|concentrated (apple|grape) juice/, /invert/, /malt extract|barley malt/, /date syrup|silan/,
+  // Hebrew label words, as in the NOVA lexicon (novaAssess.js): sugar but not sucralose, glucose, fructose, dextrose,
+  // maltose, any syrup, honey, silan, agave, molasses, juice concentrate, malt extract.
+  /סוכר(?!לוז)/, /גלוקוז/, /פרוקטוז/, /דקסטרוז/, /מלטוז/, /סירופ/, /דבש/, /סילאן/, /אגבה/, /מולסה/, /מיץ[^,]*מרוכז|תרכיז (?:מיץ|פירות)|רכז (?:מיץ|פירות)/, /תמצית (?:לתת|מאלט)|לתת שעורה/,
 ];
 
 const PRESERVATIVES = [/sorbate|e20[0-3]/, /benzoate|e21[0-3]/, /nitrite|nitrate|e25[0-2]/, /sulphite|sulfite|e22[0-8]/, /propionate|e28[0-3]/, /bha|bht|e32[01]/];
 
+// A heading ending a part with its colon, as on a label that starts a new section on its own line.
+const PART_HEADER = new RegExp(`^\\s*(?:${LIST_HEADER})\\s*[:：]\\s*`, 'i');
 export function splitIngredients(text = '') {
-  return String(text).toLowerCase()
+  return stripListHeader(String(text)).toLowerCase()
     .replace(/(\d),(\d)/g, '$1.$2') // decimal comma: "cacao 7,4%"
     .replace(/\([^)]*\)/g, (m) => `, ${m.slice(1, -1)}`) // flatten parenthetical sub-ingredients
     .split(/[,;•·\n،؛]|\band\b(?=\s+(?!di-?glycerid)[a-z]{3,}\s*[,;])/) // Arabic comma and semicolon too; "mono- and diglycerides" stays whole
-    .map((s) => s.replace(/[\d.]+\s*[%٪]/g, '').replace(/[*_:]/g, '').trim())
+    .map((s) => s.replace(PART_HEADER, '').replace(/[\d.]+\s*[%٪]/g, '').replace(/[*_:]/g, '').trim())
     .filter((s) => s.length > 1);
 }
 
@@ -50,7 +55,7 @@ export function analyzeIngredients(text = '') {
     const hits = parts.filter(test(re));
     if (hits.length) upfMarkers.push({ label, matches: [...new Set(hits)].slice(0, 4) });
   }
-  const addedSugars = [...new Set(parts.filter((p) => ADDED_SUGARS.some((re) => re.test(read.get(p))) && !/sugar[-\s]?free|no added sugar|sugars? \d/.test(p)))];
+  const addedSugars = [...new Set(parts.filter((p) => ADDED_SUGARS.some((re) => re.test(read.get(p))) && !/sugar[-\s]?free|no added sugar|sugars? \d|ללא (?:תוספת )?סוכר|סוכרים? \d/.test(p)))];
   const preservatives = [...new Set(parts.filter((p) => PRESERVATIVES.some((re) => re.test(read.get(p)))))];
   const hasSalt = parts.some(test(/\bsalt\b|sodium chloride|sea salt/));
   const hasOil = parts.some(test(/\boil\b|butter|fat\b/));

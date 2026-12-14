@@ -21,6 +21,7 @@ import { msg, msgIn } from '../shared/i18n/msg.js';
 import { requestsPrompt, parseRequestsRules } from '../shared/menuBuilder.js';
 import { searcherPrompt, verifierPrompt, writerPrompt, localCandidates, rulePick, ruleVerify, ruleWrite, exclusionsOf } from '../shared/researchAgent.js';
 import { productPrompt, buildRecord, heuristicExtract } from '../shared/productExtract.js';
+import { hasListHeader } from '../shared/i18n/ingredients.js';
 import { analyzeMeal } from '../shared/mealScore.js';
 
 // ── Capabilities ───────────────────────────────────────────────────────
@@ -248,7 +249,7 @@ async function handle(method, url, body = {}) {
     if (caps.sample) {
       try { const x = await caps.sample.json(productPrompt({ kind: 'text', content: text }) + shape, { cache: false }); return { ok: true, record: buildRecord(x, source, 'ai'), access: { ok: true, ...source } }; } catch (e) { try { aiError(e); } catch { /* fall back */ } }
     }
-    return { ok: true, record: buildRecord(heuristicExtract({ text: /רכיבים|ingredients/i.test(text) ? text : `Ingredients: ${text}` }), source, 'heuristic'), access: { ok: true, ...source } };
+    return { ok: true, record: buildRecord(heuristicExtract({ text: hasListHeader(text) ? text : `Ingredients: ${text}` }), source, 'heuristic'), access: { ok: true, ...source } };
   }
   // Research agent on this page: no web access, so the curated library is the search corpus and every
   // link is reported as not opened live. Claude (sample) plays the three roles when available.
@@ -326,8 +327,11 @@ async function handle(method, url, body = {}) {
     try { label = await caps.sample.json(LABEL_PROMPT, { images: [b64ToBlob(body.imageBase64, body.mediaType)], cache: false }); } catch (e) { aiError(e); fail(503, 'Reading label photos is not available here. Enter the label manually below.'); }
     const per100 = label?.per100 || {};
     const analysis = analyzeIngredients(label?.ingredientsText || '');
-    if (per100.addedSugar == null && label?.ingredientsText && !analysis.addedSugars.length) per100.addedSugar = 0;
-    return { product: { id: `label:${Date.now()}`, name: label?.productName ? { en: label.productName, he: label.productName } : msg('pe_scannedLabel'), per100, ingredientsText: label?.ingredientsText || '', analysis, nova: assessNova(label?.ingredientsText || '').group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label?.basis, notes: label?.confidenceNotes || '', density: nutrientDensity(per100), highIn: highIn(per100) } };
+    const assessed = assessNova(label?.ingredientsText || '');
+    // "0 g added sugar" only when every ingredient was recognised: a list in a language the app cannot read, or with an
+    // unknown sweetener, must not look sugar-free.
+    if (per100.addedSugar == null && label?.ingredientsText && !analysis.addedSugars.length && assessed.counts?.unknown === 0) per100.addedSugar = 0;
+    return { product: { id: `label:${Date.now()}`, name: label?.productName ? { en: label.productName, he: label.productName } : msg('pe_scannedLabel'), per100, ingredientsText: label?.ingredientsText || '', analysis, nova: assessed.group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label?.basis, notes: label?.confidenceNotes || '', density: nutrientDensity(per100), highIn: highIn(per100) } };
   }
   if (p === '/api/saved-products' && method === 'GET') return { products: (await load('saved', { items: [] })).items };
   if (p === '/api/saved-products' && method === 'POST') { const s = await load('saved', { items: [] }); const item = { savedId: await nextId(), ...body.product }; delete item.analysis; s.items.push(item); s.items = s.items.slice(-50); await save('saved', s); return item; }

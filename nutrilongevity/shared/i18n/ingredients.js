@@ -647,6 +647,16 @@ const keyOf = (toks) => (toks.length && CYR.test(toks[0]) ? [...toks].sort() : t
 const DICT = new Map();
 const AR_WORDS = new Set();
 export const CONFLICTS = [];
+
+// ── Label sections ───────────────────────────────────────────────────────
+/** The heading that opens an ingredient list on a label, in the six app languages (a regex source). */
+export const LIST_HEADER = 'ingredients?|(?:liste des )?ingr[ée]dients?|(?:lista de )?ingredientes?|состав(?:\\s+продукта)?|ингредиенты|(?:ال)?مكوّ?نات|מרכיבים|רכיבים';
+const HEADER_WITH_COLON = new RegExp(`(?:^|[^a-zà-ÿа-яё\\u0590-\\u06ff])(?:${LIST_HEADER})\\s*[:：]`, 'i');
+const HEADER_AT_START = new RegExp(`^\\s*(?:${LIST_HEADER})(?:\\s*[:：]\\s*|\\s+)`, 'i');
+/** True when the text carries an ingredient-list heading with its colon ("Ingredients:", "Состав:", "المكونات:"). */
+export const hasListHeader = (text) => HEADER_WITH_COLON.test(String(text));
+/** The text without a list heading at its start. */
+export const stripListHeader = (text) => String(text).replace(HEADER_AT_START, '');
 let MAXN = 1;
 for (const [lang, list] of Object.entries(INGREDIENT_TERMS)) {
   for (const [terms, en] of list) {

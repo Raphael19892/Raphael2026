@@ -14,6 +14,7 @@ import { serverSteps } from './researchAgent.js';
 import { safeFetch, FetchError } from './productFetch.js';
 import { extractProductAI } from './ai.js';
 import { parseHtml, focusText, heuristicExtract, productPrompt, buildRecord } from '../shared/productExtract.js';
+import { hasListHeader } from '../shared/i18n/ingredients.js';
 import { computeTargets, CONDITIONS } from '../shared/engine.js';
 import { generatePlan } from '../shared/planner.js';
 import { analyzeWeek, dailySeries } from '../shared/analysis.js';
@@ -282,7 +283,7 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
       const text = String(body.text).slice(0, 20000);
       const source = { type: 'text', retrievedAt: now };
       rec = ai ? buildRecord(await extractProductAI([{ type: 'text', text: productPrompt({ kind: 'text', content: text }) }]), source, 'ai')
-        : buildRecord({ ...heuristicExtract({ text: /רכיבים|ingredients/i.test(text) ? text : `Ingredients: ${text}` }), notes: '' }, source, 'heuristic');
+        : buildRecord({ ...heuristicExtract({ text: hasListHeader(text) ? text : `Ingredients: ${text}` }), notes: '' }, source, 'heuristic');
     } else if (body.imageBase64 || body.pdfBase64) {
       if (!ai) throw new HttpError(503, 'Reading photos and PDFs needs the AI service. Paste the ingredient list instead.');
       const part = body.pdfBase64 ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: String(body.pdfBase64) } }
@@ -433,8 +434,11 @@ export function createApp({ dbFile = process.env.NL_DB || path.join(ROOT, 'data'
     const label = await readLabel(img, mediaType);
     const analysis = analyzeIngredients(label.ingredientsText || '');
     const per100 = label.per100 || {};
-    if (per100.addedSugar == null && label.ingredientsText && !analysis.addedSugars.length) per100.addedSugar = 0;
-    return { product: { id: `label:${Date.now()}`, name: label.productName ? { en: label.productName, he: label.productName } : msg('pe_scannedLabel'), per100, ingredientsText: label.ingredientsText, analysis, nova: assessNova(label.ingredientsText).group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label.basis, notes: label.confidenceNotes, density: nutrientDensity(per100), highIn: highIn(per100) } };
+    const assessed = assessNova(label.ingredientsText || '');
+    // "0 g added sugar" only when every ingredient was recognised: a list in a language the app cannot read, or with an
+    // unknown sweetener, must not look sugar-free.
+    if (per100.addedSugar == null && label.ingredientsText && !analysis.addedSugars.length && assessed.counts?.unknown === 0) per100.addedSugar = 0;
+    return { product: { id: `label:${Date.now()}`, name: label.productName ? { en: label.productName, he: label.productName } : msg('pe_scannedLabel'), per100, ingredientsText: label.ingredientsText, analysis, nova: assessed.group, novaSource: 'ingredients', status: 'ai-extracted', emoji: '🏷️', basis: label.basis, notes: label.confidenceNotes, density: nutrientDensity(per100), highIn: highIn(per100) } };
   });
   route('GET', '/api/saved-products', ({ user }) => ({ products: db.prepare('SELECT id, data FROM saved_products WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(user.id).map((r) => ({ savedId: r.id, ...j(r.data) })) }));
   route('POST', '/api/saved-products', ({ user, body }) => {
