@@ -63,6 +63,7 @@ function openMore() {
 }
 
 let renderToken = 0;
+let shownRoute = null;
 export async function render() {
   const token = ++renderToken;
   let route = (location.hash.replace(/^#\/?/, '').split('?')[0] || 'home');
@@ -70,12 +71,16 @@ export async function render() {
   if (!VIEWS[route]) route = 'home';
   if (!state.user && route !== 'auth') route = 'auth';
   else if (state.user && !state.profile && route !== 'onboarding' && route !== 'auth') route = 'onboarding';
+  // A new screen starts at its top; re-rendering the same screen (language switch, saved change) keeps the place.
+  const newScreen = route !== shownRoute;
+  shownRoute = route;
   document.documentElement.lang = lang();
   document.documentElement.dir = LANGS[lang()].dir;
   const app = document.getElementById('app');
   const view = h('main', { id: 'view', class: `view view-${route}`, tabindex: '-1' }, loading());
   const chrome = !['auth', 'onboarding'].includes(route);
   fill(app, ...(chrome ? [header(), view, nav(route)] : [h('div', { class: 'float-lang' }, langButton(render)), view]));
+  if (newScreen) window.scrollTo(0, 0);
   try {
     const mod = await VIEWS[route]();
     if (token !== renderToken) return;

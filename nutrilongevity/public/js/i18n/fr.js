@@ -366,6 +366,7 @@ export default {
   "menuAnother": "Créer une autre version",
   "menuDisclaimer": "Le menu n’est qu’une suggestion, pas un avis médical ou diététique. Les quantités et les fibres sont des estimations.",
   "navshort_menu": "Plan",
+  "navshort_dashboard": "Suivi",
   "onboardingProgress": "Progression de la configuration",
   "kosherPref": "Casher (pas de viande et de produits laitiers dans le même repas)",
   "menuKosherShort": "casher",
