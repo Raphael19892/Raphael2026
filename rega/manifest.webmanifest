@@ -1,0 +1,23 @@
+{
+  "name": "רגע",
+  "short_name": "רגע",
+  "description": "עוצרים לכמה נשימות לפני שגוללים באינסטגרם.",
+  "lang": "he",
+  "dir": "rtl",
+  "id": "./",
+  "start_url": "./#pause",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A2B31",
+  "theme_color": "#0E3B43",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "יש לי דחף עכשיו", "short_name": "דחף", "url": "./#surf" },
+    { "name": "המסך הראשי של רגע", "short_name": "בית", "url": "./#home" }
+  ]
+}
