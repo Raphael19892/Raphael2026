@@ -162,6 +162,9 @@ body.in-flow #tabs { display: none; }
 .band .meter { background: rgba(238, 244, 242, .18); }
 .band .meter > i { background: var(--foam); }
 .band .meter.over > i { background: var(--sun); }
+.pause .meter { background: rgba(238, 244, 242, .18); }
+.pause .meter > i { background: var(--foam); }
+.pause .meter.over > i { background: var(--sun); }
 .status { display: flex; gap: 14px; align-items: flex-start; }
 .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); flex: none; margin-top: 6px; }
 .dot.on { background: #3FB58F; }

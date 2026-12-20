@@ -5,7 +5,10 @@
   "description": "רגע — עוצרים רגע לפני שגוללים באינסטגרם",
   "scripts": {
     "test": "TZ=Asia/Jerusalem node --test test/*.test.js",
-    "serve": "python3 -m http.server 8080"
+    "serve": "python3 -m http.server 8080",
+    "e2e": "node test/e2e/app.e2e.js",
+    "icons": "node tools/icons.js",
+    "apk": "android/build.sh"
   },
   "license": "MIT"
 }

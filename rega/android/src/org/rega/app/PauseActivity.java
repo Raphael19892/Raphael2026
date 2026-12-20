@@ -2,6 +2,7 @@ package org.rega.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.webkit.ValueCallback;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -66,8 +67,17 @@ public final class PauseActivity extends WebHost {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (isLoaded()) js("window.Rega && Rega.flows ? Rega.flows.back() : 0");
-        else leave();
+        if (!isLoaded()) {
+            leave();
+            return;
+        }
+        // The page logs the choice and leaves through RegaNative.goHome(). If it can't, leave anyway.
+        js("(window.Rega && Rega.flows) ? (Rega.flows.back(), true) : false", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String handled) {
+                if (!"true".equals(handled)) leave();
+            }
+        });
     }
 
     /** Back to the phone's home screen. */
