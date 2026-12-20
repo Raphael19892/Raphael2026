@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0e1116" />
+<title>מעבדת עקומות אליפטיות</title>
+<meta name="claude:search" content="כלי לימוד בעברית לעקומות אליפטיות y² = x³ + ax + b: בדיקת תקינות העקומה, ספירת הנקודות בשדה סופי מול חסם האסה, וחיבור נקודות צעד אחר צעד עם המחשה על העקומה הממשית. מצב כהה, מותאם לטלפון. Elliptic curve explorer for learning finite-field point arithmetic.">
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #171b22;
+    --card2: #1f2530;
+    --line: #2b3240;
+    --text: #e8ecf2;
+    --muted: #9aa4b5;
+    --accent: #4fd1c5;
+    --accent-ink: #062521;
+    --p: #63b3ff;
+    --q: #ffa94d;
+    --r: #69db7c;
+    --bad: #ff6b6b;
+    --warn: #ffd43b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Rubik", "Assistant", Arial, sans-serif;
+    font-size: 17px; line-height: 1.55;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    padding: 18px 16px 6px;
+    padding-top: max(18px, env(safe-area-inset-top));
+  }
+  h1 { font-size: 1.35rem; margin: 0 0 6px; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  main { padding: 0 12px 120px; max-width: 720px; margin: 0 auto; }
+  .note {
+    background: #2a2410; border: 1px solid #5c4d12; color: #ffe8a3;
+    border-radius: var(--radius); padding: 10px 12px; font-size: .9rem; margin: 6px 0 12px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 14px;
+  }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 0; min-width: 0; }
+  label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+  input {
+    width: 100%; font-size: 1.15rem; padding: 12px; min-height: 52px;
+    background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    direction: ltr; text-align: center;
+  }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button {
+    font: inherit; font-size: 1.05rem; font-weight: 600; min-height: 52px; padding: 10px 14px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text);
+    cursor: pointer; touch-action: manipulation;
+  }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 100%; font-size: 1.15rem; }
+  button.small { min-height: 44px; font-size: .95rem; font-weight: 500; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips button { flex: 1 1 auto; }
+  .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+  .formula {
+    direction: ltr; text-align: left; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .95rem; background: #0b0e13; border-radius: 10px; padding: 8px 10px; margin: 6px 0;
+    overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .ok { color: var(--r); font-weight: 700; }
+  .bad { color: var(--bad); font-weight: 700; }
+  .status { border-radius: 12px; padding: 12px; margin-top: 12px; }
+  .status.good { background: #12301c; border: 1px solid #2b6b3d; }
+  .status.fail { background: #3a1416; border: 1px solid #7a2a2e; }
+  .big-num { font-size: 2.2rem; font-weight: 800; color: var(--accent); direction: ltr; display: inline-block; }
+  canvas { width: 100%; display: block; background: #0b0e13; border-radius: 12px; touch-action: manipulation; }
+  .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .steps li { position: relative; padding: 10px 44px 10px 0; border-top: 1px solid var(--line); counter-increment: s; }
+  .steps li:first-child { border-top: none; }
+  .steps li::before {
+    content: counter(s); position: absolute; right: 0; top: 10px; width: 32px; height: 32px; border-radius: 50%;
+    background: var(--card2); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700;
+  }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--accent); min-height: 36px; }
+  table { border-collapse: collapse; direction: ltr; margin: 6px 0; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; }
+  td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+  .pt-list { direction: ltr; display: flex; flex-wrap: wrap; gap: 6px; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; }
+  .pt-list span { background: var(--card2); border-radius: 8px; padding: 4px 8px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; margin-top: 8px; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 5px; vertical-align: middle; }
+  .seg { display: flex; gap: 0; }
+  .seg button { flex: 1; border-radius: 0; min-height: 48px; }
+  .seg button:first-child { border-start-start-radius: 12px; border-end-start-radius: 12px; }
+  .seg button:last-child { border-start-end-radius: 12px; border-end-end-radius: 12px; }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .pt-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .pt-box h3 { margin: 0 0 6px; font-size: 1rem; }
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px;
+    padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+    background: rgba(14,17,22,.96); border-top: 1px solid var(--line); backdrop-filter: blur(8px);
+  }
+  nav button { flex: 1; min-height: 60px; font-size: 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  nav button .ico { font-size: 1.3rem; line-height: 1; }
+  nav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>מעבדת עקומות אליפטיות</h1>
+  <div class="note">⚠️ <b>כלי לימוד בלבד.</b> כל החשבון כאן נכתב ידנית לצורך הדגמה, על מספרים קטנים. זה לא קוד הצפנה ואין להשתמש בו להצפנה אמיתית.</div>
+</header>
+
+<main>
+  <!-- ===================== טאב 1: העקומה ===================== -->
+  <section id="tab-curve">
+    <div class="card">
+      <h2>העקומה <span class="ltr">y² = x³ + ax + b</span></h2>
+      <div class="row">
+        <div><label for="in-a">a</label><input id="in-a" type="number" value="2" /></div>
+        <div><label for="in-b">b</label><input id="in-b" type="number" value="3" /></div>
+        <div><label for="in-p">p (ראשוני)</label><input id="in-p" type="number" inputmode="numeric" value="97" /></div>
+      </div>
+      <p class="muted" style="margin:10px 0 6px">דוגמאות מוכנות:</p>
+      <div class="chips" id="presets"></div>
+      <div style="margin-top:12px"><button class="primary" id="btn-check">בדוק את העקומה</button></div>
+      <div id="curve-result"></div>
+    </div>
+    <div class="card muted">
+      <b style="color:var(--text)">מה בודקים?</b><br>
+      עקומה אליפטית צריכה להיות "חלקה": בלי חוד ובלי נקודה שבה היא חוצה את עצמה. זה קורה בדיוק כשהדיסקרימיננטה
+      <span class="ltr">Δ = 4a³ + 27b²</span> שווה 0. מעל שדה סופי בודקים את זה מודולו p.
+      בנוסף p צריך להיות ראשוני (אחרת אין חילוק, ואין "שדה"), וגדול מ-3 (בשביל הצורה הזו של המשוואה).
+    </div>
+  </section>
+
+  <!-- ===================== טאב 2: נקודות ===================== -->
+  <section id="tab-points" class="hidden">
+    <div id="points-body"></div>
+  </section>
+
+  <!-- ===================== טאב 3: חיבור ===================== -->
+  <section id="tab-add" class="hidden">
+    <div id="add-blocked"></div>
+    <div id="add-body">
+      <div class="card">
+        <h2>חיבור נקודות בשדה הסופי</h2>
+        <div class="row">
+          <div class="pt-box">
+            <h3><span class="dot" style="background:var(--p)"></span>P</h3>
+            <div class="row" style="direction:ltr">
+              <div><label for="px">x</label><input id="px" type="number" inputmode="numeric" /></div>
+              <div><label for="py">y</label><input id="py" type="number" inputmode="numeric" /></div>
+            </div>
+          </div>
+          <div class="pt-box">
+            <h3><span class="dot" style="background:var(--q)"></span>Q</h3>
+            <div class="row" style="direction:ltr">
+              <div><label for="qx">x</label><input id="qx" type="number" inputmode="numeric" /></div>
+              <div><label for="qy">y</label><input id="qy" type="number" inputmode="numeric" /></div>
+            </div>
+          </div>
+        </div>
+        <div class="chips" style="margin-top:10px">
+          <button class="small" id="btn-rand">נקודות אקראיות</button>
+          <button class="small" id="btn-double">Q = P (הכפלה)</button>
+          <button class="small" id="btn-neg">Q = −P</button>
+        </div>
+        <div style="margin-top:10px"><button class="primary" id="btn-add">חשב P + Q</button></div>
+        <div id="add-result"></div>
+      </div>
+
+      <div class="card" id="grid-card">
+        <h2>הנקודות על הרשת</h2>
+        <p class="muted" style="margin-top:0">הקש על נקודה כדי לבחור אותה כ-<span id="grid-next">P</span>.</p>
+        <canvas id="grid-add"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--p)"></span>P</span>
+          <span><span class="dot" style="background:var(--q)"></span>Q</span>
+          <span><span class="dot" style="background:var(--r)"></span>P + Q</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>המחשה על העקומה הממשית</h2>
+        <p class="muted" style="margin-top:0">
+          בשדה סופי אי אפשר "לראות" קו ישר, אבל הנוסחאות באות מהגיאומטריה הזו בדיוק.
+          כאן אותה עקומה (עם a ו-b שהוזנו) מעל המספרים הממשיים. הקש על העקומה כדי לבחור את
+          <b id="real-next">P</b>, או הזן x ובחר למעלה/למטה.
+        </p>
+        <div id="real-blocked"></div>
+        <div id="real-body">
+          <canvas id="real-canvas"></canvas>
+          <div class="legend">
+            <span><span class="dot" style="background:var(--p)"></span>P</span>
+            <span><span class="dot" style="background:var(--q)"></span>Q</span>
+            <span><span class="dot" style="background:transparent;border:2px solid var(--warn)"></span><span class="ltr">−R</span> (חיתוך שלישי)</span>
+            <span><span class="dot" style="background:var(--r)"></span>R = P + Q</span>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <div class="pt-box">
+              <h3><span class="dot" style="background:var(--p)"></span>P</h3>
+              <label for="rpx">x</label><input id="rpx" type="number" step="0.1" />
+              <div class="seg" style="margin-top:8px" data-for="P">
+                <button data-s="1">למעלה</button><button data-s="-1">למטה</button>
+              </div>
+            </div>
+            <div class="pt-box">
+              <h3><span class="dot" style="background:var(--q)"></span>Q</h3>
+              <label for="rqx">x</label><input id="rqx" type="number" step="0.1" />
+              <div class="seg" style="margin-top:8px" data-for="Q">
+                <button data-s="1">למעלה</button><button data-s="-1">למטה</button>
+              </div>
+            </div>
+          </div>
+          <div id="real-result" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="curve" class="on"><span class="ico">∿</span>עקומה</button>
+  <button data-tab="points"><span class="ico">⁘</span>נקודות</button>
+  <button data-tab="add"><span class="ico">＋</span>חיבור</button>
+</nav>
+
+<!-- =========================================================
+     החשבון — כתוב ידנית, בלי ספריות. מספרים רגילים (Number),
+     ולכן p מוגבל כך שמכפלות יישארו מדויקות (p² < 2^53).
+     ========================================================= -->
+<script id="ec-math">
+const EC = (() => {
+  const MAX_P = 100003;
+
+  const mod = (n, p) => ((n % p) + p) % p;
+
+  function isPrime(n) {
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n < 4) return true;
+    if (n % 2 === 0) return false;
+    for (let i = 3; i * i <= n; i += 2) if (n % i === 0) return false;
+    return true;
+  }
+
+  // אלגוריתם אוקלידס המורחב: מחזיר g ו-s,t כך ש s·a + t·b = g, וגם את שורות החישוב
+  function egcd(a, b) {
+    const rows = [];
+    let r0 = a, r1 = b, s0 = 1, s1 = 0, t0 = 0, t1 = 1;
+    while (r1 !== 0) {
+      const q = Math.floor(r0 / r1);
+      rows.push({ a: r0, b: r1, q, r: r0 - q * r1 });
+      [r0, r1] = [r1, r0 - q * r1];
+      [s0, s1] = [s1, s0 - q * s1];
+      [t0, t1] = [t1, t0 - q * t1];
+    }
+    return { g: r0, s: s0, t: t0, rows };
+  }
+
+  function inverse(n, p) {
+    n = mod(n, p);
+    if (n === 0) throw new Error("אין הופכי ל-0");
+    const e = egcd(n, p);
+    return { inv: mod(e.s, p), s: e.s, t: e.t, rows: e.rows };
+  }
+
+  // x³ + a·x + b (mod p), כש-a ו-b כבר מצומצמים
+  function rhs(x, a, b, p) {
+    return mod(mod(mod(x * x, p) * x, p) + mod(a * x, p) + b, p);
+  }
+
+  // Δ = 4a³ + 27b² (mod p) — ב-BigInt כי a³ עלול לחרוג מהדיוק
+  function discriminant(a, b, p) {
+    const A = BigInt(a), B = BigInt(b), P = BigInt(p);
+    const raw = 4n * A * A * A + 27n * B * B;
+    return Number(((raw % P) + P) % P);
+  }
+
+  function validate(aRaw, bRaw, p) {
+    const errors = [];
+    if (!Number.isInteger(aRaw) || !Number.isInteger(bRaw)) errors.push("a ו-b צריכים להיות מספרים שלמים.");
+    if (!Number.isInteger(p)) errors.push("p צריך להיות מספר שלם.");
+    else if (!isPrime(p)) errors.push(`${p} אינו ראשוני, ולכן המספרים מודולו ${p} אינם שדה (לא לכל מספר יש הופכי).`);
+    else if (p <= 3) errors.push("צריך p > 3: עבור 2 ו-3 המשוואה צריכה צורה כללית יותר.");
+    else if (p > MAX_P) errors.push(`בגרסת הלימוד p מוגבל עד ${MAX_P}.`);
+    if (errors.length) return { ok: false, errors };
+    const a = mod(aRaw, p), b = mod(bRaw, p);
+    const disc = discriminant(a, b, p);
+    if (disc === 0) {
+      return { ok: false, a, b, p, disc,
+        errors: [`Δ = 4a³ + 27b² ≡ 0 (mod ${p}) — לעקומה יש נקודה סינגולרית (חוד או חיתוך עצמי), ולכן היא אינה עקומה אליפטית.`] };
+    }
+    return { ok: true, a, b, p, disc, errors: [] };
+  }
+
+  // כל הנקודות (בלי נקודת האינסוף). טבלת שורשים: לכל r, אילו y מקיימים y² ≡ r
+  function points(a, b, p) {
+    const roots = Array.from({ length: p }, () => []);
+    for (let y = 0; y < p; y++) roots[(y * y) % p].push(y);
+    const pts = [];
+    for (let x = 0; x < p; x++) for (const y of roots[rhs(x, a, b, p)]) pts.push([x, y]);
+    return pts;
+  }
+
+  function onCurve(P, a, b, p) {
+    if (P === null) return true;
+    return mod(P[1] * P[1], p) === rhs(P[0], a, b, p);
+  }
+
+  const neg = (P, p) => (P === null ? null : [P[0], mod(-P[1], p)]);
+  const eq = (P, Q) => (P === null || Q === null ? P === Q : P[0] === Q[0] && P[1] === Q[1]);
+
+  const par = (n) => (n < 0 ? `(${n})` : `${n}`);
+
+  // חיבור נקודות. null מייצג את נקודת האינסוף O. מחזיר גם את שלבי החישוב.
+  function add(P, Q, a, p, b = 0) {
+    const steps = [];
+    if (P === null) { steps.push({ t: "P = O (נקודת האינסוף) היא האיבר הניטרלי, ולכן P + Q = Q." }); return { R: Q, steps }; }
+    if (Q === null) { steps.push({ t: "Q = O (נקודת האינסוף) היא האיבר הניטרלי, ולכן P + Q = P." }); return { R: P, steps }; }
+    const [x1, y1] = P, [x2, y2] = Q;
+
+    if (x1 === x2 && mod(y1 + y2, p) === 0) {
+      steps.push({ t: eq(P, Q) ? "P = Q ו-y = 0: המשיק אנכי." : "ל-P ול-Q אותו x, ו-y₂ = −y₁, כלומר Q = −P.",
+        f: [`y₁ + y₂ = ${y1} + ${y2} = ${y1 + y2} ≡ 0 (mod ${p})`] });
+      steps.push({ t: "הקו דרכן אנכי ולא פוגש נקודה שלישית במישור. התוצאה היא נקודת האינסוף O (ה\"אפס\" של החבורה)." });
+      return { R: null, steps };
+    }
+
+    let num, den, numRaw, denRaw;
+    if (eq(P, Q)) {
+      steps.push({ t: "P = Q, ולכן זו הכפלה. השיפוע הוא שיפוע המשיק לעקומה ב-P:", f: ["λ = (3·x₁² + a) · (2·y₁)⁻¹  mod p"] });
+      numRaw = 3 * x1 * x1 + a; denRaw = 2 * y1;
+      num = mod(numRaw, p); den = mod(denRaw, p);
+      steps.push({ t: "מונה:", f: [`3·${x1}² + ${a} = ${numRaw} ≡ ${num} (mod ${p})`] });
+      steps.push({ t: "מכנה:", f: [`2·${y1} = ${denRaw} ≡ ${den} (mod ${p})`] });
+    } else {
+      steps.push({ t: "P ≠ Q, ולכן משתמשים בשיפוע של הקו הישר (המיתר) שעובר דרך שתיהן:", f: ["λ = (y₂ − y₁) · (x₂ − x₁)⁻¹  mod p"] });
+      numRaw = y2 - y1; denRaw = x2 - x1;
+      num = mod(numRaw, p); den = mod(denRaw, p);
+      steps.push({ t: "מונה:", f: [`${y2} − ${y1} = ${numRaw} ≡ ${num} (mod ${p})`] });
+      steps.push({ t: "מכנה:", f: [`${x2} − ${x1} = ${denRaw} ≡ ${den} (mod ${p})`] });
+    }
+
+    const iv = inverse(den, p);
+    steps.push({
+      t: `בשדה סופי אין שברים — במקום לחלק ב-${den} כופלים בהופכי שלו. מוצאים אותו באלגוריתם אוקלידס המורחב (שורה שנייה: בדיקה):`,
+      f: [`${den}⁻¹ ≡ ${iv.inv} (mod ${p})`, `${den} · ${iv.inv} = ${den * iv.inv} ≡ ${mod(den * iv.inv, p)} (mod ${p})`],
+      euclid: { rows: iv.rows, s: iv.s, t: iv.t, n: den, p },
+    });
+
+    const lam = mod(num * iv.inv, p);
+    steps.push({ t: "השיפוע:", f: [`λ = ${num} · ${iv.inv} = ${num * iv.inv} ≡ ${lam} (mod ${p})`] });
+
+    const x3Raw = lam * lam - x1 - x2;
+    const x3 = mod(x3Raw, p);
+    steps.push({ t: "קואורדינטת x של התוצאה:", f: [`x₃ = λ² − x₁ − x₂ = ${lam}² − ${x1} − ${x2} = ${x3Raw} ≡ ${x3} (mod ${p})`] });
+
+    const y3Raw = lam * (x1 - x3) - y1;
+    const y3 = mod(y3Raw, p);
+    steps.push({ t: "קואורדינטת y (כולל השיקוף — לכן יש מינוס לפני y₁):",
+      f: [`y₃ = λ·(x₁ − x₃) − y₁ = ${lam}·${par(x1 - x3)} − ${y1} = ${y3Raw} ≡ ${y3} (mod ${p})`] });
+
+    const R = [x3, y3];
+    steps.push({ t: "בדיקה שהתוצאה על העקומה:",
+      f: [`y₃² = ${y3}² ≡ ${mod(y3 * y3, p)} (mod ${p})`, `x₃³ + a·x₃ + b = ${x3}³ + ${a}·${x3} + ${b} ≡ ${rhs(x3, a, b, p)} (mod ${p})`],
+      check: onCurve(R, a, b, p) });
+    return { R, steps };
+  }
+
+  // כפל בסקלר (double-and-add) — לשימוש בבדיקות ובשלב הבא
+  function mul(k, P, a, p) {
+    let R = null, Q = P;
+    while (k > 0) {
+      if (k & 1) R = add(R, Q, a, p).R;
+      Q = add(Q, Q, a, p).R;
+      k >>= 1;
+    }
+    return R;
+  }
+
+  // ---------- מעל הממשיים ----------
+  const realF = (x, a, b) => x * x * x + a * x + b;
+
+  function realRoots(a, b) {
+    // שורשי x³ + ax + b: סריקה + חציה
+    const f = (x) => realF(x, a, b);
+    const M = 1 + Math.max(Math.abs(a), Math.abs(b)); // חסם קושי
+    const roots = [];
+    const N = 4000;
+    let prevX = -M, prev = f(-M);
+    for (let i = 1; i <= N; i++) {
+      const x = -M + (2 * M * i) / N, v = f(x);
+      if (prev === 0) roots.push(prevX);
+      else if (prev * v < 0) {
+        let lo = prevX, hi = x;
+        for (let k = 0; k < 80; k++) { const mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; }
+        roots.push((lo + hi) / 2);
+      }
+      prevX = x; prev = v;
+    }
+    if (prev === 0) roots.push(prevX);
+    // שורש כפול (נוגע בציר בלי לחצות) — מתרחש רק כשהדיסקרימיננטה 0, ואז העקומה סינגולרית
+    return roots;
+  }
+
+  function realAdd(P, Q, a) {
+    if (P === null) return { R: Q };
+    if (Q === null) return { R: P };
+    const [x1, y1] = P, [x2, y2] = Q;
+    const same = Math.abs(x1 - x2) < 1e-9;
+    let lam;
+    if (same && Math.abs(y1 + y2) < 1e-9) return { R: null, vertical: true };
+    if (same && Math.abs(y1 - y2) < 1e-9) lam = (3 * x1 * x1 + a) / (2 * y1);
+    else if (same) return { R: null, vertical: true };
+    else lam = (y2 - y1) / (x2 - x1);
+    const x3 = lam * lam - x1 - x2;
+    const y3 = lam * (x1 - x3) - y1;
+    return { R: [x3, y3], lam, third: [x3, -y3], tangent: same };
+  }
+
+  return { MAX_P, mod, isPrime, egcd, inverse, rhs, discriminant, validate, points, onCurve, neg, eq, add, mul, realF, realRoots, realAdd };
+})();
+if (typeof module !== "undefined") module.exports = EC;
+</script>
+
+<!-- ========================= ממשק ========================= -->
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { cur: null, pts: [], ptSet: new Set(), P: null, Q: null, R: undefined, gridNext: "P",
+                  realP: null, realQ: null, realNext: "P", signP: 1, signQ: 1 };
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmtPt = (P) => (P === null ? "O" : `(${P[0]}, ${P[1]})`);
+  const fmtR = (n) => { const s = Number(n.toFixed(3)).toString(); return s === "-0" ? "0" : s; };
+  const intVal = (id) => { const v = $(id).value.trim(); return v === "" ? NaN : Number(v); };
+
+  // ---------- טאבים ----------
+  document.querySelectorAll("nav button").forEach((btn) => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
+  function showTab(name) {
+    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+    ["curve", "points", "add"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== name));
+    if (name === "points") renderPoints();
+    if (name === "add") renderAddTab();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- טאב העקומה ----------
+  const PRESETS = [
+    { a: 2, b: 3, p: 97, name: "a=2, b=3, p=97" },
+    { a: 0, b: 7, p: 17, name: "a=0, b=7, p=17" },
+    { a: 1, b: 1, p: 23, name: "a=1, b=1, p=23" },
+    { a: -3, b: 2, p: 31, name: "סינגולרית ✗" },
+  ];
+  PRESETS.forEach((pr) => {
+    const b = document.createElement("button");
+    b.className = "small"; b.textContent = pr.name;
+    b.addEventListener("click", () => { $("in-a").value = pr.a; $("in-b").value = pr.b; $("in-p").value = pr.p; checkCurve(); });
+    $("presets").appendChild(b);
+  });
+  $("btn-check").addEventListener("click", checkCurve);
+  ["in-a", "in-b", "in-p"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") checkCurve(); }));
+
+  function checkCurve() {
+    const aRaw = intVal("in-a"), bRaw = intVal("in-b"), p = intVal("in-p");
+    const v = EC.validate(aRaw, bRaw, p);
+    state.cur = v.ok ? { ...v, aRaw, bRaw } : null;
+    state.pts = []; state.ptSet = new Set(); state.P = state.Q = null; state.R = undefined;
+    state.realP = state.realQ = null; state.realNext = "P";
+    let html = "";
+    if (v.disc !== undefined) {
+      const raw = 4n * BigInt(v.a) ** 3n + 27n * BigInt(v.b) ** 2n;
+      html += `<div class="formula">a ≡ ${v.a}, b ≡ ${v.b} (mod ${p})\nΔ = 4·${v.a}³ + 27·${v.b}² = ${raw} ≡ ${v.disc} (mod ${p})</div>`;
+    }
+    if (v.ok) {
+      state.pts = EC.points(v.a, v.b, v.p);
+      state.ptSet = new Set(state.pts.map((q) => q[0] + "," + q[1]));
+      html += `<div class="status good"><span class="ok">✓ העקומה תקינה.</span> Δ ≢ 0, ולכן אין נקודות סינגולריות.
+        <div class="muted" style="margin-top:6px">עכשיו אפשר לעבור ל"נקודות" או ל"חיבור".</div></div>`;
+    } else {
+      html += `<div class="status fail">${v.errors.map((e) => `<div><span class="bad">✗</span> ${esc(e)}</div>`).join("")}</div>`;
+    }
+    $("curve-result").innerHTML = html;
+  }
+
+  function blockedMsg() {
+    return `<div class="card"><p style="margin:0">קודם צריך להזין עקומה תקינה בטאב "עקומה".</p>
+      <div style="margin-top:10px"><button class="primary" onclick="document.querySelector('nav button[data-tab=curve]').click()">לטאב העקומה</button></div></div>`;
+  }
+
+  // ---------- טאב הנקודות ----------
+  const LIST_LIMIT = 300;
+  function renderPoints() {
+    const c = state.cur;
+    if (!c) { $("points-body").innerHTML = blockedMsg(); return; }
+    const { p } = c;
+    const N = state.pts.length + 1; // כולל O
+    const t = p + 1 - N, bound = 2 * Math.sqrt(p);
+    const lo = p + 1 - bound, hi = p + 1 + bound;
+    const inBound = Math.abs(t) <= bound;
+    const barPos = Math.max(0, Math.min(100, ((N - lo) / (hi - lo)) * 100));
+    const shown = state.pts.slice(0, LIST_LIMIT);
+    $("points-body").innerHTML = `
+      <div class="card">
+        <h2>מספר הנקודות</h2>
+        <div><span class="big-num">#E = ${N}</span></div>
+        <div class="muted">${state.pts.length} נקודות <span class="ltr">(x, y)</span> + נקודת האינסוף O</div>
+      </div>
+      <div class="card">
+        <h2>חסם האסה</h2>
+        <p class="muted" style="margin-top:0">משפט האסה: מספר הנקודות קרוב תמיד ל-<span class="ltr">p + 1</span>, והסטייה לכל היותר <span class="ltr">2√p</span>.</p>
+        <div class="formula">|#E − (p + 1)| ≤ 2√p
+|${N} − ${p + 1}| = ${Math.abs(t)}  ≤  2√${p} ≈ ${bound.toFixed(2)}</div>
+        <div class="formula">${lo.toFixed(2)}  ≤  ${N}  ≤  ${hi.toFixed(2)}</div>
+        <div style="direction:ltr;position:relative;height:34px;margin:14px 6px 4px">
+          <div style="position:absolute;top:14px;left:0;right:0;height:6px;background:var(--card2);border-radius:3px"></div>
+          <div style="position:absolute;top:8px;left:50%;width:2px;height:18px;background:var(--muted)"></div>
+          <div style="position:absolute;top:6px;left:calc(${barPos}% - 11px);width:22px;height:22px;border-radius:50%;background:var(--accent)"></div>
+        </div>
+        <div style="direction:ltr;display:flex;justify-content:space-between" class="muted"><span>p+1−2√p</span><span>p+1</span><span>p+1+2√p</span></div>
+        <p>${inBound ? '<span class="ok">✓ בתוך החסם</span>' : '<span class="bad">✗ מחוץ לחסם?!</span>'} — "עקבת פרובניוס" <span class="ltr">t = p + 1 − #E = ${t}</span></p>
+      </div>
+      <div class="card">
+        <h2>כל הנקודות על הרשת</h2>
+        <p class="muted" style="margin-top:0">ציר x אופקי, ציר y אנכי, מ-0 עד ${p - 1}. שימו לב לסימטריה סביב הקו המקווקו: אם <span class="ltr">(x, y)</span> על העקומה, גם <span class="ltr">(x, p − y)</span>.</p>
+        ${p <= 1000 ? '<canvas id="grid-points"></canvas>' : '<p class="muted">ל-p גדול מ-1000 הרשת צפופה מדי לתצוגה.</p>'}
+      </div>
+      <div class="card">
+        <h2>רשימת הנקודות</h2>
+        <div class="pt-list"><span>O</span>${shown.map((q) => `<span>(${q[0]}, ${q[1]})</span>`).join("")}</div>
+        ${state.pts.length > LIST_LIMIT ? `<p class="muted">מוצגות ${LIST_LIMIT} הראשונות מתוך ${state.pts.length}.</p>` : ""}
+      </div>`;
+    if (p <= 1000) drawGrid($("grid-points"), {});
+  }
+
+  // ---------- ציור רשת הנקודות בשדה הסופי ----------
+  function setupCanvas(cv, aspect) {
+    const w = cv.clientWidth || 320, h = Math.round(w * aspect);
+    const dpr = window.devicePixelRatio || 1;
+    cv.style.height = h + "px";
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.direction = "ltr";
+    return { ctx, w, h };
+  }
+
+  function gridGeom(w, h, p) {
+    const m = 30;
+    const cell = Math.min((w - m - 8) / p, (h - m - 8) / p);
+    return { m, cell, toX: (x) => m + (x + 0.5) * cell, toY: (y) => h - m - (y + 0.5) * cell };
+  }
+
+  function drawGrid(cv, hl) {
+    if (!cv || !state.cur) return;
+    const { p } = state.cur;
+    const { ctx, w, h } = setupCanvas(cv, 1);
+    const g = gridGeom(w, h, p);
+    ctx.clearRect(0, 0, w, h);
+    // צירים
+    ctx.strokeStyle = "#2b3240"; ctx.lineWidth = 1;
+    ctx.strokeRect(g.m, h - g.m - p * g.cell, p * g.cell, p * g.cell);
+    ctx.fillStyle = "#9aa4b5"; ctx.font = "11px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("0", g.toX(0), h - g.m + 14); ctx.fillText(String(p - 1), g.toX(p - 1), h - g.m + 14);
+    ctx.fillText("x", g.m + (p * g.cell) / 2, h - 6);
+    ctx.textAlign = "right";
+    ctx.fillText("0", g.m - 4, g.toY(0) + 4); ctx.fillText(String(p - 1), g.m - 4, g.toY(p - 1) + 4);
+    ctx.fillText("y", 12, h - g.m - (p * g.cell) / 2);
+    // קו הסימטריה y = p/2
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = "#3d4658";
+    ctx.beginPath(); ctx.moveTo(g.m, g.toY((p - 1) / 2)); ctx.lineTo(g.m + p * g.cell, g.toY((p - 1) / 2)); ctx.stroke();
+    ctx.setLineDash([]);
+    // נקודות
+    const r = Math.max(1.4, Math.min(5, g.cell * 0.38));
+    ctx.fillStyle = "#4fd1c5";
+    for (const [x, y] of state.pts) { ctx.beginPath(); ctx.arc(g.toX(x), g.toY(y), r, 0, 7); ctx.fill(); }
+    const mark = (P, color, label) => {
+      if (!P) return;
+      const X = g.toX(P[0]), Y = g.toY(P[1]);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X, Y, Math.max(6, r + 3), 0, 7); ctx.fill();
+      ctx.strokeStyle = "#0b0e13"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = "bold 13px system-ui"; ctx.fillStyle = color;
+      const nr = X > w - 50; ctx.textAlign = nr ? "right" : "left";
+      ctx.fillText(label, X + (nr ? -9 : 9), Math.max(14, Y - 8));
+    };
+    mark(hl.P, "#63b3ff", "P"); mark(hl.Q, "#ffa94d", "Q"); mark(hl.R, "#69db7c", "P+Q");
+  }
+
+  // ---------- טאב החיבור ----------
+  function renderAddTab() {
+    const c = state.cur;
+    $("add-blocked").innerHTML = c ? "" : blockedMsg();
+    $("add-body").classList.toggle("hidden", !c);
+    if (!c) return;
+    if (!state.P && state.pts.length) pickRandom();
+    $("grid-card").classList.toggle("hidden", c.p > 1000);
+    redrawAddGrid();
+    initReal();
+  }
+
+  function setInputs() {
+    $("px").value = state.P ? state.P[0] : ""; $("py").value = state.P ? state.P[1] : "";
+    $("qx").value = state.Q ? state.Q[0] : ""; $("qy").value = state.Q ? state.Q[1] : "";
+  }
+  function pickRandom() {
+    const pts = state.pts;
+    if (!pts.length) return;
+    state.P = pts[Math.floor(Math.random() * pts.length)];
+    state.Q = pts[Math.floor(Math.random() * pts.length)];
+    if (pts.length > 2) while (EC.eq(state.P, state.Q)) state.Q = pts[Math.floor(Math.random() * pts.length)];
+    state.R = undefined; $("add-result").innerHTML = "";
+    setInputs(); redrawAddGrid();
+  }
+  function readPoint(xId, yId, name) {
+    const { a, b, p } = state.cur;
+    const x = intVal(xId), y = intVal(yId);
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return { err: `הזן קואורדינטות שלמות ל-${name}.` };
+    const P = [EC.mod(x, p), EC.mod(y, p)];
+    if (!EC.onCurve(P, a, b, p)) {
+      return { err: `${name} = (${P[0]}, ${P[1]}) לא נמצאת על העקומה: y² ≡ ${EC.mod(P[1] * P[1], p)} אבל x³ + ax + b ≡ ${EC.rhs(P[0], a, b, p)} (mod ${p}).` };
+    }
+    return { P };
+  }
+
+  $("btn-rand").addEventListener("click", pickRandom);
+  $("btn-double").addEventListener("click", () => { const r = readPoint("px", "py", "P"); if (r.P) { state.P = r.P; state.Q = r.P; setInputs(); doAdd(); } else doAdd(); });
+  $("btn-neg").addEventListener("click", () => { const r = readPoint("px", "py", "P"); if (r.P) { state.P = r.P; state.Q = EC.neg(r.P, state.cur.p); setInputs(); doAdd(); } else doAdd(); });
+  $("btn-add").addEventListener("click", doAdd);
+
+  function doAdd() {
+    const { a, b, p } = state.cur;
+    const rp = readPoint("px", "py", "P"), rq = readPoint("qx", "qy", "Q");
+    if (rp.err || rq.err) {
+      $("add-result").innerHTML = `<div class="status fail">${[rp.err, rq.err].filter(Boolean).map((e) => `<div class="ltr-mix">${esc(e)}</div>`).join("")}</div>`;
+      return;
+    }
+    state.P = rp.P; state.Q = rq.P;
+    const { R, steps } = EC.add(state.P, state.Q, a, p, b);
+    state.R = R;
+    const stepsHtml = steps.map((s) => {
+      let h = `<li><div>${esc(s.t)}</div>`;
+      if (s.f) h += `<div class="formula">${s.f.map(esc).join("\n")}</div>`;
+      if (s.check !== undefined) h += s.check ? '<div class="ok">✓ התוצאה על העקומה</div>' : '<div class="bad">✗ שגיאה</div>';
+      if (s.euclid) {
+        const e = s.euclid;
+        h += `<details><summary>איך מצאנו את ההופכי? (אוקלידס המורחב)</summary>
+          <p class="muted">מחלקים שוב ושוב עם שארית עד שמגיעים ל-1:</p>
+          <table><tr><th>a</th><th>=</th><th>q · b</th><th>+ r</th></tr>
+          ${e.rows.map((r) => `<tr><td>${r.a}</td><td>=</td><td>${r.q} · ${r.b}</td><td>+ ${r.r}</td></tr>`).join("")}</table>
+          <p class="muted">אחרי הצבה לאחור מקבלים צירוף שווה 1:</p>
+          <div class="formula">${e.s}·${e.n} + ${e.t}·${e.p} = 1   ⇒   ${e.n}⁻¹ ≡ ${EC.mod(e.s, e.p)} (mod ${e.p})</div></details>`;
+      }
+      return h + "</li>";
+    }).join("");
+    $("add-result").innerHTML = `
+      <div class="status good" style="margin-top:12px">
+        <div style="direction:ltr;text-align:center;font-size:1.3rem;font-weight:700">
+          <span style="color:var(--p)">${fmtPt(state.P)}</span> + <span style="color:var(--q)">${fmtPt(state.Q)}</span> = <span style="color:var(--r)">${fmtPt(R)}</span>
+        </div>
+        ${R === null ? '<div class="muted" style="text-align:center">O היא "נקודת האינסוף" — האיבר הניטרלי של החבורה.</div>' : ""}
+      </div>
+      <h2 style="margin-top:16px">השלבים</h2>
+      <ol class="steps">${stepsHtml}</ol>`;
+    redrawAddGrid();
+  }
+
+  function redrawAddGrid() {
+    if (!state.cur || state.cur.p > 1000) return;
+    drawGrid($("grid-add"), { P: state.P, Q: state.Q, R: state.R || null });
+    $("grid-next").textContent = state.gridNext;
+  }
+
+  $("grid-add").addEventListener("click", (ev) => {
+    if (!state.cur || !state.pts.length) return;
+    const cv = $("grid-add"), rect = cv.getBoundingClientRect();
+    const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+    const g = gridGeom(rect.width, rect.height, state.cur.p);
+    let best = null, bd = Infinity;
+    for (const pt of state.pts) {
+      const d = (g.toX(pt[0]) - mx) ** 2 + (g.toY(pt[1]) - my) ** 2;
+      if (d < bd) { bd = d; best = pt; }
+    }
+    if (!best || bd > 40 * 40) return;
+    if (state.gridNext === "P") { state.P = best; state.gridNext = "Q"; }
+    else { state.Q = best; state.gridNext = "P"; }
+    state.R = undefined; $("add-result").innerHTML = "";
+    setInputs(); redrawAddGrid();
+  });
+
+  // ---------- המחשה ממשית ----------
+  let realView = null;
+  function realReady() {
+    const c = state.cur;
+    if (!c) return false;
+    const a = c.aRaw, b = c.bRaw;
+    const singular = 4 * a ** 3 + 27 * b ** 2 === 0;
+    $("real-blocked").innerHTML = singular
+      ? `<div class="status fail">מעל הממשיים <span class="ltr">4a³ + 27b² = 0</span> עבור a = ${a}, b = ${b}, ולכן העקומה הממשית סינגולרית (למרות שמודולו ${c.p} היא תקינה). נסו a או b אחרים.</div>`
+      : "";
+    $("real-body").classList.toggle("hidden", singular);
+    return !singular;
+  }
+
+  function realPoint(x, sign) {
+    const { aRaw: a, bRaw: b } = state.cur;
+    const v = EC.realF(x, a, b);
+    if (v < -1e-9 || !Number.isFinite(v)) return null;
+    return [x, sign * Math.sqrt(Math.max(0, v))];
+  }
+
+  function initReal() {
+    if (!realReady()) return;
+    const { aRaw: a, bRaw: b } = state.cur;
+    const roots = EC.realRoots(a, b);
+    const rMax = Math.max(...roots);
+    if (!state.realP || state.realKey !== a + "," + b) {
+      state.realKey = a + "," + b;
+      const xP = Math.round((rMax + 0.6) * 10) / 10, xQ = Math.round((rMax + 2) * 10) / 10;
+      state.signP = 1; state.signQ = -1;
+      state.realP = realPoint(xP, 1) || [rMax, 0];
+      state.realQ = realPoint(xQ, -1);
+    }
+    syncRealInputs();
+    drawReal();
+  }
+
+  function syncRealInputs() {
+    $("rpx").value = state.realP ? fmtR(state.realP[0]) : "";
+    $("rqx").value = state.realQ ? fmtR(state.realQ[0]) : "";
+    document.querySelectorAll(".seg").forEach((seg) => {
+      const s = seg.dataset.for === "P" ? state.signP : state.signQ;
+      seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.s) === s));
+    });
+    $("real-next").textContent = state.realNext;
+  }
+
+  function onRealInput(which) {
+    const x = Number($(which === "P" ? "rpx" : "rqx").value);
+    const s = which === "P" ? state.signP : state.signQ;
+    const pt = Number.isFinite(x) ? realPoint(x, s) : null;
+    if (which === "P") state.realP = pt; else state.realQ = pt;
+    drawReal();
+  }
+  $("rpx").addEventListener("input", () => onRealInput("P"));
+  $("rqx").addEventListener("input", () => onRealInput("Q"));
+  document.querySelectorAll(".seg button").forEach((btn) => btn.addEventListener("click", () => {
+    const which = btn.parentElement.dataset.for, s = Number(btn.dataset.s);
+    if (which === "P") state.signP = s; else state.signQ = s;
+    syncRealInputs(); onRealInput(which);
+  }));
+
+  function computeView(extra) {
+    const { aRaw: a, bRaw: b } = state.cur;
+    const roots = EC.realRoots(a, b);
+    let L = Math.min(...roots) - 1.2, R = Math.max(Math.max(...roots) + 2.8, L + 4);
+    for (const pt of extra) if (pt) { L = Math.min(L, pt[0] - 0.8); R = Math.max(R, pt[0] + 0.8); }
+    let Y = 1;
+    for (let i = 0; i <= 200; i++) { const v = EC.realF(L + ((R - L) * i) / 200, a, b); if (v > 0) Y = Math.max(Y, Math.sqrt(v)); }
+    for (const pt of extra) if (pt) Y = Math.max(Y, Math.abs(pt[1]));
+    return { L, R, Y: Y * 1.12 };
+  }
+
+  function drawReal() {
+    const cv = $("real-canvas");
+    if (!state.cur || $("real-body").classList.contains("hidden")) return;
+    const { aRaw: a, bRaw: b } = state.cur;
+    const P = state.realP, Q = state.realQ;
+    const res = P && Q ? EC.realAdd(P, Q, a) : null;
+    const view = computeView([P, Q, res && res.R, res && res.third]);
+    realView = view;
+    const { ctx, w, h } = setupCanvas(cv, 0.85);
+    const X = (x) => ((x - view.L) / (view.R - view.L)) * w;
+    const Yp = (y) => h / 2 - (y / view.Y) * (h / 2);
+    ctx.clearRect(0, 0, w, h);
+    // צירים ורשת
+    ctx.strokeStyle = "#232a36"; ctx.lineWidth = 1;
+    const step = niceStep((view.R - view.L) / 8);
+    ctx.fillStyle = "#6b7589"; ctx.font = "10px system-ui"; ctx.textAlign = "center";
+    for (let x = Math.ceil(view.L / step) * step; x <= view.R; x += step) {
+      ctx.beginPath(); ctx.moveTo(X(x), 0); ctx.lineTo(X(x), h); ctx.stroke();
+      if (Math.abs(x) > 1e-9) ctx.fillText(fmtR(x), X(x), h / 2 + 12);
+    }
+    ctx.strokeStyle = "#4a5263";
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    if (view.L < 0 && view.R > 0) { ctx.beginPath(); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), h); ctx.stroke(); }
+
+    // העקומה: דוגמים x ומוסיפים את השורשים כדי שהענפים ייסגרו
+    const xs = [];
+    const N = 700;
+    for (let i = 0; i <= N; i++) xs.push(view.L + ((view.R - view.L) * i) / N);
+    EC.realRoots(a, b).forEach((r) => xs.push(r));
+    xs.sort((u, v) => u - v);
+    state.realSamples = [];
+    ctx.strokeStyle = "#4fd1c5"; ctx.lineWidth = 2.5;
+    for (const sgn of [1, -1]) {
+      ctx.beginPath();
+      let pen = false;
+      for (const x of xs) {
+        let v = EC.realF(x, a, b);
+        if (Math.abs(v) < 1e-7) v = 0;
+        if (v < 0) { pen = false; continue; }
+        const y = sgn * Math.sqrt(v);
+        state.realSamples.push([x, y]);
+        if (!pen) { ctx.moveTo(X(x), Yp(y)); pen = true; } else ctx.lineTo(X(x), Yp(y));
+      }
+      ctx.stroke();
+    }
+
+    const dot = (pt, color, label, hollow) => {
+      if (!pt) return;
+      ctx.beginPath(); ctx.arc(X(pt[0]), Yp(pt[1]), 7, 0, 7);
+      if (hollow) { ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke(); }
+      else { ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = "#0b0e13"; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.font = "bold 14px system-ui"; ctx.fillStyle = color;
+      const nearRight = X(pt[0]) > w - 80;
+      ctx.textAlign = nearRight ? "right" : "left";
+      const ly = Yp(pt[1]) + (pt[1] >= 0 ? -10 : 20);
+      ctx.fillText(label, X(pt[0]) + (nearRight ? -10 : 10), Math.min(h - 4, Math.max(14, ly)));
+    };
+
+    let html = "";
+    if (res) {
+      ctx.strokeStyle = "#ffd43b"; ctx.lineWidth = 1.6;
+      if (res.vertical) {
+        ctx.beginPath(); ctx.moveTo(X(P[0]), 0); ctx.lineTo(X(P[0]), h); ctx.stroke();
+        html = `<div class="status good">הקו אנכי (Q = −P) ולא פוגש נקודה שלישית — <b>P + Q = O</b>, נקודת האינסוף. אפשר לדמיין שהקו "נפגש" עם העקומה למעלה, באינסוף.</div>`;
+      } else {
+        const lineY = (x) => res.lam * (x - P[0]) + P[1];
+        ctx.beginPath(); ctx.moveTo(X(view.L), Yp(lineY(view.L))); ctx.lineTo(X(view.R), Yp(lineY(view.R))); ctx.stroke();
+        ctx.setLineDash([6, 5]); ctx.strokeStyle = "#9aa4b5";
+        ctx.beginPath(); ctx.moveTo(X(res.third[0]), Yp(res.third[1])); ctx.lineTo(X(res.R[0]), Yp(res.R[1])); ctx.stroke();
+        ctx.setLineDash([]);
+        dot(res.third, "#ffd43b", "−R", true);
+        dot(res.R, "#69db7c", "R = P+Q");
+        html = `<ol class="steps">
+          <li>${res.tangent ? "P = Q, ולכן מותחים את <b>המשיק</b> לעקומה ב-P" : "מותחים <b>קו ישר</b> דרך P ו-Q"}. שיפוע: <span class="ltr">λ = ${fmtR(res.lam)}</span></li>
+          <li>הקו חותך את העקומה בדיוק בעוד נקודה אחת: <span class="ltr">−R = (${fmtR(res.third[0])}, ${fmtR(res.third[1])})</span></li>
+          <li>משקפים אותה לפי ציר x ומקבלים <span class="ltr" style="color:var(--r)">R = P + Q = (${fmtR(res.R[0])}, ${fmtR(res.R[1])})</span></li>
+        </ol>
+        <p class="muted">אותן נוסחאות בדיוק (<span class="ltr">x₃ = λ² − x₁ − x₂</span> וכו') משמשות בשדה הסופי — רק שם כל פעולה היא מודולו p, וחילוק הוא כפל בהופכי.</p>`;
+      }
+    } else {
+      html = `<div class="status fail">${!P ? "ל-P" : "ל-Q"} אין נקודה ממשית ב-x הזה (אגף ימין שלילי). בחר x אחר או הקש על העקומה.</div>`;
+    }
+    dot(P, "#63b3ff", "P"); dot(Q, "#ffa94d", "Q");
+    $("real-result").innerHTML = html;
+  }
+
+  function niceStep(raw) {
+    const pow = 10 ** Math.floor(Math.log10(raw)), f = raw / pow;
+    return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * pow;
+  }
+
+  $("real-canvas").addEventListener("click", (ev) => {
+    if (!realView || !state.realSamples) return;
+    const cv = $("real-canvas"), rect = cv.getBoundingClientRect();
+    const w = rect.width, h = rect.height, v = realView;
+    const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+    let best = null, bd = Infinity;
+    for (const [x, y] of state.realSamples) {
+      const sx = ((x - v.L) / (v.R - v.L)) * w, sy = h / 2 - (y / v.Y) * (h / 2);
+      const d = (sx - mx) ** 2 + (sy - my) ** 2;
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+    if (!best || bd > 45 * 45) return;
+    const pt = [Math.round(best[0] * 100) / 100, 0];
+    const sign = best[1] >= 0 ? 1 : -1;
+    const snapped = realPoint(pt[0], sign) || best;
+    if (state.realNext === "P") { state.realP = snapped; state.signP = sign; state.realNext = "Q"; }
+    else { state.realQ = snapped; state.signQ = sign; state.realNext = "P"; }
+    syncRealInputs(); drawReal();
+  });
+
+  window.addEventListener("resize", () => {
+    if (!$("tab-points").classList.contains("hidden")) drawGrid($("grid-points"), {});
+    if (!$("tab-add").classList.contains("hidden")) { redrawAddGrid(); drawReal(); }
+  });
+
+  checkCurve();
+})();
+</script>
+</body>
+</html>
