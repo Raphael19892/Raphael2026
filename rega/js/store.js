@@ -96,7 +96,7 @@
   var b = null;
 
   S.load = function () {
-    b = backend();
+    if (!b) b = backend();   // פעם אחת: בזיכרון, יצירה מחדש הייתה מוחקת הכול
     S.kind = b.kind;
     var raw = null, st = null;
     try { raw = b.get(); } catch (e) { raw = null; }

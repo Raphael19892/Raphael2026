@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- בלי packageNames: השומר צריך לראות גם מתי יוצאים מאינסטגרם, לא רק מתי נכנסים. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/guard_desc"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:notificationTimeout="80"
+    android:canRetrieveWindowContent="false"
+    android:settingsActivity="org.rega.app.MainActivity" />

@@ -266,14 +266,20 @@
     F.close();
   };
 
-  // מקש "חזרה" באנדרואיד: כמו ויתור, ויציאה למסך הבית.
+  // מקש "חזרה" באנדרואיד. במסך העצירה: כמו ויתור, ויציאה למסך הבית של הטלפון.
   F.back = function () {
-    if (F.ctx && !F.ctx.decided && F.ctx.ctx.mode !== 'timeup') logPause('skip');
-    if (F.ctx && F.ctx.ctx.mode === 'timeup' && !F.ctx.decided) {
-      F.ctx.decided = true;
-      S.log({ type: 'timeup', decision: 'stop', app: F.ctx.ctx.pkg || '' });
+    if (F.ctx && F.ctx.ctx.src === 'native') {
+      if (!F.ctx.decided && F.ctx.ctx.mode !== 'timeup') logPause('skip');
+      if (F.ctx.ctx.mode === 'timeup' && !F.ctx.decided) {
+        F.ctx.decided = true;
+        S.log({ type: 'timeup', decision: 'stop', app: F.ctx.ctx.pkg || '' });
+      }
+      N.goHome();
+      return;
     }
-    N.goHome();
+    if (document.querySelector('#flow .onb')) { if (F.step > 0) F.welcome(F.step - 1); return; }
+    if (F.ctx) { A['pz-app'](); return; }
+    F.close();
   };
 
   /* ======================= הזמן נגמר ======================= */

@@ -19,6 +19,11 @@
 
   app.applyTheme = function () {
     var t = S.state && S.state.profile.theme;
+    // באנדרואיד ה-WebView לא תמיד יודע אם הטלפון במצב כהה, אז שואלים את האפליקציה.
+    if (t !== 'light' && t !== 'dark' && N.ok) {
+      var night = N.info().night;
+      if (typeof night === 'boolean') t = night ? 'dark' : 'light';
+    }
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
     else document.documentElement.removeAttribute('data-theme');
   };
@@ -55,9 +60,29 @@
   // נקרא מהאנדרואיד כשמסך העצירה נפתח מחדש (למשל כשאינסטגרם נפתח שוב).
   R.onLaunch = function () {
     var info = N.launch();
-    if (info && info.mode) F.pause({ src: 'native', mode: info.mode, pkg: info.pkg, label: info.label });
+    if (!info || !info.mode) return;
+    cache = null;
+    U.closeSheet();
+    S.load();
+    app.applyTheme();
+    F.pause({ src: 'native', mode: info.mode, pkg: info.pkg, label: info.label });
   };
-  R.onBack = function () { F.back(); };
+
+  // חזרה לאפליקציה: אולי מסך העצירה רשם בינתיים אירועים, אז טוענים מחדש.
+  R.onResume = function () {
+    cache = null;
+    app.applyTheme();
+    if (!F.isOpen()) { S.load(); app.render(); }
+    else if (F.step === 3 && document.querySelector('#flow .onb')) F.welcome(3);
+  };
+
+  // מקש "חזרה" באנדרואיד. מחזיר false כשאין לאן לחזור, ואז האפליקציה נסגרת.
+  R.onBack = function () {
+    if (document.getElementById('sheet').innerHTML) { U.closeSheet(); return true; }
+    if (F.isOpen()) { F.back(); return true; }
+    if (app.route() !== 'home') { app.go('home'); return true; }
+    return false;
+  };
 
   function boot() {
     S.load();
@@ -98,10 +123,7 @@
 
   // חזרה מהגדרות הטלפון או מאפליקציה אחרת: לרענן את מצב השומר ואת הנתונים.
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
-    cache = null;
-    if (!F.isOpen()) app.render();
-    else if (F.step === 3 && document.querySelector('.onb')) F.welcome(3);
+    if (document.visibilityState === 'visible') R.onResume();
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">רגע</string>
+    <string name="guard_label">רגע</string>
+    <string name="guard_desc">כשאינסטגרם (או אפליקציה אחרת שבחרת ברגע) נפתחת, מופיע מסך עצירה קצר לכמה נשימות. רגע רואה רק איזו אפליקציה פתוחה ומתי גוללים בה, לא את מה שכתוב או מוצג בה. שום דבר לא יוצא מהטלפון: לאפליקציה אין בכלל הרשאת אינטרנט.</string>
+</resources>
