@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0e1116" />
+<title>גיאומטריה אריתמטית ביומיום</title>
+<meta name="claude:search" content="כלי לימוד בעברית שמראה איפה גיאומטריה אריתמטית פוגשת את חיי היום-יום: מונה שמעריך כמה פעולות על עקומות אליפטיות ההודעות, האתרים והתשלומים שלך מפעילים; סרט מדידה שבודק אם אלכסון יוצא מספר רציונלי ומוצא משולש ישר-זווית רציונלי בשטח נתון (בעיית המספרים החופפים); והדגמת קוד ריד-סולומון מעל שדה סופי שמתקן שגיאות כמו בקוד QR. מצב כהה, מותאם לטלפון.">
+<style>
+  :root {
+    --bg: #0e1116; --card: #171b22; --card2: #1f2530; --line: #2b3240;
+    --text: #e8ecf2; --muted: #9aa4b5; --accent: #4fd1c5; --accent-ink: #062521;
+    --p: #63b3ff; --q: #ffa94d; --r: #69db7c; --bad: #ff6b6b; --warn: #ffd43b; --radius: 14px;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+  header { padding: max(18px, env(safe-area-inset-top)) 16px 6px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 6px; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  main { padding: 0 12px 120px; max-width: 720px; margin: 0 auto; }
+  .note { background: #2a2410; border: 1px solid #5c4d12; color: #ffe8a3; border-radius: var(--radius); padding: 10px 12px; font-size: .9rem; margin: 6px 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 0; }
+  label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+  input, textarea { width: 100%; font-size: 1.1rem; padding: 12px; min-height: 52px; background: var(--card2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; font-family: inherit; }
+  input { direction: ltr; text-align: center; }
+  input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; font-size: 1.05rem; font-weight: 600; min-height: 52px; padding: 10px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--card2); color: var(--text); cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 100%; font-size: 1.15rem; }
+  button.small { min-height: 44px; font-size: .95rem; font-weight: 500; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips button { flex: 1 1 auto; }
+  .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+  .formula { direction: ltr; text-align: left; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .95rem;
+    background: #0b0e13; border-radius: 10px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ok { color: var(--r); font-weight: 700; } .bad { color: var(--bad); font-weight: 700; }
+  .status { border-radius: 12px; padding: 12px; margin-top: 12px; }
+  .status.good { background: #12301c; border: 1px solid #2b6b3d; }
+  .status.fail { background: #3a1416; border: 1px solid #7a2a2e; }
+  .status.info { background: #13283a; border: 1px solid #2a4f72; }
+  .big-num { font-size: 2.3rem; font-weight: 800; color: var(--accent); direction: ltr; display: inline-block; line-height: 1.1; }
+  .hidden { display: none !important; }
+  /* מונה */
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; }
+  .item:first-child { border-top: none; }
+  .item .what { grid-column: 1 / -1; }
+  .stepper { display: flex; gap: 6px; align-items: center; direction: ltr; }
+  .stepper { gap: 4px; }
+  .stepper button { width: 46px; padding: 0; font-size: 1.5rem; }
+  .stepper input { width: 62px; padding: 8px 2px; }
+  input[type=range] { accent-color: var(--accent); min-height: 44px; }
+  .bar { height: 12px; background: var(--card2); border-radius: 6px; overflow: hidden; margin-top: 4px; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 6px; }
+  .stat { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .stat:first-child { border-top: none; }
+  .stat b { direction: ltr; font-size: 1.15rem; white-space: nowrap; }
+  /* קוד */
+  .syms { direction: ltr; display: flex; flex-wrap: wrap; gap: 6px; font-family: ui-monospace, Menlo, monospace; }
+  .syms button { min-height: 44px; min-width: 52px; padding: 4px 6px; font-size: .95rem; font-weight: 600; }
+  .syms button.par { border-style: dashed; color: var(--muted); }
+  .syms button.err { background: #4a1a1d; border-color: var(--bad); color: #ffd0d0; }
+  .syms button.fixed { background: #12301c; border-color: var(--r); color: #c8f7d2; }
+  canvas { width: 100%; display: block; background: #0b0e13; border-radius: 12px; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+    background: rgba(14,17,22,.96); border-top: 1px solid var(--line); backdrop-filter: blur(8px); }
+  nav button { flex: 1; min-height: 60px; font-size: .98rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  nav button .ico { font-size: 1.25rem; line-height: 1; }
+  nav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  a { color: var(--accent); }
+  details summary { cursor: pointer; color: var(--accent); min-height: 36px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>גיאומטריה אריתמטית ביומיום</h1>
+  <div class="note"><b>כלי לימוד בלבד.</b> החשבון כתוב ידנית לצורך הדגמה. המספרים במונה הם הערכות גסות, ושום דבר כאן אינו קוד הצפנה אמיתי.</div>
+</header>
+
+<main>
+  <!-- ============ טאב 1: היום שלי ============ -->
+  <section id="tab-day">
+    <div class="card">
+      <h2>כמה עקומות אליפטיות עבדו בשבילך היום?</h2>
+      <p class="muted" style="margin-top:0">בכל פעם שאתה שולח הודעה מוצפנת, נכנס לאתר או משלם בטלפון, המכשיר מבצע <b>כפל של נקודה בסקלר</b> על עקומה אליפטית, בדיוק כמו בטאב "חיבור" במעבדה, רק עם מספרים בני 78 ספרות. עדכן כמה פעמים עשית כל דבר היום:</p>
+      <div id="items"></div>
+    </div>
+    <div class="card">
+      <h2>התוצאה</h2>
+      <div><span class="big-num" id="tot-mul"></span></div>
+      <div class="muted">כפלים בסקלר (k·G) שהמכשיר שלך ביצע, בערך</div>
+      <div style="margin-top:12px" id="stats"></div>
+      <h2 style="margin-top:16px">מאיפה זה מגיע</h2>
+      <div id="breakdown"></div>
+    </div>
+    <div class="card muted">
+      <b style="color:var(--text)">איך חישבנו?</b>
+      כפל בסקלר עם מפתח של 256 ביטים נעשה ב"הכפלה וחיבור": בערך 256 הכפלות של נקודה ועוד כ-128 חיבורים, כלומר כ-<span class="ltr">384</span> חיבורי נקודות.
+      כל חיבור נקודות דורש בערך 12 כפלים מודולריים (בקואורדינטות פרויקטיביות, שחוסכות את חישוב ההופכי). זמן הכפל בסקלר בטלפון מודרני הוא בסביבות <span class="ltr">0.05</span> אלפיות שנייה.
+      מספר הפעולות לכל פעילות הוא הערכה גסה, ותלוי באפליקציה, בדפדפן ובשרת.
+      <br><br>רוצים לראות חיבור נקודות צעד אחר צעד? <a href="https://claude.ai/artifact/JcZN15fymfALzqKFiSfek8">למעבדת העקומות האליפטיות</a>
+    </div>
+  </section>
+
+  <!-- ============ טאב 2: סרט מדידה ============ -->
+  <section id="tab-measure" class="hidden">
+    <div class="card">
+      <h2>האם האלכסון "יוצא עגול"?</h2>
+      <p class="muted" style="margin-top:0">מדדת מלבן (שולחן, חלון, מסגרת). האלכסון הוא <span class="ltr">√(w² + h²)</span>, ורוב הזמן זה מספר אי-רציונלי שאי אפשר למדוד בדיוק.
+        הוא רציונלי בדיוק כשהנקודה <span class="ltr">(w/d, h/d)</span> היא <b>נקודה רציונלית על המעגל</b> <span class="ltr">x² + y² = 1</span>, וזו השאלה הבסיסית של גיאומטריה אריתמטית.</p>
+      <div class="row">
+        <div><label for="rw">רוחב (ס"מ)</label><input id="rw" type="text" inputmode="decimal" value="60" /></div>
+        <div><label for="rh">גובה (ס"מ)</label><input id="rh" type="text" inputmode="decimal" value="80" /></div>
+      </div>
+      <div class="chips" style="margin-top:10px" id="rect-presets"></div>
+      <div style="margin-top:10px"><button class="primary" id="btn-diag">מדוד אלכסון</button></div>
+      <div id="diag-result"></div>
+    </div>
+
+    <div class="card">
+      <h2>גינה משולשת בשטח נתון</h2>
+      <p class="muted" style="margin-top:0">רוצים גינה בצורת משולש ישר-זווית ששטחה בדיוק <span class="ltr">n</span> מ"ר, וכל הצלעות ניתנות למדידה מדויקת בשברים.
+        האם זה אפשרי? זו <b>בעיית המספרים החופפים</b>, שאלה בת 1,000 שנה. התשובה "כן" בדיוק כשלעקומה האליפטית <span class="ltr">y² = x³ − n²x</span> יש אינסוף נקודות רציונליות.</p>
+      <div><label for="cn">שטח n (מספר שלם, מ"ר)</label><input id="cn" type="number" inputmode="numeric" value="5" /></div>
+      <div class="chips" style="margin-top:10px" id="cn-presets"></div>
+      <div style="margin-top:10px"><button class="primary" id="btn-cn">חפש משולש</button></div>
+      <div id="cn-result"></div>
+    </div>
+  </section>
+
+  <!-- ============ טאב 3: תיקון שגיאות ============ -->
+  <section id="tab-code" class="hidden">
+    <div class="card">
+      <h2>קוד שמתקן את עצמו</h2>
+      <p class="muted" style="margin-top:0">קוד QR שנמרח מתפענח, ודיסק שרוט עדיין מתנגן. הסיבה היא <b>קוד ריד-סולומון</b>:
+        ההודעה הופכת לפולינום מעל השדה הסופי <span class="ltr">F₂₅₇</span>, ושולחים את ערכיו בכמה נקודות נוספות. כל שני פולינומים שונים ממעלה נמוכה נבדלים כמעט בכל הנקודות, ולכן אפשר לתקן כמה שיבושים.
+        קודים גיאומטריים-אלגבריים (קודי גופה) עושים את אותו הדבר על עקומה במקום על ישר.</p>
+      <label for="msg">הודעה (עד 24 בתים, אות עברית = 2 בתים)</label>
+      <textarea id="msg" rows="2" dir="auto">שלום</textarea>
+      <label for="tt" style="margin-top:10px">כמה שגיאות לאפשר לתקן (t): <b id="tt-val" class="ltr">3</b></label>
+      <input id="tt" type="range" min="1" max="8" value="3" style="padding:0" />
+      <div style="margin-top:10px"><button class="primary" id="btn-enc">קודד</button></div>
+    </div>
+    <div class="card" id="code-card">
+      <h2>מילת הקוד</h2>
+      <p class="muted" style="margin-top:0" id="code-info"></p>
+      <div class="syms" id="syms"></div>
+      <div class="chips" style="margin-top:12px">
+        <button class="small" id="btn-noise">שבש סמל אקראי</button>
+        <button class="small" id="btn-reset">נקה שיבושים</button>
+      </div>
+      <p class="muted">הקש על סמל כדי לשבש אותו. מקווקו = סמלי הגנה שנוספו.</p>
+      <div style="margin-top:6px"><button class="primary" id="btn-dec">פענח ותקן</button></div>
+      <div id="dec-result"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="day" class="on"><span class="ico">◷</span>היום שלי</button>
+  <button data-tab="measure"><span class="ico">⟂</span>סרט מדידה</button>
+  <button data-tab="code"><span class="ico">▦</span>תיקון שגיאות</button>
+</nav>
+
+<!-- ===================== החשבון ===================== -->
+<script id="ag-math">
+const AG = (() => {
+  // ---------- שברים ב-BigInt ----------
+  const babs = (a) => (a < 0n ? -a : a);
+  const gcd = (a, b) => { a = babs(a); b = babs(b); while (b) [a, b] = [b, a % b]; return a; };
+  function frac(n, d = 1n) {
+    if (d === 0n) throw new Error("מכנה 0");
+    if (d < 0n) { n = -n; d = -d; }
+    const g = gcd(n, d) || 1n;
+    return { n: n / g, d: d / g };
+  }
+  const fmtF = (f) => (f.d === 1n ? `${f.n}` : `${f.n}/${f.d}`);
+  const fmul = (a, b) => frac(a.n * b.n, a.d * b.d);
+  const fadd = (a, b) => frac(a.n * b.d + b.n * a.d, a.d * b.d);
+  const fsub = (a, b) => frac(a.n * b.d - b.n * a.d, a.d * b.d);
+  const feq = (a, b) => a.n === b.n && a.d === b.d;
+  const fnum = (f) => Number(f.n) / Number(f.d);
+
+  function isqrt(n) { // שורש שלם של BigInt אי-שלילי
+    if (n < 2n) return n;
+    let x = BigInt(Math.floor(Math.sqrt(Number(n))));
+    while (x * x > n) x = (x + n / x) / 2n;
+    while ((x + 1n) * (x + 1n) <= n) x += 1n;
+    return x;
+  }
+  const isSquare = (n) => n >= 0n && isqrt(n) ** 2n === n;
+
+  // "12.5" או "3/2" או "7" -> שבר
+  function parseRational(str) {
+    const s = String(str).trim().replace(",", ".");
+    let m = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (m && BigInt(m[2]) > 0n) return frac(BigInt(m[1]), BigInt(m[2]));
+    m = s.match(/^(\d*)(?:\.(\d+))?$/);
+    if (!m || (m[1] === "" && !m[2])) return null;
+    const dec = m[2] || "";
+    return frac(BigInt((m[1] || "0") + dec), 10n ** BigInt(dec.length));
+  }
+
+  // ---------- אלכסון ----------
+  function diagonal(w, h) {
+    const s = fadd(fmul(w, w), fmul(h, h)); // w² + h²
+    const rational = isSquare(s.n) && isSquare(s.d);
+    const d = rational ? frac(isqrt(s.n), isqrt(s.d)) : null;
+    return { sq: s, rational, d, approx: Math.sqrt(fnum(s)) };
+  }
+
+  // שלשות פיתגוריות פרימיטיביות מהפרמטריזציה (m² − k², 2mk, m² + k²)
+  function triples(maxM = 40) {
+    const out = [];
+    for (let m = 2; m <= maxM; m++) for (let k = 1; k < m; k++) {
+      if ((m - k) % 2 === 0 || Number(gcd(BigInt(m), BigInt(k))) !== 1) continue;
+      const a = m * m - k * k, b = 2 * m * k, c = m * m + k * k;
+      out.push([a, b, c, m, k], [b, a, c, m, k]);
+    }
+    return out;
+  }
+  // מלבנים קרובים עם אלכסון שלם: לכל שלשה, מכפילים כך שהגודל יהיה קרוב
+  function nearbyNice(w, h) {
+    const diag = Math.hypot(w, h);
+    const theta = Math.atan2(h, w);
+    const cands = [];
+    for (const [a, b, c, m, k] of triples()) {
+      const s = Math.max(1, Math.round(diag / c));
+      const W = a * s, H = b * s, C = c * s;
+      const err = Math.abs(W - w) + Math.abs(H - h);
+      cands.push({ W, H, C, a, b, c, s, m, k, err, angErr: Math.abs(Math.atan2(b, a) - theta) });
+    }
+    cands.sort((x, y) => x.err - y.err);
+    const seen = new Set(), out = [];
+    for (const c of cands) { const key = c.W + "x" + c.H; if (!seen.has(key)) { seen.add(key); out.push(c); } if (out.length === 3) break; }
+    return out;
+  }
+
+  // ---------- מספרים חופפים ----------
+  function squarefree(n) { // n = q² · sf
+    let sf = 1, q = 1, x = n;
+    for (let p = 2; p * p <= x; p++) {
+      let e = 0;
+      while (x % p === 0) { x /= p; e++; }
+      if (e % 2) sf *= p;
+      q *= p ** Math.floor(e / 2);
+    }
+    return { sf: sf * x, q };
+  }
+
+  // מספר הפתרונות השלמים של x² + A·y² + B·z² = n (כולל סימנים ואפסים)
+  function countForm(n, A, B) {
+    let cnt = 0;
+    for (let z = 0; B * z * z <= n; z++) for (let y = 0; A * y * y + B * z * z <= n; y++) {
+      const r = n - A * y * y - B * z * z, x = Math.round(Math.sqrt(r));
+      if (x * x !== r) continue;
+      cnt += (x ? 2 : 1) * (y ? 2 : 1) * (z ? 2 : 1);
+    }
+    return cnt;
+  }
+  // משפט טונל: אם השוויון לא מתקיים, n בוודאות אינו חופף. אם כן, n חופף בהנחת השערת BSD.
+  function tunnell(n) {
+    const { sf } = squarefree(n);
+    if (sf % 2) { const A = countForm(sf, 2, 8), B = countForm(sf, 2, 32); return { sf, lhs: A, rhs: B, equal: A === 2 * B, odd: true }; }
+    const m = sf / 2, C = countForm(m, 4, 8), D = countForm(m, 4, 32);
+    return { sf, lhs: C, rhs: D, equal: C === 2 * D, odd: false };
+  }
+
+  // חיפוש משולש: הצלעות הן r·(m² − k², 2mk, m² + k²), השטח r²·mk(m² − k²). צריך n·T ריבוע.
+  function findTriangle(n, maxM = 400) {
+    const N = BigInt(n);
+    for (let m = 2; m <= maxM; m++) for (let k = 1; k < m; k++) {
+      if ((m - k) % 2 === 0 || gcd(BigInt(m), BigInt(k)) !== 1n) continue;
+      const M = BigInt(m), K = BigInt(k);
+      const T = M * K * (M - K) * (M + K);
+      const P = N * T;
+      if (!isSquare(P)) continue;
+      const s = isqrt(P); // r = s / T
+      const a = frac((M * M - K * K) * s, T), b = frac(2n * M * K * s, T), c = frac((M * M + K * K) * s, T);
+      return { a, b, c, m, k };
+    }
+    return null;
+  }
+  // נקודה על y² = x³ − n²x מתוך משולש (a, b, c): x = (c/2)², y = (b² − a²)·c / 8
+  function curvePoint(t, n) {
+    const x = frac(t.c.n * t.c.n, 4n * t.c.d * t.c.d);
+    const y = fmul(fsub(fmul(t.b, t.b), fmul(t.a, t.a)), frac(t.c.n, 8n * t.c.d));
+    const N2 = frac(BigInt(n) * BigInt(n));
+    const rhs = fsub(fmul(fmul(x, x), x), fmul(N2, x));
+    return { x, y, ok: feq(fmul(y, y), rhs) };
+  }
+
+  // ---------- ריד-סולומון מעל F_257 ----------
+  const P = 257;
+  const md = (a) => ((a % P) + P) % P;
+  function pinv(a) { // משפט פרמה הקטן: a^(p−2)
+    let r = 1, b = md(a), e = P - 2;
+    while (e) { if (e & 1) r = (r * b) % P; b = (b * b) % P; e >>= 1; }
+    return r;
+  }
+  const evalPoly = (c, x) => c.reduceRight((acc, v) => md(acc * x + v), 0);
+
+  function rsEncode(msg, t) {
+    const n = msg.length + 2 * t;
+    return Array.from({ length: n }, (_, i) => evalPoly(msg, i + 1));
+  }
+
+  // פתרון מערכת לינארית mod P (גאוס). משתנים חופשיים = 0. מחזיר null אם אין פתרון.
+  function solve(A, b) {
+    const rows = A.length, cols = A[0].length;
+    const M = A.map((r, i) => [...r.map(md), md(b[i])]);
+    const piv = [];
+    let r = 0;
+    for (let c = 0; c < cols && r < rows; c++) {
+      let s = r; while (s < rows && M[s][c] === 0) s++;
+      if (s === rows) continue;
+      [M[r], M[s]] = [M[s], M[r]];
+      const iv = pinv(M[r][c]);
+      for (let j = c; j <= cols; j++) M[r][j] = (M[r][j] * iv) % P;
+      for (let i = 0; i < rows; i++) if (i !== r && M[i][c]) {
+        const f = M[i][c];
+        for (let j = c; j <= cols; j++) M[i][j] = md(M[i][j] - f * M[r][j]);
+      }
+      piv.push(c); r++;
+    }
+    for (let i = r; i < rows; i++) if (M[i][cols] !== 0) return null;
+    const x = new Array(cols).fill(0);
+    piv.forEach((c, i) => (x[c] = M[i][cols]));
+    return x;
+  }
+
+  function polyDiv(num, den) { // מקדמים מהנמוך לגבוה
+    const q = new Array(Math.max(0, num.length - den.length + 1)).fill(0);
+    const r = num.slice();
+    const lead = pinv(den[den.length - 1]);
+    for (let i = num.length - den.length; i >= 0; i--) {
+      const f = (r[i + den.length - 1] * lead) % P;
+      q[i] = f;
+      for (let j = 0; j < den.length; j++) r[i + j] = md(r[i + j] - f * den[j]);
+    }
+    return { q, r };
+  }
+
+  // ברלקמפ-וולש: מחפשים E מתוקן ממעלה t ו-Q ממעלה < k + t כך ש Q(aᵢ) = rᵢ·E(aᵢ) לכל i
+  function rsDecode(recv, k, t) {
+    const n = recv.length, A = [], b = [];
+    for (let i = 0; i < n; i++) {
+      const a = i + 1, ri = recv[i], row = [];
+      for (let j = 0; j < k + t; j++) row.push(powm(a, j));
+      for (let j = 0; j < t; j++) row.push(md(-ri * powm(a, j)));
+      A.push(row); b.push(md(ri * powm(a, t)));
+    }
+    const x = solve(A, b);
+    if (!x) return null;
+    const Q = x.slice(0, k + t), E = [...x.slice(k + t), 1];
+    const { q, r } = polyDiv(Q, E);
+    if (r.some((v) => v !== 0)) return null;
+    const msg = q.slice(0, k);
+    while (msg.length < k) msg.push(0);
+    if (q.slice(k).some((v) => v !== 0)) return null;
+    const fixedCw = rsEncode(msg, t);
+    const errs = fixedCw.map((v, i) => (v !== recv[i] ? i : -1)).filter((i) => i >= 0);
+    if (errs.length > t) return null;
+    return { msg, errs, codeword: fixedCw };
+  }
+  function powm(a, e) { let r = 1; a = md(a); while (e) { if (e & 1) r = (r * a) % P; a = (a * a) % P; e >>= 1; } return r; }
+
+  return { frac, fmtF, fnum, fmul, fadd, feq, isqrt, isSquare, parseRational, diagonal, triples, nearbyNice,
+           squarefree, countForm, tunnell, findTriangle, curvePoint, P, rsEncode, rsDecode, evalPoly };
+})();
+if (typeof module !== "undefined") module.exports = AG;
+</script>
+
+<!-- ===================== ממשק ===================== -->
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtN = (x) => Math.round(x).toLocaleString("he-IL");
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+  // ---------- טאבים ----------
+  const TABS = ["day", "measure", "code"];
+  function showTab(name) {
+    if (!TABS.includes(name)) name = "day";
+    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+    TABS.forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== name));
+    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+
+  // ================= טאב 1: היום שלי =================
+  // ops = כפלים בסקלר למכשיר שלך לכל יחידה (הערכה גסה)
+  const ITEMS = [
+    { id: "msg", name: "הודעות בוואטסאפ / סיגנל", def: 60, ops: 0.5, curve: "Curve25519",
+      what: "פרוטוקול Signal מחליף מפתח (X25519) בכל פעם שהתור בשיחה מתחלף, כלומר בערך כל כמה הודעות." },
+    { id: "web", name: "אתרים ואפליקציות שנפתחו", def: 40, ops: 8, curve: "X25519 / P-256",
+      what: "כל חיבור HTTPS מתחיל בהחלפת מפתחות ECDHE ובבדיקת חתימה. אתר אחד פותח כמה חיבורים." },
+    { id: "pay", name: "תשלומים ב-Apple Pay / Google Pay באתר או באפליקציה", def: 1, ops: 2, curve: "P-256",
+      what: "פרטי התשלום נעטפים בהצפנה עם מפתח זמני על עקומה P-256 (ECDH)." },
+    { id: "pk", name: "כניסות עם מפתח גישה (Passkey)", def: 1, ops: 2, curve: "P-256",
+      what: "המכשיר חותם על אתגר מהאתר בחתימת ECDSA, והאתר בודק אותה." },
+    { id: "wifi", name: "התחברויות ל-WiFi מוגן WPA3", def: 2, ops: 4, curve: "P-256",
+      what: "פרוטוקול SAE (\"Dragonfly\") מוכיח שאתה יודע את הסיסמה בעזרת פעולות על עקומה, בלי לשלוח אותה." },
+    { id: "btc", name: "העברות ביטקוין", def: 0, ops: 1, curve: "secp256k1",
+      what: "חתימה אחת במכשיר שלך, שאחר כך נבדקת על ידי עשרות אלפי מחשבים ברשת." },
+  ];
+  const counts = store.get("ag-counts", {});
+  $("items").innerHTML = ITEMS.map((it) => `
+    <div class="item">
+      <div><b>${esc(it.name)}</b><div class="muted"><span class="ltr">${esc(it.curve)}</span></div></div>
+      <div class="stepper">
+        <button aria-label="פחות" data-step="-1" data-id="${it.id}">−</button>
+        <input id="c-${it.id}" type="number" inputmode="numeric" min="0" aria-label="${esc(it.name)}" value="${counts[it.id] ?? it.def}" />
+        <button aria-label="יותר" data-step="1" data-id="${it.id}">+</button>
+      </div>
+      <div class="what muted">${esc(it.what)}</div>
+    </div>`).join("");
+  document.querySelectorAll(".stepper button").forEach((b) => b.addEventListener("click", () => {
+    const inp = $("c-" + b.dataset.id), big = Number(inp.value) >= 20 ? 5 : 1;
+    inp.value = Math.max(0, (Number(inp.value) || 0) + Number(b.dataset.step) * big);
+    renderDay();
+  }));
+  ITEMS.forEach((it) => $("c-" + it.id).addEventListener("input", renderDay));
+
+  function renderDay() {
+    const rows = ITEMS.map((it) => { const c = Math.max(0, Number($("c-" + it.id).value) || 0); counts[it.id] = c; return { it, c, m: c * it.ops }; });
+    store.set("ag-counts", counts);
+    const mults = rows.reduce((s, r) => s + r.m, 0);
+    const pointOps = mults * 384, modMults = pointOps * 12, ms = mults * 0.05;
+    $("tot-mul").textContent = fmtN(mults);
+    $("stats").innerHTML = [
+      ["חיבורי נקודות (כמו בטאב החיבור במעבדה)", fmtN(pointOps)],
+      ["כפלים מודולריים של מספרים בני 78 ספרות", fmtN(modMults)],
+      ["זמן מעבד בטלפון, בערך", ms < 1000 ? `${ms.toFixed(1)} ms` : `${(ms / 1000).toFixed(2)} s`],
+    ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
+    const max = Math.max(...rows.map((r) => r.m), 1e-9);
+    $("breakdown").innerHTML = mults === 0 ? '<p class="muted">היום עוד לא הפעלת אף עקומה.</p>' : rows.filter((r) => r.m > 0).sort((a, b) => b.m - a.m).map((r) => `
+      <div style="margin:10px 0">
+        <div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(r.it.name)}</span><b class="ltr">${fmtN(r.m)}</b></div>
+        <div class="bar"><div style="width:${(r.m / max) * 100}%"></div></div>
+      </div>`).join("");
+  }
+  renderDay();
+
+  // ================= טאב 2: סרט מדידה =================
+  const RECTS = [[60, 80], [120, 90], [100, 100], [50, 120], ["37.5", 50]];
+  $("rect-presets").innerHTML = RECTS.map(([w, h]) => `<button class="small" data-w="${w}" data-h="${h}"><span class="ltr">${w}×${h}</span></button>`).join("");
+  $("rect-presets").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { $("rw").value = b.dataset.w; $("rh").value = b.dataset.h; doDiag(); }));
+  $("btn-diag").addEventListener("click", doDiag);
+
+  function doDiag() {
+    const w = AG.parseRational($("rw").value), h = AG.parseRational($("rh").value);
+    if (!w || !h || w.n === 0n || h.n === 0n) { $("diag-result").innerHTML = `<div class="status fail">הזן מידות חיוביות, למשל 60 או 37.5 או 3/2.</div>`; return; }
+    const r = AG.diagonal(w, h);
+    const F = AG.fmtF;
+    let html = `<div class="formula">d² = w² + h² = ${F(w)}² + ${F(h)}² = ${F(r.sq)}</div>`;
+    if (r.rational) {
+      const W = AG.fnum(w), H = AG.fnum(h), D = AG.fnum(r.d);
+      html += `<div class="status good"><span class="ok">✓ האלכסון רציונלי:</span> <span class="ltr">d = ${F(r.d)}</span> ס"מ, אפשר למדוד אותו בדיוק.
+        <div class="muted" style="margin-top:6px">הנקודה <span class="ltr">(${(W / D).toFixed(4)}, ${(H / D).toFixed(4)}) = (${F(AG.frac(w.n * r.d.d, w.d * r.d.n))}, ${F(AG.frac(h.n * r.d.d, h.d * r.d.n))})</span> היא נקודה רציונלית על המעגל <span class="ltr">x² + y² = 1</span>.</div>
+        <div class="muted" style="margin-top:6px">בנאים משתמשים בזה כדי לבדוק זווית ישרה: מסמנים 60 ס"מ על קיר אחד ו-80 על השני. אם המרחק בין הסימנים בדיוק 100, הזווית ישרה (כלל 3-4-5).</div></div>`;
+    } else {
+      html += `<div class="status info">האלכסון הוא <span class="ltr">√(${F(r.sq)}) ≈ ${r.approx.toFixed(4)}</span> ס"מ, מספר <b>אי-רציונלי</b>: אי אפשר לכתוב אותו כשבר, וסרט מדידה תמיד יעגל אותו.</div>
+        <h2 style="margin-top:14px">מלבנים קרובים עם אלכסון שלם</h2>
+        <p class="muted" style="margin-top:0">כל אחד מהם בא משלשה פיתגורית <span class="ltr">(m² − k², 2mk, m² + k²)</span>, כלומר מנקודה רציונלית על המעגל:</p>
+        ${AG.nearbyNice(AG.fnum(w), AG.fnum(h)).map((c) => `
+          <div class="stat"><span><span class="ltr">${c.W} × ${c.H}</span> ← אלכסון <b class="ltr" style="font-size:1rem">${c.C}</b></span>
+          <span class="muted"><span class="ltr">${c.s}·(${c.a}, ${c.b}, ${c.c})</span></span></div>`).join("")}`;
+    }
+    html += drawCircleHtml();
+    $("diag-result").innerHTML = html;
+    drawCircle(AG.fnum(w), AG.fnum(h));
+  }
+
+  const drawCircleHtml = () => `<details style="margin-top:10px" open><summary>הנקודה על מעגל היחידה</summary><canvas id="circ"></canvas>
+    <p class="muted">נקודות כתומות = כל הנקודות הרציונליות עם מכנה עד 60 ברבע הראשון. הנקודה הכחולה = המלבן שלך. הנקודות הרציונליות צפופות, אבל רוב הנקודות על המעגל אינן רציונליות.</p></details>`;
+
+  function drawCircle(w, h) {
+    const cv = $("circ"); if (!cv) return;
+    const W = cv.clientWidth || 300, H = W * 0.9, dpr = devicePixelRatio || 1;
+    cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = 24, R = Math.min(W, H) - 2 * pad, ox = pad, oy = H - pad;
+    ctx.strokeStyle = "#3d4658"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + R + 10, oy); ctx.moveTo(ox, oy); ctx.lineTo(ox, oy - R - 10); ctx.stroke();
+    ctx.strokeStyle = "#4fd1c5"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(ox, oy, R, -Math.PI / 2, 0); ctx.stroke();
+    ctx.fillStyle = "#ffa94d";
+    for (const [a, b, c] of AG.triples(8)) if (c <= 60) { ctx.beginPath(); ctx.arc(ox + (a / c) * R, oy - (b / c) * R, 3.5, 0, 7); ctx.fill(); }
+    const d = Math.hypot(w, h), px = ox + (w / d) * R, py = oy - (h / d) * R;
+    ctx.strokeStyle = "#63b3ff"; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#63b3ff"; ctx.beginPath(); ctx.arc(px, py, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = "#9aa4b5"; ctx.font = "11px system-ui"; ctx.fillText("1", ox + R - 3, oy + 14); ctx.fillText("0", ox - 12, oy + 14);
+  }
+
+  // ---- מספרים חופפים ----
+  $("cn-presets").innerHTML = [5, 6, 7, 1, 2, 157].map((n) => `<button class="small" data-n="${n}">n = ${n}</button>`).join("");
+  $("cn-presets").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { $("cn").value = b.dataset.n; doCN(); }));
+  $("btn-cn").addEventListener("click", doCN);
+
+  function doCN() {
+    const n = Number($("cn").value);
+    if (!Number.isInteger(n) || n < 1 || n > 1e6) { $("cn-result").innerHTML = `<div class="status fail">הזן מספר שלם בין 1 ל-1,000,000.</div>`; return; }
+    const F = AG.fmtF;
+    const { sf, q } = AG.squarefree(n);
+    const tn = AG.tunnell(n);
+    const tri = AG.findTriangle(n);
+    let html = "";
+    if (q > 1) html += `<p class="muted"><span class="ltr">${n} = ${q}² · ${sf}</span>. משולש בשטח ${sf} מוגדל פי ${q} נותן שטח ${n}, ולכן מספיק לבדוק את ${sf}.</p>`;
+    if (tri) {
+      const pt = AG.curvePoint(tri, n);
+      html += `<div class="status good"><span class="ok">✓ יש גינה כזו!</span> הצלעות:
+        <div class="formula">a = ${F(tri.a)}\nb = ${F(tri.b)}\nc = ${F(tri.c)}   (היתר)</div>
+        <div class="formula">שטח = a·b/2 = ${F(AG.fmul(AG.fmul(tri.a, tri.b), AG.frac(1n, 2n)))}
+a² + b² = ${F(AG.fadd(AG.fmul(tri.a, tri.a), AG.fmul(tri.b, tri.b)))} = c²  ${AG.feq(AG.fadd(AG.fmul(tri.a, tri.a), AG.fmul(tri.b, tri.b)), AG.fmul(tri.c, tri.c)) ? "✓" : "✗"}</div>
+        <div class="muted">מקירוב: <span class="ltr">${AG.fnum(tri.a).toFixed(3)} × ${AG.fnum(tri.b).toFixed(3)} × ${AG.fnum(tri.c).toFixed(3)}</span> מטר</div>
+        <p style="margin-bottom:0">והמשולש הזה הוא בעצם נקודה רציונלית על העקומה האליפטית <span class="ltr">y² = x³ − ${n * n}x</span>:</p>
+        <div class="formula">x = (c/2)² = ${F(pt.x)}\ny = (b² − a²)·c/8 = ${F(pt.y)}\ny² = x³ − n²x  ${pt.ok ? "✓" : "✗"}</div>
+        <p class="muted" style="margin:0">אם מחברים את הנקודה לעצמה (בדיוק כמו בטאב החיבור במעבדה) מקבלים נקודה חדשה, ומכל נקודה כזו משולש חדש. לכן יש אינסוף גינות כאלה.</p></div>`;
+    } else if (!tn.equal) {
+      html += `<div class="status fail"><span class="bad">✗ אין גינה כזו.</span> אין אף משולש ישר-זווית עם צלעות רציונליות ושטח ${n}.
+        <div class="muted" style="margin-top:6px">בעקומה <span class="ltr">y² = x³ − ${n * n}x</span> יש רק מספר סופי של נקודות רציונליות (הדרגה שלה 0).</div></div>`;
+    } else {
+      html += `<div class="status info"><b>כמעט בוודאות יש גינה כזו</b>, אבל המונים והמכנים של הצלעות כל כך גדולים שהחיפוש הפשוט לא מצא אותם.
+        ${sf === 157 ? '<div class="muted" style="margin-top:6px">ל-157, המשולש הפשוט ביותר כולל מספרים עם עשרות ספרות. הוא נמצא רק בעזרת "נקודות הגנר" על העקומה האליפטית.</div>' : ""}</div>`;
+    }
+    html += `<details style="margin-top:10px"><summary>משפט טונל: בדיקה מהירה</summary>
+      <p class="muted">טונל (1983) מצא מבחן שמבוסס על ספירת פתרונות שלמים של משוואות ריבועיות. עבור ${sf} (${tn.odd ? "אי-זוגי" : "זוגי"}):</p>
+      <div class="formula">${tn.odd ? `#{x² + 2y² + 8z² = ${sf}} = ${tn.lhs}\n#{x² + 2y² + 32z² = ${sf}} = ${tn.rhs}` : `#{x² + 4y² + 8z² = ${sf / 2}} = ${tn.lhs}\n#{x² + 4y² + 32z² = ${sf / 2}} = ${tn.rhs}`}\n${tn.lhs} ${tn.equal ? "=" : "≠"} 2·${tn.rhs}</div>
+      <p class="muted">אם אין שוויון, n בוודאות אינו חופף. אם יש שוויון, n חופף בתנאי ש<b>השערת בירץ' וסווינרטון-דייר</b> נכונה. זו אחת מבעיות המילניום, עם פרס של מיליון דולר.</p></details>`;
+    $("cn-result").innerHTML = html;
+  }
+
+  // ================= טאב 3: תיקון שגיאות =================
+  const code = { msgBytes: [], t: 3, cw: [], recv: [] };
+  $("tt").addEventListener("input", () => { $("tt-val").textContent = $("tt").value; });
+  $("btn-enc").addEventListener("click", encode);
+  $("btn-reset").addEventListener("click", () => { code.recv = code.cw.slice(); renderSyms(); $("dec-result").innerHTML = ""; });
+  $("btn-noise").addEventListener("click", () => {
+    const ok = code.recv.map((v, i) => (v === code.cw[i] ? i : -1)).filter((i) => i >= 0);
+    if (!ok.length) return;
+    const i = ok[Math.floor(Math.random() * ok.length)];
+    code.recv[i] = (code.cw[i] + 1 + Math.floor(Math.random() * 256)) % AG.P;
+    renderSyms(); $("dec-result").innerHTML = "";
+  });
+  $("btn-dec").addEventListener("click", decode);
+
+  function encode() {
+    let bytes = Array.from(new TextEncoder().encode($("msg").value));
+    if (!bytes.length) bytes = [0];
+    const cut = bytes.length > 24;
+    bytes = bytes.slice(0, 24);
+    code.msgBytes = bytes; code.t = Number($("tt").value);
+    code.cw = AG.rsEncode(bytes, code.t); code.recv = code.cw.slice();
+    const k = bytes.length, n = code.cw.length;
+    $("code-info").innerHTML = `${cut ? "ההודעה קוצרה ל-24 בתים. " : ""}<span class="ltr">k = ${k}</span> בתים של הודעה הם מקדמי פולינום <span class="ltr">f(x)</span> ממעלה <span class="ltr">${k - 1}</span>.
+      שולחים את <span class="ltr">f(1), f(2), …, f(${n})</span> מודולו 257: <span class="ltr">${n} = k + 2t</span> סמלים. אפשר לתקן עד <b class="ltr">${code.t}</b> שיבושים.`;
+    renderSyms(); $("dec-result").innerHTML = "";
+  }
+
+  function renderSyms(fixedIdx = []) {
+    const k = code.msgBytes.length;
+    $("syms").innerHTML = code.recv.map((v, i) => {
+      const cls = [i >= k ? "par" : "", v !== code.cw[i] ? "err" : "", fixedIdx.includes(i) ? "fixed" : ""].join(" ");
+      return `<button class="${cls}" data-i="${i}" aria-label="סמל ${i + 1}">${v}</button>`;
+    }).join("");
+    $("syms").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.i);
+      code.recv[i] = code.recv[i] === code.cw[i] ? (code.cw[i] + 1 + Math.floor(Math.random() * 256)) % AG.P : code.cw[i];
+      renderSyms(); $("dec-result").innerHTML = "";
+    }));
+  }
+
+  function decode() {
+    const k = code.msgBytes.length, t = code.t;
+    const nErr = code.recv.filter((v, i) => v !== code.cw[i]).length;
+    const res = AG.rsDecode(code.recv, k, t);
+    const text = (b) => new TextDecoder().decode(new Uint8Array(b.map((v) => Math.min(255, v))));
+    if (!res) {
+      $("dec-result").innerHTML = `<div class="status fail"><span class="bad">✗ יותר מדי שיבושים (${nErr} &gt; ${t}).</span> המפענח <b>מזהה</b> שמשהו לא בסדר, אבל לא יכול לתקן.
+        <div class="muted" style="margin-top:6px">כך קוד QR אומר "לא הצלחתי לקרוא" במקום להציג מידע שגוי.</div></div>`;
+      return;
+    }
+    const good = res.msg.every((v, i) => v === code.msgBytes[i]);
+    renderSyms(res.errs);
+    $("dec-result").innerHTML = `<div class="status ${good ? "good" : "fail"}">
+      ${good ? `<span class="ok">✓ תוקן!</span> נמצאו ותוקנו ${res.errs.length} שיבושים, במקומות <span class="ltr">${res.errs.map((i) => i + 1).join(", ") || "—"}</span>.` : '<span class="bad">פוענח להודעה אחרת</span>'}
+      <div style="margin-top:8px;font-size:1.3rem;font-weight:700" dir="auto">${esc(text(res.msg))}</div></div>
+      <details style="margin-top:10px"><summary>איך זה עובד? (אלגוריתם ברלקמפ-וולש)</summary>
+      <p class="muted">מחפשים "פולינום שגיאות" <span class="ltr">E(x)</span> ממעלה t שמתאפס בדיוק במקומות המשובשים, ופולינום <span class="ltr">Q = f·E</span>.
+      התנאי <span class="ltr">Q(i) = rᵢ·E(i)</span> לכל i הוא מערכת משוואות לינאריות מעל <span class="ltr">F₂₅₇</span>, שפותרים בשיטת גאוס (חילוק = כפל בהופכי, כמו בעקומות). בסוף <span class="ltr">f = Q / E</span>.</p></details>`;
+  }
+
+  encode();
+  showTab(location.hash.slice(1) || "day");
+  doDiag(); doCN();
+}
+</script>
+</body>
+</html>
