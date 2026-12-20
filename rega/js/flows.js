@@ -249,8 +249,12 @@
           '<button class="btn ghost block" data-act="pz-app">חזרה לרגע</button>' +
         '</div></div>' +
       '</section>');
+    // מעבר אוטומטי לאינסטגרם רק כשרגע מותקן כאפליקציה (מהאייקון במסך הבית), לא בלשונית דפדפן או בתוך מסגרת.
     var plat = U.platform();
-    if (c.ctx.src === 'web' && (plat === 'ios' || plat === 'android')) {
+    var standalone = (root.matchMedia && matchMedia('(display-mode: standalone)').matches) || root.navigator.standalone === true;
+    var framed = false;
+    try { framed = root.top !== root.self; } catch (e) { framed = true; }
+    if (c.ctx.src === 'web' && standalone && !framed && (plat === 'ios' || plat === 'android')) {
       later(function () { try { location.href = link; } catch (e) { /* הקישור נשאר על המסך */ } }, 700);
     }
   }
