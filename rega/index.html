@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>רגע</title>
+<meta name="claude:search" content="A Hebrew app that interrupts mindless Instagram scrolling. Before the feed opens, a full-screen pause asks for a few breaths while a sun rises and sets over the sea, then offers to skip or enter for a set number of minutes. It also has a 90-second urge-surfing exercise, a deck of things to do instead, a jar of sea glass that fills with each skipped scroll, charts of urges by day and hour, and a 21-day digital detox plan.">
+<meta name="description" content="רגע: עוצרים לכמה נשימות לפני שגוללים באינסטגרם.">
+<meta name="theme-color" content="#0E3B43">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="רגע">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app" tabindex="-1"></main>
+
+<nav id="tabs" aria-label="ניווט ראשי">
+  <a href="#home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>בית</a>
+  <a href="#alts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13"/><path d="m14 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H7"/><path d="m10 12.5-3.5 3.5 3.5 3.5"/></svg>במקום</a>
+  <a href="#insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8"/><path d="M12 20V5"/><path d="M19 20v-5"/></svg>מגמות</a>
+  <a href="#program"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4.5h11l-2.5 4 2.5 4H6"/></svg>תוכנית</a>
+  <a href="#prefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg>הגדרות</a>
+</nav>
+
+<div id="flow"></div>
+<div id="sheet"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">רגע צריך JavaScript כדי לעבוד.</p></noscript>
+
+<script src="js/content.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/flows.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/app.js"></script>
+<script>
+  // התקנה כאפליקציה (רק כשהאתר מוגש מ-https או localhost; בתוך אפליקציית האנדרואיד אין צורך)
+  if ('serviceWorker' in navigator && !window.RegaNative && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+</script>
+</body>
+</html>

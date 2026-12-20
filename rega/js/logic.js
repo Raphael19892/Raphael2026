@@ -267,6 +267,23 @@
     return out;
   };
 
+  /* ---------- מספרים עבריים ---------- */
+
+  var ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+  var TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+  var HUNDREDS = ['', 'ק', 'ר', 'ש', 'ת'];
+
+  // גימטריה: 15 ו-16 נכתבים ט"ו וט"ז, והאלפים נשמטים כמו בשנים.
+  L.gematria = function (num) {
+    var n = num % 1000, s = '';
+    while (n >= 400) { s += 'ת'; n -= 400; }
+    if (n >= 100) { s += HUNDREDS[Math.floor(n / 100)]; n %= 100; }
+    if (n === 15) s += 'טו';
+    else if (n === 16) s += 'טז';
+    else { s += TENS[Math.floor(n / 10)] + ONES[n % 10]; }
+    return s.length === 1 ? s + '׳' : s.slice(0, -1) + '״' + s.slice(-1);
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else { root.Rega = root.Rega || {}; root.Rega.logic = L; }
 })(typeof window !== 'undefined' ? window : this);
