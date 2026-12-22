@@ -152,7 +152,7 @@ function html(o, flip) {
 async function shulchan(n) {
   const [sa, mb, kh, bh] = await Promise.all(['sa', 'mb', 'kh', 'bh'].map(b => rec(b, n)));
   const runs = (t, st) => t.split(/\{(\d+)\}/).map((p, i) => i % 2 ? [`(${heb(+p)})`, 3] : [p, st]).filter(r => r[0]);
-  const title = info(n).title || sa.t, lead = title ? title.split(/\s+/).length : 0;
+  const title = sa.t || info(n).title, lead = title ? title.split(/\s+/).length : 0;
   const tur = [...(title ? [[[title + ':', 1]]] : []), ...sa.s.map((s, i) => [...(i ? [[heb(i + 1) + ' ', 1]] : []), ...s.flatMap(([k, t]) => [...runs(t, k === 1 ? 2 : 0), [' ', 0]])])];
   const seen = {};
   const list = (x, key, tag) => [...(x.p || []).map(p => [[p, 0]]), ...x.c.map(([s, q, t, no], i) => {

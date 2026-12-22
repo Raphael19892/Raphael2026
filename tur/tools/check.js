@@ -22,7 +22,7 @@ const [vol = 'tur', part = 0, parts = 1, every = 1] = process.argv.slice(2);
         else {
           const {heb, info, loadIndex} = await import('./js/core.js'); await loadIndex();
           const [sa, mb, kh, bh] = await Promise.all(['sa', 'mb', 'kh', 'bh'].map(async b => (await J(`data/${b}/${k}.json`)).find(x => x.n === n)));
-          const title = info(n).title || sa.t; if (title) want += len(title) + 1;
+          const title = sa.t || info(n).title; if (title) want += len(title) + 1;
           sa.s.forEach((s, i) => { if (i) want += heb(i + 1).length; s.forEach(([, t]) => { want += len(t.replace(/\{(\d+)\}/g, (_, d) => `(${heb(+d)})`)); }); });
           [[mb], [kh], [bh, 1]].forEach(([x, tag]) => {
             const seen = {};
