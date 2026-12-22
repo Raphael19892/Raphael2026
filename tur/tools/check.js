@@ -1,6 +1,6 @@
 // every siman: rendered words per text == source words; nothing outside the frame, no overlaps between columns
 const {chromium}=require('playwright'),fs=require('fs');
-(async()=>{const D='/home/user/Raphael2026/tur/data/',ns=JSON.parse(fs.readFileSync(D+'index.json')).map(x=>x.n),b=await chromium.launch();let bad=0,done=0,pages=0,mx=[0];const q=[...ns];
+(async()=>{const D=__dirname+'/../data/',ns=JSON.parse(fs.readFileSync(D+'index.json')).map(x=>x.n),b=await chromium.launch();let bad=0,done=0,pages=0,mx=[0];const q=[...ns];
 await Promise.all([0,1,2,3].map(async()=>{const p=await b.newPage({viewport:{width:1060,height:900}});p.on('pageerror',e=>{bad++;console.log('ERR',e.message)});
 await p.goto('http://localhost:8123/#'+(q[0]));let n;while((n=q.shift())!==undefined){await p.evaluate(n=>{location.hash=n},n);await p.waitForFunction(n=>document.body.dataset.ready===String(n),n,{timeout:30000});
 const r=await p.evaluate(async n=>{const R=(await(await fetch(`data/${(n-1)/10|0}.json`)).json()).find(x=>x.n===n);

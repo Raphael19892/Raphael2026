@@ -1,5 +1,5 @@
 """Wikitext -> data/index.json + data/<k>.json for the Tur reader."""
-import json,re,sys,os,html,collections
+import json,re,sys,os,html,collections,itertools
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','data')
 P=json.load(open('pages.json'))
 def heb(n):
@@ -9,19 +9,19 @@ def heb(n):
     if n in(15,16):return s+('טו' if n==15 else 'טז')
     return s+['','י','כ','ל','מ','נ','ס','ע','פ','צ'][n//10]+['','א','ב','ג','ד','ה','ו','ז','ח','ט'][n%10]
 unk=collections.Counter()
-DROP={'המרת או.סי.אר','טור','ניווט טור','עוגן','שוליים','שולייםלמטה','עוגן בשורה','הערה','פרשן טור','ררר','להשלים','ס','היברובוקס','ש','הערות שוליים','הערות','בעבודה','מיזוג','חלקי','עריכה'}
+DROP={'דהג','המרת או.סי.אר','טור','ניווט טור','עוגן','שוליים','שולייםלמטה','עוגן בשורה','הערה','פרשן טור','ררר','להשלים','ס','היברובוקס','ש','הערות שוליים','הערות','בעבודה','מיזוג','חלקי','עריכה'}
 def tpl(m):
-    a=[x.strip() for x in m[1].split('|')];n=a[0].replace('_',' ');b=[re.sub(r'^\d+=','',x) for x in a[1:] if not re.match(r'(מסכת|פרק|דף|תצוגה)\s*=',x)]
+    a=[x.strip() for x in m[1].split('|')];n=a[0].replace('_',' ');b=[re.sub(r'^\d+=','',x) for x in a[1:] if not re.match(r'(מסכת|פרק|דף|תצוגה|ארוך)\s*=',x)]
     if n in DROP or n.startswith('#'):return ' ' if n in('ש','ררר') else ''
     if n=='רווח קשיח':return ' '
     if n in('ד"מ','פרישה','הגהה','דרישה'):
         x=b[0].strip('()') if b else '';return f'({x})' if x else ''
-    if n in('הפניה-גמ','הפנייה-גמ','הפניה-גמ1','ממ','הפניה לפסוקים','שם'):return '('+re.sub(r'\s+',' ',' '.join(b[:4]))+')' if b else ''
+    if n in('הפניה-גמ','הפנייה-גמ','הפניה-גמ1','הפניה-ירושלמי','ממ משנה','הפניה לפסוק','ממ','הפניה לפסוקים','שם'):return '('+re.sub(r'\s+',' ',' '.join(b[:4]))+')' if b else ''
     if n in('קישור למשנה תורה','ממ רמב"ם'):return '('+(f'רמב"ם {b[1]} {b[2]} {b[0]}' if n[0]=='מ' and len(b)>2 else 'רמב"ם '+' '.join(b))+')'
     if n=='מקור':return '('+b[-1]+')'
     if n=='קיצור':return b[0]
     if n in('קטן','ק','צ','צ זהר','גמט','גמט דגש','דה מפרש'):return b[0] if b else ''
-    if n=='מצ':return b[-1]
+    if n in('מצ','דף ויקיפדיה'):return b[-1]
     if n=='גודל גופן':return b[-1]
     unk[m[0][:90]]+=1
     return b[0] if b else ''
@@ -31,6 +31,9 @@ def clean(s):
     g=lambda m:f'({heb(int(m[1]))})'
     s=re.sub(r'<i data-commentator="Darchei Moshe" data-order="(\d+)">\s*</i>',g,s)
     s=re.sub(r'<br\s*/?>','\n\n',s)
+    # links first: a pipe inside a link must not split the template around it
+    s=re.sub(r'\[\[(?:קטגוריה|קובץ|Category|File|תמונה)[^\]]*\]\]','',s)
+    s=re.sub(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]',r'\1',s)
     for _ in range(8):
         t=re.sub(r'\{\{([^{}]*)\}\}',tpl,s)
         if t==s:break
@@ -41,6 +44,7 @@ def clean(s):
     s=re.sub(r'\[\[(?:[^\]|\[()]*\|)?','',s).replace(']]','')
     s=re.sub(r'\(\(שוליים\|\(?.\)?\}\}|\{?\[?\{?\[שוליים\|.{1,3}\}\}','',s)
     s=re.sub(r'<[^<>]{1,200}>','',s);s=html.unescape(s)
+    s=re.sub(r'\s*(?:-->|<--)','',s)
     s=re.sub(r'__\w+__','',s)
     return re.sub(r"[\u200e\u200f\u202a-\u202e\ufeff]",'',s).replace('\u00a0',' ')
 def paras(s,lead=0):
@@ -68,7 +72,7 @@ for l in P['טור אורח חיים'].splitlines():
         if re.search(' ?[-–] ',b):title[a]=re.split(' ?[-–] ',b,maxsplit=1)[1].strip()
 recs=[];rep=collections.Counter();missing=[]
 for n in range(1,698):
-    h=heb(n);alts=[h]+{'רעב':['ערב'],'דש':['שד'],'שד':['דש'],'תרצ':['תרץ'],'תשב':[]}.get(h,[])
+    h=heb(n);alts=[h]+[''.join(x) for x in itertools.permutations(h)]+[h[:-1]+'ץ' if h[-1]=='צ' else h]  # some pages use another letter order
     s=next((P[k] for a in alts if (k:='טור אורח חיים '+a) in P and not P[k].startswith('#')),None)
     if s is None:missing.append((n,h));continue
     m=re.search(r'\{\{טור\|([^{}]*)\}\}',s);a=m[1].split('|') if m else []
@@ -102,3 +106,13 @@ for f in('tur','by','bach'):print('no',f,[r['h'] for r in recs if not r[f]][:60]
 x=[(r['h'],m) for r in recs for f in('tur','by','bach','ex') for p in r[f] for u in p for m in re.findall(r".{0,15}(?:[{}<>|=]|\[\[|\]\]|'').{0,25}",u[0])]
 print('residue',len(x),x[:25]);
 sz=sorted(((sum(len(u[0]) for f in('tur','by','bach','ex') for p in r[f] for u in p),r['n'],r['h']) for r in recs),reverse=True);print(sz[:4],sz[-6:])
+
+# completeness: Hebrew letters in the source (without notes and link targets) against the output
+low=[]
+for r in recs:
+    s=next(P[k] for a in [r['h']]+[''.join(x) for x in itertools.permutations(r['h'])]+[r['h'][:-1]+'ץ'] if (k:='טור אורח חיים '+a) in P and not P[k].startswith('#'))
+    s=re.sub(r'<ref[^>/]*>.*?</ref>|<!--.*?-->','',s,flags=re.S);s=re.sub(r'(?ms)^=+\s*הערות.*?(?=^==[^=]|\Z)','',s)
+    s=re.sub(r'\[\[[^\]|]*\|','',s);s=re.sub(r'\{\{(טור|המרת|שוליים|הערה|עוגן)[^{}]*\}\}','',s)
+    a=len(re.findall('[א-ת]',s));b=sum(len(re.findall('[א-ת]',u[0])) for f in('tur','by','bach','ex') for p in r[f] for u in p)
+    if b<a*.985-60:low.append((r['h'],a,b))
+print('possible loss',len(low),low[:40])

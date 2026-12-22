@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>טור אורח חיים בצורת הדף</title>
-<meta name="claude:search" content="ספר טור אורח חיים, כל 697 הסימנים, בצורת הדף המסורתית: הטור באמצע באותיות מרובעות, בית יוסף מימין ובית חדש משמאל בכתב רש״י, ודרכי משה בתחתית. בוחרים סימן, מדפדפים, מגדילים, או עוברים לקריאה רציפה.">
+<meta name="claude:search" content="ספר טור אורח חיים, כל 697 הסימנים, בצורת הדף המסורתית: הטור באמצע באותיות גדולות, בית יוסף מימין ובית חדש משמאל, ודרכי משה בתחתית. הכול בכתב מרובע רגיל, עם אפשרות לכתב רש״י. בוחרים סימן, מדפדפים, מגדילים, או עוברים לקריאה רציפה.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:"Frank Ruhl Libre";font-weight:400;src:url(fonts/frank-hebrew-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
@@ -25,13 +25,13 @@ button,select{min-height:44px;min-width:44px;padding:0 14px;font:500 16px "Frank
 button[aria-pressed=true]{background:#fff;color:#4c1a1e}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
 #pages{overflow-x:auto;padding:12px 0 24px}
-.wrap{margin:0 auto 22px;overflow:hidden;background:var(--page);box-shadow:0 3px 14px #0006}
-.page{position:relative;transform-origin:0 0;direction:rtl}
+.wrap{position:relative;margin:0 auto 22px;overflow:hidden;background:var(--page);box-shadow:0 3px 14px #0006}
+.page{position:absolute;left:0;top:0;transform-origin:0 0;direction:rtl}
 .page div,.page i{position:absolute}
 .ln{white-space:pre;line-height:1}
 .ln b{font-weight:700}
 .tur{font-family:"Frank Ruhl Libre",serif;font-weight:500}
-.com{font-family:var(--com,"Noto Rashi Hebrew"),serif}
+.com{font-family:var(--com,"Frank Ruhl Libre"),serif}
 .com b,.hd{font-family:"Frank Ruhl Libre",serif;font-weight:700}
 .hd{white-space:nowrap;text-align:center;line-height:1}
 .page i{background:var(--ink)}
@@ -42,10 +42,11 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffd
 select{max-width:min(100%,340px)}option,optgroup{color:#17130f;background:#fff}button:disabled{opacity:.4}
 #msg{color:#fff;text-align:center;padding:40px 16px}#msg:empty{display:none}
 .wrap{content-visibility:auto}
+@media(max-width:640px){nav{padding:6px 8px;gap:5px}nav select{flex:1 1 40%;padding:0 8px}nav button{padding:0 9px;font-size:15px}}
 .reading #read{display:block}.reading #pages,.reading .z{display:none}
 footer{padding:0 16px 32px;text-align:center;color:#fff;font-size:15px}footer a{color:#fff}
 @page{size:A4;margin:0}
-@media print{.wrap{content-visibility:visible}:root{color-scheme:light;--page:#fff;--ink:#000}nav,footer{display:none}body{background:#fff}#pages{padding:0;overflow:visible}.wrap{margin:0;box-shadow:none;break-after:page;break-inside:avoid}.wrap:last-child{break-after:auto}}
+@media print{.wrap{width:210mm!important;height:296mm!important}.page{transform:none!important;zoom:.79}#msg{display:none}.wrap{content-visibility:visible}:root{color-scheme:light;--page:#fff;--ink:#000}nav,footer{display:none}body{background:#fff}#pages{padding:0;overflow:visible}.wrap{margin:0;box-shadow:none;break-after:page;break-inside:avoid}.wrap:last-child{break-after:auto}}
 </style>
 </head>
 <body>
@@ -55,7 +56,7 @@ footer{padding:0 16px 32px;text-align:center;color:#fff;font-size:15px}footer a{
 <button id="next" aria-label="הסימן הבא">הבא</button>
 <button id="v-page" aria-pressed="true">צורת הדף</button>
 <button id="v-read" aria-pressed="false">קריאה רציפה</button>
-<button id="rashi" aria-pressed="true">כתב רש״י</button>
+<button id="rashi" aria-pressed="false">כתב רש״י</button>
 <button id="minus" class="z" aria-label="הקטנה">−</button>
 <button id="plus" class="z" aria-label="הגדלה">+</button>
 </nav>
@@ -69,7 +70,7 @@ const $=i=>document.getElementById(i);let D;
 const W=1000,H=1414,M=52,TOP=104,BOT=1366,GAP=20,INNER=W-2*M;
 const S={tur:{f:23,lh:31,cls:'tur'},com:{f:16.5,lh:22,cls:'com'},ex:{f:14.5,lh:19.5,cls:'com'}};
 const cx=document.createElement('canvas').getContext('2d');
-let rashi=true,zoom=1,reading=false;
+let rashi=false,zoom=1,reading=false;
 const fam=(k,b)=>k==='tur'||b||!rashi?'"Frank Ruhl Libre"':'"Noto Rashi Hebrew"';
 const font=(k,b,sz)=>`${b?700:k==='tur'?500:400} ${sz}px ${fam(k,b)}`;
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -115,7 +116,7 @@ function shape(st,ratio,turB,max,out){
   const has=st.tur<TK.tur.length,tw=has?INNER*st.tw:0,div=INNER*ratio;
   // the centre box shifts with the ratio so that the longer commentary gets the wider side
   const noBy=st.by>=TK.by.length,noBach=st.bach>=TK.bach.length,free=INNER-tw-2*GAP;
-  let a=has?free*Math.min(.68,Math.max(.32,ratio)):0,tl=a+GAP,tr=tl+tw;
+  let a=has?free*Math.min(.61,Math.max(.39,ratio)):0,tl=a+GAP,tr=tl+tw;
   if(has&&noBy&&noBach){tl=0;tr=INNER}else if(has&&noBy){tl=0;tr=tw}else if(has&&noBach){tl=INNER-tw;tr=INNER;a=tl-GAP}
   const t=has?flow(TK.tur,st.tur,'tur',TOP,turB,()=>({l:tl,r:tr}),out):{i:st.tur,y:TOP};
   const under=has?t.y+6:TOP,mini=noBach?'bach':noBy||ratio<.5?'by':'bach';let endMini=1e9;
@@ -164,7 +165,7 @@ function paginate(){
 function html(o){
   if(o.rule)return`<i style="right:${M}px;left:${M}px;top:${o.rule}px;height:1px"></i>`;
   const s=S[o.k],ws=o.T.slice(o.i,o.i+o.n),last=ws[ws.length-1];
-  if(ws[0].big){const f=s.f*2.3;return`<div class="ln ${s.cls}" style="right:${M+o.l}px;width:${o.w}px;top:${o.y}px;font-size:${f}px;font-weight:900;text-align:center">${esc(ws[0].w)}</div>`}
+  if(ws[0].big){const f=s.f*2.3;return`<div class="ln ${s.cls}" style="right:${M+o.l}px;width:${o.w}px;top:${o.y}px;font-size:${f}px;font-weight:900;text-align:center">${esc((ws[0].parts||ws).map(p=>p.w).join(''))}</div>`}
   const x=ws.reduce((a,t)=>a+t.x,0),g=ws.length-1;
   let sp=g?(o.w-x)/g:0;const loose=last.end&&sp>o.T.sp*1.6;if(loose)sp=o.T.sp;
   let h='',b=false;
@@ -188,8 +189,8 @@ ${D.bach.length?`<div class="hd" style="left:${M}px;top:58px;font-size:25px">ב�
   size();
 }
 function size(force){
-  const print=matchMedia('print').matches,fit=Math.min(1,(document.documentElement.clientWidth-16)/W),k=force||(print?793.7/W:fit*zoom);
-  document.querySelectorAll('.wrap').forEach(e=>{e.style.width=W*k+'px';e.style.height=(print?Math.floor(H*k)-1:e.dataset.h*k)+'px';e.firstChild.style.transform=`scale(${k})`;e.firstChild.style.transformOrigin='0 0'});
+  const fit=Math.min(1,(document.documentElement.clientWidth-16)/W),k=force||fit*zoom;
+  document.querySelectorAll('.wrap').forEach(e=>{e.style.width=W*k+'px';e.style.height=e.dataset.h*k+'px';e.firstChild.style.transform=`scale(${k})`;e.firstChild.style.transformOrigin='0 0'});
 }
 function read(){
   const p=(a,c)=>a.map(x=>`<p class="${c}">${x.map(([t,b])=>b?`<b>${esc(t)}</b>`:esc(t)).join('')}</p>`).join('');
@@ -199,8 +200,7 @@ const view=r=>{reading=r;document.body.classList.toggle('reading',r);$('v-read')
 $('v-page').onclick=()=>view(false);$('v-read').onclick=()=>view(true);
 $('rashi').onclick=()=>{rashi=!rashi;$('rashi').setAttribute('aria-pressed',rashi);document.documentElement.style.setProperty('--com',rashi?'"Noto Rashi Hebrew"':'"Frank Ruhl Libre"');draw()};
 $('plus').onclick=()=>{zoom=Math.min(4,zoom*1.25);size()};$('minus').onclick=()=>{zoom=Math.max(.5,zoom/1.25);size()};
-addEventListener('resize',()=>size());addEventListener('beforeprint',()=>size());addEventListener('afterprint',()=>size());
-matchMedia('print').addEventListener('change',()=>size());
+addEventListener('resize',()=>size());
 let IX=[],cur=0,job=0;const cache={};
 async function getJ(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()}
 async function show(){
