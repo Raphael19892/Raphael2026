@@ -16,7 +16,7 @@ const days2000 = date => date / 864e5 - 10957.5;
 function horizontal(ra, dec, d, { lat, lon }) {
   const st = (280.16 + 360.9856235 * d + lon) * RAD, H = st - ra, p = lat * RAD;
   const alt = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(H));
-  return { alt: alt / RAD, H: Math.atan2(Math.sin(H), Math.cos(H)) / RAD };
+  return { alt: alt / RAD, dec: dec / RAD, H: Math.atan2(Math.sin(H), Math.cos(H)) / RAD };
 }
 const toEq = (l, b) => {
   const e = 23.4397 * RAD;

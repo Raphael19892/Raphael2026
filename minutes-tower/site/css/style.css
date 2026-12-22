@@ -1,0 +1,93 @@
+@font-face{font-family:"Frank Ruhl Libre";src:url(../fonts/frank-he.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Frank Ruhl Libre";src:url(../fonts/frank-lat.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2013-2026}
+@font-face{font-family:"Miriam Libre";src:url(../fonts/miriam-he.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Miriam Libre";src:url(../fonts/miriam-lat.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2013-2026}
+
+:root{--sky-top:#5da4d2;--sky-mid:#a9d3e2;--sky-low:#ffe9c6;--sea:#3b96b4;
+  --paper:#f4ecdc;--ink:#26253a;--soft:#55536b;--line:rgba(38,37,58,.18);--a:#1f5f86;--b:#efe3c9;--sign:#1c4f7c;--signink:#fffaf0;--over:#14213d;--overline:rgba(255,250,240,.0);
+  --serif:"Frank Ruhl Libre","David Libre",David,"Times New Roman",serif;--sans:"Miriam Libre","Arial Hebrew",Arial,sans-serif;--tile:24px;--pad:18px;--bot:max(10px,env(safe-area-inset-bottom))}
+:root.night{--sky-top:#0a1330;--sky-mid:#16264f;--sky-low:#2c4470;--sea:#0b1a38}
+:root.dawn{--sky-top:#5b86bd;--sky-mid:#b9b6cf;--sky-low:#ffd0a4;--sea:#5d7da2}
+:root.dusk{--sky-top:#4f74ab;--sky-mid:#c79cad;--sky-low:#ffb173;--sea:#6a7596}
+:root.dark{--over:#fff6e2}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--sky-mid)}
+body{background:linear-gradient(var(--sky-top),var(--sky-mid) 40%,var(--sky-low) 68%,var(--sea) 68%);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .9s;outline:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#gl:focus-visible{outline:3px solid var(--signink);outline-offset:-6px}
+[data-state=ready] #gl{opacity:1}
+
+main{position:fixed;inset:auto 0 0;padding:0 var(--pad) var(--bot);display:grid;gap:10px;pointer-events:none}
+main>*{pointer-events:auto}
+/* wide view: words lie on the water */
+main::before{content:"";position:absolute;inset:-70px 0 0;z-index:-1;pointer-events:none;background:linear-gradient(transparent,var(--sea) 62%);opacity:.88;transition:opacity .5s}
+#far{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center;color:#fffaf0;text-shadow:0 1px 10px color-mix(in srgb,var(--sea) 70%,#000)}
+.time{font:700 64px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em;direction:ltr}
+.about h1{font:700 21px/1.25 var(--serif)}
+.about p{font-size:16px;line-height:1.35;text-wrap:pretty}
+#load{grid-column:1/-1;font-size:15px;display:flex;gap:10px;align-items:center;min-height:24px}
+#loadBar{flex:0 0 96px;height:6px;border:1px solid currentColor;border-radius:3px;background:linear-gradient(currentColor,currentColor) right/var(--p,0%) 100% no-repeat}
+[data-state=ready] #load{display:none}
+
+/* close view: the words are painted on the outer side of the ramp */
+[data-view=near] main{background:color-mix(in srgb,var(--paper) 98.5%,transparent);padding-top:calc(12px + 14px);transition:background .6s}
+[data-view=near] main::before{inset:0 0 auto;height:12px;opacity:1;z-index:0;background:repeating-linear-gradient(90deg,var(--a) 0 var(--tile),var(--b) var(--tile) calc(var(--tile)*2)) center/calc(var(--tile)*2) 100%}
+[data-view=near] #far,[data-view=far] #near,[data-view=lapse] #near{display:none}
+#near{display:grid;gap:6px;color:var(--ink);max-height:46vh;overflow:auto}
+#near[hidden]{display:none}
+#story{font:500 var(--fs,23px)/1.36 var(--serif);text-wrap:pretty;min-height:2.7em}
+#story b{font-weight:700}
+#hint{font-size:16px;line-height:1.45;color:var(--soft);text-wrap:pretty}
+#hint .pair{display:block;font:500 19px/1.4 var(--serif);color:var(--ink);border-top:1px solid var(--line);padding-top:7px;margin-top:3px}
+.num{unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums;font-weight:700;color:var(--ink);white-space:nowrap}
+
+button{font:400 16px/1.2 var(--sans);color:inherit;background:none;border:0;min-height:44px;padding:0 10px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--focus,#e5a13a);outline-offset:2px;border-radius:4px}
+.link{padding:0;text-align:start;color:var(--soft);font-size:15px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;justify-self:start}
+nav{display:grid;grid-template-columns:repeat(2,auto) 1fr auto;gap:0;margin-inline:calc(var(--pad)*-1 + 8px)}
+nav{grid-template-columns:1.28fr 1fr 1.12fr .72fr;border-top:1px solid var(--line)}
+nav button{padding:0 4px;white-space:nowrap;border-inline-start:1px solid var(--line)}
+nav button:first-child{border:0}
+nav button[aria-pressed=true]{font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+[data-view=far] nav,[data-view=lapse] nav{--line:rgba(255,250,240,.30);color:#fffaf0}
+nav .main{font-weight:700}
+[data-view=near] nav{color:var(--ink)}
+[data-state=loading] nav{visibility:hidden}
+@media (hover:hover){nav button:hover,.link:hover{background:color-mix(in srgb,currentColor 9%,transparent)}}
+
+/* sheets */
+dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:var(--paper);color:var(--ink);overflow:hidden}
+dialog[open]{display:grid;grid-template-rows:auto 1fr}
+dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:max(10px,env(safe-area-inset-top)) var(--pad) 8px;border-bottom:12px solid transparent;border-image:repeating-linear-gradient(90deg,var(--a) 0 24px,var(--b) 24px 48px) 12}
+h2{font:700 26px/1.2 var(--serif)}
+h3{font:700 20px/1.3 var(--serif);margin-top:22px}
+#sheetBody{overflow:auto;padding:14px var(--pad) calc(var(--bot) + 24px);overscroll-behavior:contain}
+#sheetBody>*{max-width:640px;margin-inline:auto}
+#sheetBody p{text-wrap:pretty}
+.map{display:block;width:100%;image-rendering:pixelated;margin:14px auto 6px;border:1px solid var(--line)}
+.pairs{list-style:none;padding:0;display:grid;gap:18px;margin-top:18px}
+.pairs li{display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.half{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:baseline}
+.half p{font:500 19px/1.4 var(--serif)}
+.half .miss{font:400 16px/1.45 var(--sans);color:var(--soft)}
+.maker{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
+.maker canvas{width:88px;height:88px;image-rendering:pixelated;border:1px solid var(--line)}
+.maker p{font:500 19px/1.4 var(--serif)}
+pre{direction:ltr;text-align:left;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:auto;max-height:52vh;padding:12px;margin-top:10px;background:color-mix(in srgb,var(--ink) 7%,transparent);tab-size:4;white-space:pre}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+
+/* a wide window: the words move to the side */
+@media (min-width:860px) and (min-height:480px){
+  :root{--pad:28px}
+  main{inset:auto 0 0 auto;width:440px;padding-bottom:28px}
+  main::before{inset:-120px -40px -60px -160px;background:radial-gradient(closest-side at 62% 58%,var(--sea),transparent);opacity:.8}
+  .time{font-size:92px}.about h1{font-size:26px}.about p{font-size:18px}
+  [data-view=near] main{top:0;align-content:center;padding:28px 44px 28px 32px;gap:20px}
+  [data-view=near] main::before{inset:0 auto 0 0;height:auto;width:14px;background:repeating-linear-gradient(0deg,var(--a) 0 28px,var(--b) 28px 56px)}
+  #near{gap:14px;max-height:70vh}#story{font-size:31px}#hint{font-size:18px}#hint .pair{font-size:23px;padding-top:14px;margin-top:8px}.link{font-size:16px}
+  nav{margin-inline:0}
+}
+@media (max-width:374px){:root{--pad:14px}.time{font-size:54px}nav button{font-size:15px;padding:0 2px}}
+@media (max-height:600px) and (max-width:859px){#story{--fs:20px}.time{font-size:48px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

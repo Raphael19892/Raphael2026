@@ -131,7 +131,7 @@ export function createTower(floors, mosaic) {
         } else if (vPart < 1.5) { alb = mix(vTrim, vLight, .1); ao = .9; sun = smoothstep(edge + .5, edge - .5, vP.y); gloss = .25; }
         else if (vPart < 2.5) { alb = vTrim * .8; ao = mix(.35, .8, smoothstep(-1.6, .7, vP.z)); sun = .55; }
         else { alb = mix(vTrim, vLight, .82); ao = .95; sun = smoothstep(edge + .6, edge - .6, vP.y); gloss = .2; }
-        vec3 c = shade(alb, n, ao, sun) + spill(alb, n, vW, .62);
+        vec3 c = shade(alb, n, ao, sun) + spill(alb, n, vW, .62) + comet(alb, vI) * (.55 + .45 * ao);
         vec3 hv = normalize(uSunDir + v); float fres = pow(1. - max(dot(n, v), 0.), 4.);
         c += uSunCol * pow(max(dot(n, hv), 0.), 70.) * gloss * sun * .9 + uAmbTop * (.05 + .5 * fres) * gloss;
         c = haze(c, distance(cameraPosition, vW)); ${OUT} }`,
@@ -140,12 +140,12 @@ export function createTower(floors, mosaic) {
   const leafMat = new THREE.ShaderMaterial({
     uniforms: { ...U, uShut: { value: shut }, uTrim: { value: trims } }, side: THREE.DoubleSide,
     vertexShader: /* glsl */`${GLSL_CELL}
-      attribute float aPart, aI, aOpen; varying vec3 vN, vW, vP; uniform vec3 uShut[24], uTrim[24]; varying vec3 vCol, vTrim; varying float vPart, vOpen;
-      void main(){ vec3 p = position; vP = p; float side = sign(aPart), hx = side * 5.05, th = aOpen * 2.62; int h = int(aI / 60. + .001); vCol = uShut[h]; vTrim = uTrim[h]; vPart = aPart; vOpen = aOpen;
+      attribute float aPart, aI, aOpen; varying vec3 vN, vW, vP; uniform vec3 uShut[24], uTrim[24]; varying vec3 vCol, vTrim; varying float vPart, vOpen, vI;
+      void main(){ vI = aI; vec3 p = position; vP = p; float side = sign(aPart), hx = side * 5.05, th = aOpen * 2.62; int h = int(aI / 60. + .001); vCol = uShut[h]; vTrim = uTrim[h]; vPart = aPart; vOpen = aOpen;
         float d = (hx - p.x) * side, z = p.z; vec3 n = normal; p.x = hx - side * (d * cos(th) - z * sin(th)); p.z = .8 + d * sin(th) + z * cos(th);
         n = vec3(n.x * cos(th) + side * n.z * sin(th), n.y, n.z * cos(th) - side * n.x * sin(th)); p.y += ${WIN_Y.toFixed(1)};
         vec4 w = modelMatrix * vec4(place(p, aI), 1.); vW = w.xyz; vN = mat3(modelMatrix) * face(n, aI); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`${LIGHT} varying vec3 vN, vW, vP, vCol, vTrim; varying float vPart, vOpen;
+    fragmentShader: /* glsl */`${LIGHT} varying vec3 vN, vW, vP, vCol, vTrim; varying float vPart, vOpen, vI;
       void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
         float w = fwidth(vP.y) + fwidth(vP.x) * .3, near = 1. - smoothstep(.1, .5, w), ax = abs(vP.x);
         float inner = step(.55, ax) * step(ax, 4.35) * step(.5, abs(vP.y - 7.4)), s = fract(vP.y * 1.25);
@@ -153,21 +153,21 @@ export function createTower(floors, mosaic) {
         float seam = mix(1., smoothstep(.02, .02 + w, ax), .55 * (1. - vOpen));
         vec3 alb = vCol * slat * seam; n = normalize(n + vec3(0., (.5 - s) * .5 * inner * near, 0.));
         vec3 out3 = normalize(vec3(vW.x, 0., vW.z)); float edge = ${FLOOR.toFixed(1)} - 1.5 - (3.9 - vOpen) * uSunDir.y / max(dot(uSunDir, out3), .02), sun = smoothstep(edge + .5, edge - .5, vP.y + ${WIN_Y.toFixed(1)});
-        vec3 c = shade(alb, n, mix(.68, 1., smoothstep(15., 8., vP.y)), sun) + spill(alb, n, vW, .5) * 1.25;
+        vec3 c = shade(alb, n, mix(.68, 1., smoothstep(15., 8., vP.y)), sun) + spill(alb, n, vW, .5) * 1.25 + comet(alb, vI);
         c = haze(c, distance(cameraPosition, vW)); ${OUT} }`,
   });
   /* a lit or dark pane behind each pair of shutters */
   const paneMat = new THREE.ShaderMaterial({
     uniforms: { ...U },
-    vertexShader: /* glsl */`${GLSL_CELL} attribute float aI, aGlow; varying float vG, vI; varying vec2 vP;
-      void main(){ vG = aGlow; vI = aI; vP = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(place(vec3(position.xy + vec2(0., ${WIN_Y.toFixed(1)}), -1.45), aI), 1.); }`,
+    vertexShader: /* glsl */`${GLSL_CELL} uniform float uCur; attribute float aI, aGlow; varying float vG, vI; varying vec2 vP;
+      void main(){ vG = aGlow; vI = aI; vP = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(place(vec3(position.xy + vec2(0., ${WIN_Y.toFixed(1)}), -1.45), aI), 1.); if (abs(aI - uCur) < .5) gl_Position = vec4(2., 2., 2., 1.); }`,
     fragmentShader: /* glsl */`${LIGHT} varying float vG, vI; varying vec2 vP;
       void main(){ vec3 c = mix(vec3(.012, .012, .03), vec3(1., .60, .24), vG) * (.75 + .25 * smoothstep(0., 12., vP.y)); ${OUT} }`,
   });
 
   for (let h = 0; h < 24; h++) {
     let o = OUTLINES[h]; if (area(o) < 0) o = o.slice().reverse();
-    const up = o.map(([x, y]) => [x, y + WIN_Y]), rim = grow(up, .95), m = new Mesh3();
+    const up = o.map(([x, y]) => [x, y + WIN_Y]), rim = grow(up, .95).map((p, i) => up[i][0] > .01 && p[0] < 0 || up[i][0] < -.01 && p[0] > 0 ? [0, p[1]] : p), m = new Mesh3();
     m.flat([[-8.01, -1], [8.01, -1], [8.01, 24.5], [-8.01, 24.5]], [up], 0, 0);
     up.forEach((a, i) => { const j = (i + 1) % up.length; m.quad([...rim[i], .7], [...rim[j], .7], [...up[j], .7], [...a, .7], [0, 0, 1], 1); });
     m.wall(rim, 0, .7, 1); m.wall(up, -1.6, .7, 2, -1); m.box(-6.3, 6.3, 2.9, 4.02, 0, 2.3, 3);
@@ -213,7 +213,7 @@ export function createTower(floors, mosaic) {
         else if (k < 2.5) { ao = .45; }
         else if (k < 3.5) { vec2 t = vec2(vU.x / 5.33, vW.y * 2.1); t.x += mod(floor(t.y), 2.) * .5; vec2 f = fract(t); float g = smoothstep(0., .05, min(f.x, 1. - f.x)) * smoothstep(0., .09, min(f.y, 1. - f.y)); alb *= (.8 + .45 * hash1(floor(t))) * mix(.6, 1., g); ao = .8; }
         else { alb *= .8; ao = .9; }
-        vec3 c = shade(alb, n, ao, sun) + spill(alb, n, vW, .75); c = haze(c, distance(cameraPosition, vW)); ${OUT} }`,
+        vec3 c = shade(alb, n, ao, sun) + spill(alb, n, vW, .75) + comet(alb, vU.x / 16. - .5) * .8; c = haze(c, distance(cameraPosition, vW)); ${OUT} }`,
   })); ramp.frustumCulled = false; group.add(ramp);
 
   return {

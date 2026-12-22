@@ -15,20 +15,20 @@ variable dx   variable dy   variable row   variable pole
 : bearing ( -- degrees )  dy @ s>f  dx @ s>f  fatan2  pi f/  1e f+  180e f*  f>s ;
 
 \ What shines at each distance from the pole: 0 is dark, 1 to 3 are colours.
-: sky ( -- addr u )  s" 000001003300200110033002001003330020011003002" ;
+: sky ( -- addr u )  s" 000001003300200110022003001003330020011003002" ;
 : shine ( r -- tile )  sky rot tuck > if  + c@ [char] 0 -  else  2drop 0  then ;
 
-\ Three stars share a ring. The golden angle, 137, scatters the hours they rose.
-: exposed? ( r -- flag )  2 7 */ 137 *  pole @ 85 * +  bearing +  120 mod  sweep < ;
+\ Three stars share a ring, 120 degrees apart. Steps of 74, its golden section, scatter them.
+: exposed? ( r -- flag )  2 7 */ 74 *  pole @ 37 * +  bearing +  120 mod  sweep < ;
 : trail ( -- tile )  distance dup shine  swap exposed? and ;
 
 : sparkle? ( dx dy -- flag )            \ four thin points
   abs swap abs  2dup max 4 <  -rot * 2 <  and ;
 
 : gaze ( -- tile )
-  dx @  dy @  sparkle? if  4 distance 0= +  exit then              \ gold, pale heart
-  apart 2/ dx @ abs -  row @ 12 -  2dup swap 3 2 */ swap sparkle?  \ a single star, slimmer
-  if  or 0= 3 swap -  else  2drop trail  then ;                    \ pale, gold heart
+  dx @  dy @  sparkle? if  distance 0= 4 +  exit then       \ pole star: gold, pale heart
+  apart 2/  dx @ abs -  3 2 */   row @ 12 -   2dup sparkle?
+  if  or 0= 3 swap -  else  2drop trail  then ;             \ lone star: pale, gold heart
 
 : star ( tile -- )  [char] 0 + emit ;   \ the first word in every Forth lesson
 : night ( -- )  high 0 do  wide 0 do  i j aim gaze star  loop cr  loop ;

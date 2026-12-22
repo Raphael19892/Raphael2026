@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מגדל הדקות</title>
+<meta name="claude:search" content="שעון שהוא בניין: מגדל עגול בים ובו 1,440 דירות, אחת לכל דקה ביממה. בכל דקה נפתח חלון אחד ורואים בו דייר עם משפט אחד, חצי מסיפור. החצי השני גר בשעה אחרת. את הקירות והטפטים ציירו 84 שפות תכנות.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16264f">
+<link rel="preload" href="fonts/frank-he.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // The first paint already has the right sky and the right time.
+  (function () { var d = new Date(), h = d.getHours() + d.getMinutes() / 60, e = document.documentElement;
+    e.className = (h < 6.2 || h > 17 ? 'dark ' : '') + (h < 5.5 || h > 18 ? 'night' : h < 8 ? 'dawn' : h < 16 ? 'day' : 'dusk'); })();
+</script>
+</head>
+<body data-view="far" data-state="loading">
+<canvas id="gl" tabindex="0" role="img" aria-label="מגדל עגול ומסויד קרמיקה בלב ים, וחלון אחד פתוח בו"></canvas>
+
+<main>
+  <section id="far" aria-labelledby="name">
+    <p class="time" id="farTime" aria-hidden="true"></p>
+    <div class="about">
+      <h1 id="name">מגדל הדקות</h1>
+      <p id="farText">1,440 דירות, אחת לכל דקה ביממה. עכשיו פתוח רק חלון אחד.</p>
+    </div>
+    <p id="load" role="status"><span id="loadBar"></span><span id="loadText">מדליקים את המגדלור</span></p>
+  </section>
+
+  <section id="near" aria-live="polite" hidden>
+    <p id="story"></p>
+    <p id="hint"></p>
+    <button type="button" id="makers" class="link"></button>
+  </section>
+
+  <nav aria-label="פעולות">
+    <button type="button" id="goto" class="main">אל החלון</button>
+    <button type="button" id="lapse">יממה בדקה</button>
+    <button type="button" id="book">ספר הדיירים</button>
+    <button type="button" id="sound" aria-pressed="false">צליל</button>
+  </nav>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <header><h2 id="sheetTitle"></h2><button type="button" id="closeSheet">סגירה</button></header>
+  <div id="sheetBody"></div>
+</dialog>
+
+<noscript><p style="position:fixed;inset:auto 16px 40vh;color:#fff;font:20px sans-serif">המגדל נבנה בדפדפן, ולכן צריך להפעיל כאן JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
