@@ -84,7 +84,13 @@ function slideTo(i, ms) { if (Math.abs(i - S.pos) > 12) { const j = i; S.pos = j
 
 /* the minute changes: old shutters close, the lens slides one door on, new shutters open */
 function minuteChanged(m) {
-  const old = S.open; S.open = m; S.change = { old, at: sec(), swapped: false }; $('farTime').textContent = hhmm(m); if (S.mode === 'near' && !S.away) setTimeout(() => { if (!S.away && S.open === m) slideTo(m, 1300); }, calm ? 0 : 700); else if (S.mode === 'far' && !S.spin) S.pos = m, S.turn = { from: old * 6, by: 6, at: sec() + .6, ms: calm ? 1 : 1500 }; else if (S.mode === 'far') { S.spin -= 6 * (m - S.pos); S.pos = m; }
+  const old = S.open, by = mod(m - old + 30, 60) - 30; S.open = m; S.change = { old, at: sec(), swapped: false }; $('farTime').textContent = hhmm(m);
+  if (S.mode === 'near' && S.away && Math.round(S.posTo ?? S.pos) === m) S.away = false;                          // someone waited at this very door
+  if (S.mode === 'near' && !S.away && Math.abs(m - S.pos) > 12) { goFar(calm ? 1 : 1900); setTimeout(() => { if (S.mode === 'far' && !S.lapse && !S.drag && !$('sheet').open) goNear(S.open, 3200); }, calm ? 900 : 4200); }   // midnight, or the page slept: out, and in again below
+  else if (S.mode === 'near' && !S.away) setTimeout(() => { if (S.mode === 'near' && !S.away && S.open === m) slideTo(m, 1300); }, calm ? 0 : 700);
+  else if (S.mode === 'near') tell(S.shown);                                                                   // "in five minutes" has become four
+  else if (!S.spin) { S.pos = m; S.turn = { from: old * 6, by: by * 6, at: sec() + .6, ms: calm ? 1 : 1500 }; }
+  else { S.spin -= 6 * (m - S.pos); S.pos = m; }
   sound.chime(m % 60 ? -1 : m / 60); words.hour(Math.floor(((m + 5) % N) / 60)).catch(() => {});
 }
 
@@ -92,6 +98,7 @@ function minuteChanged(m) {
 function startLapse() { S.lapse = { from: S.now.minute, at: sec() }; const d = new Date(); clock.lapse = { from: +d, start: performance.now(), ms: 60000 }; S.trail = new Map(); S.mode = 'far'; S.away = false; S.turn = null; flyTo(0, 1600); setView('lapse'); $('farText').textContent = 'יממה שלמה בדקה אחת. האור עובר בכל 1,440 הדירות.'; room.group.visible = false; U.uCur.value = -99; }
 function stopLapse() { if (!S.lapse) return; clock.lapse = null; S.lapse = null; for (const i of S.trail.keys()) { tower.setGlow(i, metGlow(i)); tower.setOpen(i, 0); } S.now = clock.read(); S.open = S.now.minute; S.pos = S.open; S.spin = 0; S.change = null; furnish(S.open); setView('far'); $('farText').textContent = words.intro; $('farTime').textContent = hhmm(S.open); }
 
+/* one door to either side */
 function step(d) { const to = clamp(Math.round(S.posTo ?? S.pos) + d, 0, N - 1); S.away = to !== S.open; S.idle = sec(); S.knows = true; slideTo(to, 420); sound.pluck(to); tell(to); }
 
 /* ---------- hands ---------- */
