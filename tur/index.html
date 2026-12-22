@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>טור אורח חיים בצורת הדף</title>
-<meta name="claude:search" content="ספר טור אורח חיים, כל 697 הסימנים, בצורת הדף המסורתית: הטור באמצע באותיות גדולות, בית יוסף מימין ובית חדש משמאל, ודרכי משה בתחתית. הכול בכתב מרובע רגיל, עם אפשרות לכתב רש״י. בוחרים סימן, מדפדפים, מגדילים, או עוברים לקריאה רציפה.">
+<meta name="claude:search" content="ספר טור אורח חיים, כל 697 הסימנים, בצורת הדף המסורתית: הטור באמצע באותיות גדולות, בית יוסף מימין ובית חדש משמאל, ודרכי משה בתחתית. הכול בכתב מרובע רגיל, עם אפשרות לכתב רש״י. בוחרים סימן, מדפדפים, מגדילים, או עוברים לקריאה רציפה. בחלק מהסימנים יש ביאור קצר וקישורים לשיעורים ביוטיוב.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:"Frank Ruhl Libre";font-weight:400;src:url(fonts/frank-hebrew-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
@@ -36,6 +36,8 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffd
 .hd{white-space:nowrap;text-align:center;line-height:1}
 .page i{background:var(--ink)}
 #read{display:none;max-width:720px;margin:12px auto 24px;padding:24px 20px;background:var(--page)}
+#biur{display:none;max-width:720px;margin:12px auto 24px;padding:24px 20px;background:var(--page)}#biur h2{margin:32px 0 8px;font-size:26px;line-height:1.15}#biur h2:first-child{margin-top:0;font-size:32px}#biur h3{margin:18px 0 2px;font-size:19px}#biur p{margin:0 0 10px;font-size:18px;line-height:1.7}#biur .nose{font-size:21px;font-weight:500}#biur .sum{font-weight:700}#biur .note{color:var(--soft);font-size:15px}#biur ul{margin:0;padding:0;list-style:none}#biur li a{display:block;padding:11px 0;color:inherit;border-top:1px solid color-mix(in srgb,var(--ink) 20%,transparent)}
+.biur #biur{display:block}.biur #pages,.biur .z{display:none}
 #read h2{margin:32px 0 8px;font-size:30px;line-height:1.1}#read h2:first-child{margin-top:0}
 #read p{margin:0 0 12px}
 #read .com{font-size:18px;line-height:1.75}#read .tur{font-size:21px}
@@ -56,11 +58,12 @@ footer{padding:0 16px 32px;text-align:center;color:#fff;font-size:15px}footer a{
 <button id="next" aria-label="הסימן הבא">הבא</button>
 <button id="v-page" aria-pressed="true">צורת הדף</button>
 <button id="v-read" aria-pressed="false">קריאה רציפה</button>
+<button id="v-biur" aria-pressed="false">ביאור ושיעורים</button>
 <button id="rashi" aria-pressed="false">כתב רש״י</button>
 <button id="minus" class="z" aria-label="הקטנה">−</button>
 <button id="plus" class="z" aria-label="הגדלה">+</button>
 </nav>
-<main><p id="msg" role="status">טוען…</p><div id="pages" tabindex="0" aria-label="דפי הסימן"></div><article id="read"></article></main>
+<main><p id="msg" role="status">טוען…</p><div id="pages" tabindex="0" aria-label="דפי הסימן"></div><article id="read"></article><article id="biur"></article></main>
 <footer>הטקסט מתוך <a id="src" href="https://he.wikisource.org/wiki/טור_אורח_חיים">ויקיטקסט</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.he">CC BY-SA 4.0</a>. העימוד נעשה מחדש ואינו צילום של דפוס; חלק מהטקסט הומר בסריקה ועלולות להיות בו טעויות.</footer>
 <script>
 {
@@ -70,7 +73,7 @@ const $=i=>document.getElementById(i);let D;
 const W=1000,H=1414,M=52,TOP=104,BOT=1366,GAP=20,INNER=W-2*M;
 const S={tur:{f:23,lh:31,cls:'tur'},com:{f:16.5,lh:22,cls:'com'},ex:{f:14.5,lh:19.5,cls:'com'}};
 const cx=document.createElement('canvas').getContext('2d');
-let rashi=false,zoom=1,reading=false;
+let rashi=false,zoom=1;
 const fam=(k,b)=>k==='tur'||b||!rashi?'"Frank Ruhl Libre"':'"Noto Rashi Hebrew"';
 const font=(k,b,sz)=>`${b?700:k==='tur'?500:400} ${sz}px ${fam(k,b)}`;
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -196,8 +199,17 @@ function read(){
   const p=(a,c)=>a.map(x=>`<p class="${c}">${x.map(([t,b])=>b?`<b>${esc(t)}</b>`:esc(t)).join('')}</p>`).join('');
   $('read').innerHTML=`<h2>${esc(D.head)}</h2>${p(D.tur,'tur')}`+[['בית יוסף',D.by],['בית חדש',D.bach],['מפרשים נוספים',D.ex]].map(([h,x])=>x.length?`<h2>${h}</h2>${p(x,'com')}`:'').join('');
 }
-const view=r=>{reading=r;document.body.classList.toggle('reading',r);$('v-read').setAttribute('aria-pressed',r);$('v-page').setAttribute('aria-pressed',!r);if(!r)size()};
-$('v-page').onclick=()=>view(false);$('v-read').onclick=()=>view(true);
+const view=v=>{for(const [k,c]of[['page',''],['read','reading'],['biur','biur']]){$('v-'+k).setAttribute('aria-pressed',k===v);if(c)document.body.classList.toggle(c,k===v)}if(v==='page')size()};
+for(const k of['page','read','biur'])$('v-'+k).onclick=()=>view(k);
+let X={biur:[],lessons:{}};
+async function biur(){
+  const n=cur,L=X.lessons[n]||[],box=$('biur');let b=null,err=false;
+  if(X.biur.includes(n))try{b=(await getJ(`data/b${(n-1)/10|0}.json`)).find(x=>x.n===n)}catch{err=true}
+  if(n!==cur)return;
+  const qa=a=>a.map(([h,t])=>`<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('');
+  box.innerHTML=`<h2>ביאור לסימן ${esc(D.h)}</h2>`+(b?`<p class="nose">${esc(b.nose)}</p><h2>מה כתוב בטור</h2>${qa(b.parts)}<h2>מה מוסיפים המפרשים</h2>${qa(b.mah)}<h2>לסיכום</h2><p class="sum">${esc(b.sum)}</p><p class="note">הביאור נכתב בידי בינה מלאכותית (Claude) מתוך הטור, בית יוסף, ב״ח ודרכי משה שבדף, ולא מתוך השיעורים. הוא עזר ללימוד ואינו פסק הלכה.</p>`:`<p>${err?'הביאור לא נטען. בדקו את החיבור ובחרו שוב את הסימן.':'לסימן הזה עדיין לא נכתב ביאור.'}</p>`)
+   +(L.length?`<h2>שיעורים ביוטיוב</h2><ul>${L.map(([i,t,w])=>`<li><a href="https://www.youtube.com/watch?v=${i}">${esc(t)} – ${esc(w)}</a></li>`).join('')}</ul>`:'');
+}
 $('rashi').onclick=()=>{rashi=!rashi;$('rashi').setAttribute('aria-pressed',rashi);document.documentElement.style.setProperty('--com',rashi?'"Noto Rashi Hebrew"':'"Frank Ruhl Libre"');draw()};
 $('plus').onclick=()=>{zoom=Math.min(4,zoom*1.25);size()};$('minus').onclick=()=>{zoom=Math.max(.5,zoom/1.25);size()};
 addEventListener('resize',()=>size());
@@ -214,15 +226,15 @@ async function show(){
   $('pick').value=n;$('prev').disabled=n===IX[0].n;$('next').disabled=n===IX[IX.length-1].n;
   $('src').href='https://he.wikisource.org/wiki/'+encodeURIComponent('טור_אורח_חיים_'+D.h);
   try{localStorage.setItem('tur-siman',n)}catch{}
-  draw();read();$('msg').textContent='';scrollTo(0,0);$('pages').scrollLeft=0;document.body.dataset.ready=n;
+  draw();read();biur();$('msg').textContent='';scrollTo(0,0);$('pages').scrollLeft=0;document.body.dataset.ready=n;
 }
 const saved=()=>{try{return+localStorage.getItem('tur-siman')||0}catch{return 0}};
 const step=d=>{const i=IX.findIndex(x=>x.n===cur)+d;if(IX[i])location.hash=IX[i].n};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('pick').onchange=e=>{if(location.hash==='#'+e.target.value)show();else location.hash=e.target.value};
 addEventListener('hashchange',show);
-Promise.all([getJ('data/index.json'),...['500 23px "Frank Ruhl Libre"','700 16px "Frank Ruhl Libre"','900 50px "Frank Ruhl Libre"','400 16px "Frank Ruhl Libre"','400 16px "Noto Rashi Hebrew"'].map(f=>document.fonts.load(f,'אבג (.'))]).then(([ix])=>{
-  IX=ix;const g=[];ix.forEach(x=>{(g[g.length-1]?.t===x.topic?g[g.length-1]:(g.push({t:x.topic,a:[]}),g[g.length-1])).a.push(x)});
+Promise.all([getJ('data/index.json'),getJ('data/extra.json').catch(()=>X),...['500 23px "Frank Ruhl Libre"','700 16px "Frank Ruhl Libre"','900 50px "Frank Ruhl Libre"','400 16px "Frank Ruhl Libre"','400 16px "Noto Rashi Hebrew"'].map(f=>document.fonts.load(f,'אבג (.'))]).then(([ix,x])=>{
+  IX=ix;X=x;const g=[];ix.forEach(x=>{(g[g.length-1]?.t===x.topic?g[g.length-1]:(g.push({t:x.topic,a:[]}),g[g.length-1])).a.push(x)});
   $('pick').innerHTML=g.map(({t,a})=>`<optgroup label="${esc(t)}">${a.map(x=>`<option value="${x.n}">סימן ${esc(x.h)}${x.title?' – '+esc(x.title):''}</option>`).join('')}</optgroup>`).join('');
   show();
 }).catch(()=>{$('msg').textContent='הספר לא נטען. בדקו את החיבור ורעננו את הדף.'});
