@@ -68,7 +68,7 @@ for l in P['טור אורח חיים'].splitlines():
     m=re.match(r'==\s*([^=].*?)\s*==',l)
     if m:t=m[1]
     for a,b in re.findall(r'\[\[טור אורח חיים ([א-ת"]+)\|([^\]]*)\]\]',l):
-        topic.setdefault(a,t)
+        if t!='תוכן':topic.setdefault(a,t)
         if re.search(' ?[-–] ',b):title[a]=re.split(' ?[-–] ',b,maxsplit=1)[1].strip()
 recs=[];rep=collections.Counter();missing=[]
 for n in range(1,698):
@@ -94,6 +94,8 @@ for n in range(1,698):
     r['title']=ti;r['topic']=topic.get(h,'');recs.append(r)
 last=''
 for r in recs:
+    # the contents page stops before Hanukkah
+    if r['n']>=670:r['topic']='הלכות חנוכה' if r['n']<686 else 'הלכות פורים'
     r['topic']=last=r['topic'] or last or 'אורח חיים'
 os.makedirs(OUT,exist_ok=True)
 D=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
