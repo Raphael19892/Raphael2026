@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>טור אורח חיים בצורת הדף</title>
+<meta name="claude:search" content="ספר טור אורח חיים, כל 697 הסימנים, בצורת הדף המסורתית: הטור באמצע באותיות מרובעות, בית יוסף מימין ובית חדש משמאל בכתב רש״י, ודרכי משה בתחתית. בוחרים סימן, מדפדפים, מגדילים, או עוברים לקריאה רציפה.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"Frank Ruhl Libre";font-weight:400;src:url(fonts/frank-hebrew-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:400;src:url(fonts/frank-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:500;src:url(fonts/frank-hebrew-500.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:500;src:url(fonts/frank-latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:700;src:url(fonts/frank-hebrew-700.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:700;src:url(fonts/frank-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:900;src:url(fonts/frank-hebrew-900.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:900;src:url(fonts/frank-latin-900.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+@font-face{font-family:"Noto Rashi Hebrew";font-weight:400;src:url(fonts/rashi-hebrew-400.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Noto Rashi Hebrew";font-weight:400;src:url(fonts/rashi-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+:root{color-scheme:light dark;--desk:light-dark(#6d2a2f,#241012);--page:light-dark(#fffefa,#1d1a18);--ink:light-dark(#17130f,#ece5da);--soft:light-dark(#6b6258,#a89f93)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.6 "Frank Ruhl Libre",serif;overflow-x:clip}
+nav{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 16px;background:var(--desk)}
+button,select{min-height:44px;min-width:44px;padding:0 14px;font:500 16px "Frank Ruhl Libre",serif;color:#fff;background:transparent;border:1px solid #ffffff70;border-radius:3px;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#4c1a1e}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+#pages{overflow-x:auto;padding:12px 0 24px}
+.wrap{margin:0 auto 22px;overflow:hidden;background:var(--page);box-shadow:0 3px 14px #0006}
+.page{position:relative;transform-origin:0 0;direction:rtl}
+.page div,.page i{position:absolute}
+.ln{white-space:pre;line-height:1}
+.ln b{font-weight:700}
+.tur{font-family:"Frank Ruhl Libre",serif;font-weight:500}
+.com{font-family:var(--com,"Noto Rashi Hebrew"),serif}
+.com b,.hd{font-family:"Frank Ruhl Libre",serif;font-weight:700}
+.hd{white-space:nowrap;text-align:center;line-height:1}
+.page i{background:var(--ink)}
+#read{display:none;max-width:720px;margin:12px auto 24px;padding:24px 20px;background:var(--page)}
+#read h2{margin:32px 0 8px;font-size:30px;line-height:1.1}#read h2:first-child{margin-top:0}
+#read p{margin:0 0 12px}
+#read .com{font-size:18px;line-height:1.75}#read .tur{font-size:21px}
+select{max-width:min(100%,340px)}option,optgroup{color:#17130f;background:#fff}button:disabled{opacity:.4}
+#msg{color:#fff;text-align:center;padding:40px 16px}#msg:empty{display:none}
+.wrap{content-visibility:auto}
+.reading #read{display:block}.reading #pages,.reading .z{display:none}
+footer{padding:0 16px 32px;text-align:center;color:#fff;font-size:15px}footer a{color:#fff}
+@page{size:A4;margin:0}
+@media print{.wrap{content-visibility:visible}:root{color-scheme:light;--page:#fff;--ink:#000}nav,footer{display:none}body{background:#fff}#pages{padding:0;overflow:visible}.wrap{margin:0;box-shadow:none;break-after:page;break-inside:avoid}.wrap:last-child{break-after:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="ניווט ותצוגה">
+<button id="prev" aria-label="הסימן הקודם">הקודם</button>
+<select id="pick" aria-label="בחירת סימן"></select>
+<button id="next" aria-label="הסימן הבא">הבא</button>
+<button id="v-page" aria-pressed="true">צורת הדף</button>
+<button id="v-read" aria-pressed="false">קריאה רציפה</button>
+<button id="rashi" aria-pressed="true">כתב רש״י</button>
+<button id="minus" class="z" aria-label="הקטנה">−</button>
+<button id="plus" class="z" aria-label="הגדלה">+</button>
+</nav>
+<main><p id="msg" role="status">טוען…</p><div id="pages" tabindex="0" aria-label="דפי הסימן"></div><article id="read"></article></main>
+<footer>הטקסט מתוך <a id="src" href="https://he.wikisource.org/wiki/טור_אורח_חיים">ויקיטקסט</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.he">CC BY-SA 4.0</a>. העימוד נעשה מחדש ואינו צילום של דפוס; חלק מהטקסט הומר בסריקה ועלולות להיות בו טעויות.</footer>
+<script>
+{
+// Siman record: {n, h, head, title, tur, by, bach, ex}; each text is [para], para = [[text, bold?], ...].
+// data/index.json lists the simanim; data/<k>.json holds ten records (n = k*10+1 ... k*10+10).
+const $=i=>document.getElementById(i);let D;
+const W=1000,H=1414,M=52,TOP=104,BOT=1366,GAP=20,INNER=W-2*M;
+const S={tur:{f:23,lh:31,cls:'tur'},com:{f:16.5,lh:22,cls:'com'},ex:{f:14.5,lh:19.5,cls:'com'}};
+const cx=document.createElement('canvas').getContext('2d');
+let rashi=true,zoom=1,reading=false;
+const fam=(k,b)=>k==='tur'||b||!rashi?'"Frank Ruhl Libre"':'"Noto Rashi Hebrew"';
+const font=(k,b,sz)=>`${b?700:k==='tur'?500:400} ${sz}px ${fam(k,b)}`;
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+// Split paragraphs into measured words; the first word of the Tur is set as a large opening word.
+function toks(paras,k){
+  const out=[],sz=S[k].f;
+  paras.forEach(p=>{
+    let glue=false;
+    p.forEach(([t,b])=>{
+      cx.font=font(k,b,sz);
+      t.split(/(\s+)/).forEach(w=>{
+        if(!w)return;
+        if(/^\s+$/.test(w)){glue=false;return}
+        const m={w,b:!!b,x:cx.measureText(w).width};
+        if(glue){const l=out[out.length-1];(l.parts??=[{...l}]).push(m);l.x+=m.x}else out.push(m);
+        glue=true;
+      });
+    });
+    if(out.length)out[out.length-1].end=true;
+  });
+  cx.font=font(k,0,sz);out.sp=cx.measureText(' ').width;
+  if(k==='tur'&&out[0]){out[0].big=true;out[0].end=true}
+  return out;
+}
+function line(T,i,w){
+  let x=0,n=0;
+  while(i+n<T.length){const t=T[i+n],a=t.x+(n?T.sp*.8:0);if(n&&x+a>w)break;x+=a;n++;if(t.end)break}
+  return n;
+}
+// Lay a stream into a shape: at(y) returns {l,r} (distance from the right edge) for the line there.
+function flow(T,i,k,y,max,at,out){
+  const s=S[k];
+  while(i<T.length){
+    const lh=T[i].big?s.lh*2.1:s.lh;if(y+lh>max+.5)break;
+    const {l,r}=at(y),n=line(T,i,r-l);
+    out?.push({k,T,i,n,y,l,w:r-l,lh});i+=n;y+=lh;
+  }
+  return{i,y};
+}
+const area=(T,i,k)=>{let a=0;for(;i<T.length;i++)a+=T[i].x+T.sp;return a*S[k].lh*1.04};
+function shape(st,ratio,turB,max,out){
+  const has=st.tur<TK.tur.length,tw=has?INNER*st.tw:0,div=INNER*ratio;
+  // the centre box shifts with the ratio so that the longer commentary gets the wider side
+  const noBy=st.by>=TK.by.length,noBach=st.bach>=TK.bach.length,free=INNER-tw-2*GAP;
+  let a=has?free*Math.min(.68,Math.max(.32,ratio)):0,tl=a+GAP,tr=tl+tw;
+  if(has&&noBy&&noBach){tl=0;tr=INNER}else if(has&&noBy){tl=0;tr=tw}else if(has&&noBach){tl=INNER-tw;tr=INNER;a=tl-GAP}
+  const t=has?flow(TK.tur,st.tur,'tur',TOP,turB,()=>({l:tl,r:tr}),out):{i:st.tur,y:TOP};
+  const under=has?t.y+6:TOP,mini=noBach?'bach':noBy||ratio<.5?'by':'bach';let endMini=1e9;
+  const lay=(k,free)=>flow(TK[k],st[k],'com',TOP,max,y=>{
+    const beside=y<under;
+    if(k==='by')return{l:0,r:beside?a:(free&&y>=endMini?INNER:div-GAP/2)};
+    return{l:beside?tr+GAP:(free&&y>=endMini?0:div+GAP/2),r:INNER};
+  },out);
+  const m=lay(mini,false);if(m.i>=TK[mini].length)endMini=m.y+4;
+  const o=lay(mini==='by'?'bach':'by',true),r={tur:t.i,[mini]:m.i,[mini==='by'?'bach':'by']:o.i};
+  return{st:r,done:t.i>=TK.tur.length&&r.by>=TK.by.length&&r.bach>=TK.bach.length,bottom:Math.max(t.y,m.y,o.y),t,div,under,endMini};
+}
+let TK;
+const EW=(INNER-GAP)/2,EH=30;
+function exRows(i){const o=[];flow(TK.ex,i,'ex',0,1e9,()=>({l:0,r:EW}),o);return o}
+// The band at the foot of the page: rows in two columns under a rule.
+function band(rows,y,out){
+  const h=Math.ceil(rows.length/2),lh=S.ex.lh;
+  rows.forEach((o,j)=>{o.y=y+EH/2+(j%h)*lh;o.l=j<h?0:EW+GAP;out.push(o)});
+  out.push({rule:y+4});
+}
+function paginate(){
+  TK={tur:toks(D.tur,'tur'),by:toks(D.by,'com'),bach:toks(D.bach,'com'),ex:toks(D.ex,'ex')};
+  let st={tur:0,by:0,bach:0,tw:.4},ex=exRows(0);const pages=[],LH=S.ex.lh;
+  while(pages.length<400){
+    const A={tur:area(TK.tur,st.tur,'tur'),by:area(TK.by,st.by,'com'),bach:area(TK.bach,st.bach,'com')};
+    const main=A.tur+A.by+A.bach,exH=ex.length?Math.ceil(ex.length/2)*LH+EH:0,full=BOT-TOP;
+    const left=Math.max(1,main/(INNER*.93*full)+exH/full),ratio=Math.min(.75,Math.max(.25,A.by/(A.by+A.bach||1)));
+    st.tw=Math.min(.7,Math.max(.4,A.tur/(main||1)*1.05));
+    // last page: the ratio which closes all the texts together
+    let best=null;
+    if(left<1.2&&exH<full-100)for(let q=.2;q<=.8;q+=.01){const s=shape(st,q,BOT-exH,BOT-exH);if(s.done&&(!best||s.bottom<best.s.bottom))best={q,s}}
+    const out=[];let s;
+    if(best){s=shape(st,best.q,BOT-exH,BOT-exH,out);if(exH)band(ex,s.bottom+4,out);ex=[]}
+    else{
+      const n=main?Math.min(ex.length,2*Math.ceil(ex.length/left/2),2*Math.floor((full*.6)/LH)):Math.min(ex.length,2*Math.floor((full-EH)/LH)),h=n?n/2*LH+EH:0,max=BOT-Math.ceil(h);
+      s=shape(st,ratio,Math.min(max,TOP+Math.max(A.tur/(INNER*st.tw)/left,S.tur.lh*4)),max,out);
+      if(n)band(ex.slice(0,n),s.done?s.bottom+4:max,out);ex=ex.slice(n);
+    }
+    pages.push({out,s});
+    if(s.done&&!ex.length)break;
+    st={...s.st,tw:st.tw};
+  }
+  return pages;
+}
+function html(o){
+  if(o.rule)return`<i style="right:${M}px;left:${M}px;top:${o.rule}px;height:1px"></i>`;
+  const s=S[o.k],ws=o.T.slice(o.i,o.i+o.n),last=ws[ws.length-1];
+  if(ws[0].big){const f=s.f*2.3;return`<div class="ln ${s.cls}" style="right:${M+o.l}px;width:${o.w}px;top:${o.y}px;font-size:${f}px;font-weight:900;text-align:center">${esc(ws[0].w)}</div>`}
+  const x=ws.reduce((a,t)=>a+t.x,0),g=ws.length-1;
+  let sp=g?(o.w-x)/g:0;const loose=last.end&&sp>o.T.sp*1.6;if(loose)sp=o.T.sp;
+  let h='',b=false;
+  ws.forEach((t,j)=>{if(j)h+=' ';(t.parts||[t]).forEach(p=>{if(p.b!==b){h+=p.b?'<b>':'</b>';b=p.b}h+=esc(p.w)})});
+  if(b)h+='</b>';
+  return`<div class="ln ${s.cls}" data-w="${loose||!g?'':o.w}" style="right:${M+o.l}px;top:${(o.y+(s.lh-s.f)/2).toFixed(1)}px;font-size:${s.f}px;word-spacing:${(sp-o.T.sp).toFixed(2)}px">${h}</div>`;
+}
+const heb=n=>['','א','ב','ג','ד','ה','ו','ז','ח','ט'][n%10],num=n=>n===15?'טו':n===16?'טז':['','י','כ','ל','מ','נ','ס','ע','פ','צ'][n/10|0]+heb(n);
+function draw(){
+  const P=paginate();
+  $('pages').innerHTML=P.map(({out},i)=>`<section class="wrap" data-h="${i<P.length-1?H:Math.min(H,Math.max(480,56+Math.max(...out.map(o=>o.rule||o.y+o.lh))))}" aria-label="עמוד ${num(i+1)}"><div class="page" style="width:${W}px;height:${H}px">
+${D.by.length?`<div class="hd" style="right:${M}px;top:58px;font-size:25px">בית יוסף</div>`:''}
+<div class="hd" style="right:220px;left:220px;top:56px;font-size:29px;font-weight:900">${esc(D.head)}</div>
+${D.bach.length?`<div class="hd" style="left:${M}px;top:58px;font-size:25px">בית חדש</div>`:''}
+<div class="hd" style="right:0;left:0;top:24px;font-size:17px">${num(i+1)}</div>
+<i style="right:${M}px;left:${M}px;top:92px;height:1.5px"></i>${out.map(html).join('')}</div></section>`).join('');
+  // correct sub-pixel differences between canvas and DOM shaping
+  size(1);
+  const L=[...document.querySelectorAll('.ln[data-w]')].filter(e=>e.dataset.w),w=L.map(e=>e.offsetWidth);
+  L.forEach((e,i)=>{const g=e.textContent.split(' ').length-1;e.style.wordSpacing=parseFloat(e.style.wordSpacing)+(e.dataset.w-w[i])/g+'px'});
+  size();
+}
+function size(force){
+  const print=matchMedia('print').matches,fit=Math.min(1,(document.documentElement.clientWidth-16)/W),k=force||(print?793.7/W:fit*zoom);
+  document.querySelectorAll('.wrap').forEach(e=>{e.style.width=W*k+'px';e.style.height=(print?Math.floor(H*k)-1:e.dataset.h*k)+'px';e.firstChild.style.transform=`scale(${k})`;e.firstChild.style.transformOrigin='0 0'});
+}
+function read(){
+  const p=(a,c)=>a.map(x=>`<p class="${c}">${x.map(([t,b])=>b?`<b>${esc(t)}</b>`:esc(t)).join('')}</p>`).join('');
+  $('read').innerHTML=`<h2>${esc(D.head)}</h2>${p(D.tur,'tur')}`+[['בית יוסף',D.by],['בית חדש',D.bach],['מפרשים נוספים',D.ex]].map(([h,x])=>x.length?`<h2>${h}</h2>${p(x,'com')}`:'').join('');
+}
+const view=r=>{reading=r;document.body.classList.toggle('reading',r);$('v-read').setAttribute('aria-pressed',r);$('v-page').setAttribute('aria-pressed',!r);if(!r)size()};
+$('v-page').onclick=()=>view(false);$('v-read').onclick=()=>view(true);
+$('rashi').onclick=()=>{rashi=!rashi;$('rashi').setAttribute('aria-pressed',rashi);document.documentElement.style.setProperty('--com',rashi?'"Noto Rashi Hebrew"':'"Frank Ruhl Libre"');draw()};
+$('plus').onclick=()=>{zoom=Math.min(4,zoom*1.25);size()};$('minus').onclick=()=>{zoom=Math.max(.5,zoom/1.25);size()};
+addEventListener('resize',()=>size());addEventListener('beforeprint',()=>size());addEventListener('afterprint',()=>size());
+matchMedia('print').addEventListener('change',()=>size());
+let IX=[],cur=0,job=0;const cache={};
+async function getJ(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()}
+async function show(){
+  const h=location.hash.slice(1),n=IX.some(x=>x.n==+h)?+h:(cur||saved()||1),my=++job;
+  if(n===cur)return;
+  $('msg').textContent='טוען…';
+  try{
+    const k=(n-1)/10|0,R=await(cache[k]??=getJ(`data/${k}.json`));if(my!==job)return;
+    D=R.find(x=>x.n===n);cur=n;
+  }catch(e){delete cache[(n-1)/10|0];if(my===job)$('msg').textContent='הסימן לא נטען. בדקו את החיבור ובחרו אותו שוב.';return}
+  $('pick').value=n;$('prev').disabled=n===IX[0].n;$('next').disabled=n===IX[IX.length-1].n;
+  $('src').href='https://he.wikisource.org/wiki/'+encodeURIComponent('טור_אורח_חיים_'+D.h);
+  try{localStorage.setItem('tur-siman',n)}catch{}
+  draw();read();$('msg').textContent='';scrollTo(0,0);$('pages').scrollLeft=0;document.body.dataset.ready=n;
+}
+const saved=()=>{try{return+localStorage.getItem('tur-siman')||0}catch{return 0}};
+const step=d=>{const i=IX.findIndex(x=>x.n===cur)+d;if(IX[i])location.hash=IX[i].n};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('pick').onchange=e=>{if(location.hash==='#'+e.target.value)show();else location.hash=e.target.value};
+addEventListener('hashchange',show);
+Promise.all([getJ('data/index.json'),...['500 23px "Frank Ruhl Libre"','700 16px "Frank Ruhl Libre"','900 50px "Frank Ruhl Libre"','400 16px "Frank Ruhl Libre"','400 16px "Noto Rashi Hebrew"'].map(f=>document.fonts.load(f,'אבג (.'))]).then(([ix])=>{
+  IX=ix;const g=[];ix.forEach(x=>{(g[g.length-1]?.t===x.topic?g[g.length-1]:(g.push({t:x.topic,a:[]}),g[g.length-1])).a.push(x)});
+  $('pick').innerHTML=g.map(({t,a})=>`<optgroup label="${esc(t)}">${a.map(x=>`<option value="${x.n}">סימן ${esc(x.h)}${x.title?' – '+esc(x.title):''}</option>`).join('')}</optgroup>`).join('');
+  show();
+}).catch(()=>{$('msg').textContent='הספר לא נטען. בדקו את החיבור ורעננו את הדף.'});
+}
+</script>
+</body>
+</html>
