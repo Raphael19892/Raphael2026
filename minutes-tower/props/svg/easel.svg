@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 380">
+<ellipse cx="102" cy="374" rx="86" ry="6" fill="#2b2a3a" opacity="0.15"/>
+<path d="M98 50H108L132 362H121Z" fill="#6b4230"/>
+<path d="M50 286H150V298H48Z" fill="#6b4230"/>
+<path d="M86 34H99L36 376H20Z" fill="#ab7145"/>
+<path d="M101 34H114L180 376H164Z" fill="#ab7145"/>
+<path d="M108 34H114L180 376H172Z" fill="#6b4230"/>
+<path d="M92 12Q100 6 108 12V232H92Z" fill="#e5a13a"/>
+<path d="M102 9L108 12V232H102Z" fill="#ab7145"/>
+<path d="M36 118L160 112L168 224L32 226Z" fill="#fffaf0"/>
+<path d="M160 112L166 113L174 224L168 224Z" fill="#9aa6b2"/>
+<path d="M44 125L128 121Q138 124 150 119L152 164L42 168Z" fill="#8cc7d6"/>
+<circle cx="70" cy="146" r="12" fill="#f6d55f"/>
+<path d="M42 166L153 162Q150 170 156 174Q148 180 158 188L142 196L40 198Z" fill="#2f7f86"/>
+<path d="M40 196Q78 186 116 196Q124 200 114 204Q128 207 116 214L38 218Z" fill="#ecd3a6"/>
+<path d="M92 170H132L125 180H99Z" fill="#d3493f"/>
+<path d="M114 132V168H92Q108 154 114 132Z" fill="#fbf0da"/>
+<path d="M118 140Q130 154 130 168H118Z" fill="#fffaf0"/>
+<path d="M56 180H76M118 188H134" fill="none" stroke="#8cc7d6" stroke-width="4" stroke-linecap="round"/>
+<path d="M84 98H116V120H84Z" fill="#6b4230"/>
+<path d="M20 224H182V238H20Z" fill="#e5a13a"/>
+<path d="M20 234H182V244H20Z" fill="#6b4230"/>
+<path d="M56 224H72V240Q72 246 68 246Q63 246 63 240V233Q56 234 56 224ZM126 224H140Q140 234 134 235Q126 235 126 224Z" fill="#2f7f86"/>
+</svg>

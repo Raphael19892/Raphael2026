@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<ellipse cx="102" cy="190" rx="60" ry="6" fill="#2b2a3a" opacity="0.15"/>
+<path d="M64 108V64C64 8 136 8 136 64V108" fill="none" stroke="#5f6d7e" stroke-width="19"/>
+<path d="M60 100V62C61 42 70 32 82 27" fill="none" stroke="#9aa6b2" stroke-width="6" stroke-linecap="round"/>
+<path d="M38 100Q100 84 162 100C170 130 166 164 150 190Q100 197 50 190C34 164 30 130 38 100Z" fill="#9aa6b2"/>
+<path d="M162 100C170 130 166 164 150 190Q136 192 118 193C144 166 146 128 128 92Q146 95 162 100Z" fill="#5f6d7e"/>
+<path d="M50 116C47 132 49 150 55 164" fill="none" stroke="#d6ecec" stroke-width="7" stroke-linecap="round"/>
+<path d="M100 106C124 106 128 128 122 146C118 160 108 170 100 174C92 170 82 160 78 146C72 128 76 106 100 106Z" fill="#e5a13a"/>
+<path d="M108.9 107.2C124.9 112.1 127.2 130.5 122 146C118 160 108 170 100 174C114 152 118 128 108.9 107.2Z" fill="#e37b40"/>
+<path d="M100 120A10 10 0 0 1 105 138L108 156H92L95 138A10 10 0 0 1 100 120Z" fill="#2b2a3a"/>
+<path d="M49 106A5 5 0 1 1 59 106A5 5 0 1 1 49 106ZM141 106A5 5 0 1 1 151 106A5 5 0 1 1 141 106ZM59 180A5 5 0 1 1 69 180A5 5 0 1 1 59 180ZM131 180A5 5 0 1 1 141 180A5 5 0 1 1 131 180Z" fill="#f6d55f"/>
+</svg>

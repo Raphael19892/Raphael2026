@@ -1,0 +1,485 @@
+{
+ "comment": "One language per minute, in order of birth: the wallpaper of every apartment with that number.",
+ "rooms": [
+  {
+   "minute": 0,
+   "slug": "logo",
+   "name": "Logo",
+   "year": 1967,
+   "tool": "ucblogo",
+   "motif": "the drawing turtle: small turtles seen from above"
+  },
+  {
+   "minute": 1,
+   "slug": "algol68",
+   "name": "ALGOL 68",
+   "year": 1968,
+   "tool": "a68g",
+   "motif": "the ancestor of half the building: a seedling with roots and two leaves"
+  },
+  {
+   "minute": 2,
+   "slug": "dc",
+   "name": "dc",
+   "year": 1970,
+   "tool": "dc",
+   "motif": "a calculator older than C: abacus rods with beads"
+  },
+  {
+   "minute": 3,
+   "slug": "sed",
+   "name": "sed",
+   "year": 1974,
+   "tool": "sed",
+   "motif": "the \"stream editor\": streams, rippling water lines"
+  },
+  {
+   "minute": 4,
+   "slug": "bc",
+   "name": "bc",
+   "year": 1975,
+   "tool": "bc",
+   "motif": "as many digits of pi as you like: dots whose size follows the digits of pi"
+  },
+  {
+   "minute": 5,
+   "slug": "scheme",
+   "name": "Scheme",
+   "year": 1975,
+   "tool": "guile",
+   "motif": "a tail call that never grows: neat spirals"
+  },
+  {
+   "minute": 6,
+   "slug": "make",
+   "name": "Make",
+   "year": 1976,
+   "tool": "make",
+   "motif": "builds things in the right order: a brick or building-block pattern"
+  },
+  {
+   "minute": 7,
+   "slug": "awk",
+   "name": "AWK",
+   "year": 1977,
+   "tool": "gawk",
+   "motif": "the auk, the sea bird on the cover of its book: little auks"
+  },
+  {
+   "minute": 8,
+   "slug": "icon",
+   "name": "Icon",
+   "year": 1977,
+   "tool": "icont",
+   "motif": "tiny icons: suns and moons alternating"
+  },
+  {
+   "minute": 9,
+   "slug": "m4",
+   "name": "m4",
+   "year": 1977,
+   "tool": "m4",
+   "motif": "macros that unfold into macros: squares inside squares inside squares"
+  },
+  {
+   "minute": 10,
+   "slug": "modula2",
+   "name": "Modula-2",
+   "year": 1978,
+   "tool": "gm2",
+   "motif": "programs made of modules: interlocking pieces"
+  },
+  {
+   "minute": 11,
+   "slug": "tex",
+   "name": "TeX",
+   "year": 1978,
+   "tool": "tex",
+   "motif": "made for beautiful books: a printer's leaf ornament (fleuron)"
+  },
+  {
+   "minute": 12,
+   "slug": "rexx",
+   "name": "Rexx",
+   "year": 1979,
+   "tool": "regina",
+   "motif": "rex is king in Latin: small crowns"
+  },
+  {
+   "minute": 13,
+   "slug": "maxima",
+   "name": "Maxima",
+   "year": 1982,
+   "tool": "maxima",
+   "motif": "finds the top of every curve: hills with a marked summit"
+  },
+  {
+   "minute": 14,
+   "slug": "postscript",
+   "name": "PostScript",
+   "year": 1982,
+   "tool": "gs",
+   "motif": "the language printers speak: ink drops and pen curves"
+  },
+  {
+   "minute": 15,
+   "slug": "sml",
+   "name": "Standard ML",
+   "year": 1983,
+   "tool": "mlton or poly",
+   "motif": "famous for pattern matching: matching pairs, like dominoes"
+  },
+  {
+   "minute": 16,
+   "slug": "objc",
+   "name": "Objective-C",
+   "year": 1984,
+   "tool": "gcc with gobjc",
+   "motif": "objects that send messages: little envelopes"
+  },
+  {
+   "minute": 17,
+   "slug": "verilog",
+   "name": "Verilog",
+   "year": 1984,
+   "tool": "iverilog and vvp",
+   "motif": "describes signals over time: a square-wave meander (Greek key)"
+  },
+  {
+   "minute": 18,
+   "slug": "clips",
+   "name": "CLIPS",
+   "year": 1985,
+   "tool": "clips",
+   "motif": "written at NASA: small rockets and stars"
+  },
+  {
+   "minute": 19,
+   "slug": "elisp",
+   "name": "Emacs Lisp",
+   "year": 1985,
+   "tool": "emacs --batch",
+   "motif": "the editor that contains everything: teapots, or the kitchen sink"
+  },
+  {
+   "minute": 20,
+   "slug": "parigp",
+   "name": "PARI/GP",
+   "year": 1985,
+   "tool": "gp",
+   "motif": "loves prime numbers: dots on the primes of a number spiral"
+  },
+  {
+   "minute": 21,
+   "slug": "csound",
+   "name": "Csound",
+   "year": 1986,
+   "tool": "csound",
+   "motif": "writes sound: musical notes"
+  },
+  {
+   "minute": 22,
+   "slug": "gap",
+   "name": "GAP",
+   "year": 1986,
+   "tool": "gap",
+   "motif": "studies symmetry: a rosette with perfect symmetry"
+  },
+  {
+   "minute": 23,
+   "slug": "gnuplot",
+   "name": "gnuplot",
+   "year": 1986,
+   "tool": "gnuplot",
+   "motif": "draws curves: two crossing waves that form a lattice"
+  },
+  {
+   "minute": 24,
+   "slug": "vhdl",
+   "name": "VHDL",
+   "year": 1987,
+   "tool": "ghdl",
+   "motif": "very high speed is in its name: swallows or arrows in flight"
+  },
+  {
+   "minute": 25,
+   "slug": "tcl",
+   "name": "Tcl",
+   "year": 1988,
+   "tool": "tclsh",
+   "motif": "pronounced \"tickle\", its logo is a feather: feathers"
+  },
+  {
+   "minute": 26,
+   "slug": "bash",
+   "name": "Bash",
+   "year": 1989,
+   "tool": "bash",
+   "motif": "the Bourne-again shell: seashells"
+  },
+  {
+   "minute": 27,
+   "slug": "povray",
+   "name": "POV-Ray",
+   "year": 1991,
+   "tool": "povray (use #debug or #fopen/#write to print; keep stdout clean)",
+   "motif": "shiny balls: spheres with a highlight"
+  },
+  {
+   "minute": 28,
+   "slug": "vimscript",
+   "name": "Vim script",
+   "year": 1991,
+   "tool": "vim -es",
+   "motif": "born in the Netherlands: tulips"
+  },
+  {
+   "minute": 29,
+   "slug": "octave",
+   "name": "Octave",
+   "year": 1993,
+   "tool": "octave-cli",
+   "motif": "an octave is eight notes: flowers with eight petals"
+  },
+  {
+   "minute": 30,
+   "slug": "r",
+   "name": "R",
+   "year": 1993,
+   "tool": "Rscript",
+   "motif": "the language of statistics: bell curves that look like bells"
+  },
+  {
+   "minute": 31,
+   "slug": "pike",
+   "name": "Pike",
+   "year": 1994,
+   "tool": "pike8.0",
+   "motif": "a pike is a long river fish: pike among reeds"
+  },
+  {
+   "minute": 32,
+   "slug": "php",
+   "name": "PHP",
+   "year": 1995,
+   "tool": "php",
+   "motif": "its mascot is an elephant: small elephants"
+  },
+  {
+   "minute": 33,
+   "slug": "racket",
+   "name": "Racket",
+   "year": 1995,
+   "tool": "racket",
+   "motif": "tennis rackets and balls"
+  },
+  {
+   "minute": 34,
+   "slug": "ocaml",
+   "name": "OCaml",
+   "year": 1996,
+   "tool": "ocaml",
+   "motif": "its symbol is a camel: camels and a sun"
+  },
+  {
+   "minute": 35,
+   "slug": "xslt",
+   "name": "XSLT",
+   "year": 1998,
+   "tool": "xsltproc",
+   "motif": "turns one tree into another: two kinds of tree"
+  },
+  {
+   "minute": 36,
+   "slug": "asp",
+   "name": "Answer Set Programming",
+   "year": 1999,
+   "tool": "clingo",
+   "motif": "you describe the rules and it finds the answer: chess queens placed so none attacks another"
+  },
+  {
+   "minute": 37,
+   "slug": "csharp",
+   "name": "C#",
+   "year": 2000,
+   "tool": "dotnet (offline; set DOTNET_CLI_HOME to $OUT)",
+   "motif": "pronounced \"C sharp\": a woven trellis made of sharp signs"
+  },
+  {
+   "minute": 38,
+   "slug": "cmake",
+   "name": "CMake",
+   "year": 2000,
+   "tool": "cmake -P",
+   "motif": "its sign is a triangle: triangles in three tones"
+  },
+  {
+   "minute": 39,
+   "slug": "d",
+   "name": "D",
+   "year": 2001,
+   "tool": "ldc2",
+   "motif": "its library is named after a moon of Mars: a planet with two moons"
+  },
+  {
+   "minute": 40,
+   "slug": "vbnet",
+   "name": "Visual Basic",
+   "year": 2001,
+   "tool": "dotnet (offline; set DOTNET_CLI_HOME to $OUT)",
+   "motif": "buttons and windows for everyone: buttons with two and four holes"
+  },
+  {
+   "minute": 41,
+   "slug": "groovy",
+   "name": "Groovy",
+   "year": 2003,
+   "tool": "groovy",
+   "motif": "groovy: round seventies flowers"
+  },
+  {
+   "minute": 42,
+   "slug": "llvm",
+   "name": "LLVM IR",
+   "year": 2003,
+   "tool": "lli",
+   "motif": "its sign is a dragon: overlapping dragon scales"
+  },
+  {
+   "minute": 43,
+   "slug": "nix",
+   "name": "Nix",
+   "year": 2003,
+   "tool": "nix-instantiate --eval (output needs --raw or a clean-up of quotes and \\n; no network, no daemon)",
+   "motif": "nix is snow in Latin: snowflakes"
+  },
+  {
+   "minute": 44,
+   "slug": "scala",
+   "name": "Scala",
+   "year": 2004,
+   "tool": "scala",
+   "motif": "scala is a staircase in Italian: stepped stairs"
+  },
+  {
+   "minute": 45,
+   "slug": "fsharp",
+   "name": "F#",
+   "year": 2005,
+   "tool": "dotnet (offline; set DOTNET_CLI_HOME to $OUT)",
+   "motif": "pipes values from hand to hand: a lattice of joined pipes"
+  },
+  {
+   "minute": 46,
+   "slug": "fish",
+   "name": "Fish",
+   "year": 2005,
+   "tool": "fish",
+   "motif": "fish with bubbles"
+  },
+  {
+   "minute": 47,
+   "slug": "haxe",
+   "name": "Haxe",
+   "year": 2005,
+   "tool": "haxe --interp",
+   "motif": "a honeycomb of hexagons"
+  },
+  {
+   "minute": 48,
+   "slug": "vala",
+   "name": "Vala",
+   "year": 2006,
+   "tool": "valac",
+   "motif": "a Norse seer: a Nordic knitted star"
+  },
+  {
+   "minute": 49,
+   "slug": "clojure",
+   "name": "Clojure",
+   "year": 2007,
+   "tool": "clojure",
+   "motif": "two halves of one circle: yin and yang swirls"
+  },
+  {
+   "minute": 50,
+   "slug": "minizinc",
+   "name": "MiniZinc",
+   "year": 2007,
+   "tool": "minizinc",
+   "motif": "fits things into tight spaces: shapes packed with no gaps wasted"
+  },
+  {
+   "minute": 51,
+   "slug": "nim",
+   "name": "Nim",
+   "year": 2008,
+   "tool": "nim c",
+   "motif": "the old game of Nim: rows of matchsticks"
+  },
+  {
+   "minute": 52,
+   "slug": "coffeescript",
+   "name": "CoffeeScript",
+   "year": 2009,
+   "tool": "coffee",
+   "motif": "coffee beans"
+  },
+  {
+   "minute": 53,
+   "slug": "kotlin",
+   "name": "Kotlin",
+   "year": 2011,
+   "tool": "kotlinc (slow, allow a minute)",
+   "motif": "named after an island: small islands with a lighthouse"
+  },
+  {
+   "minute": 54,
+   "slug": "elixir",
+   "name": "Elixir",
+   "year": 2012,
+   "tool": "elixir",
+   "motif": "a potion: little flasks and drops"
+  },
+  {
+   "minute": 55,
+   "slug": "jq",
+   "name": "jq",
+   "year": 2012,
+   "tool": "jq",
+   "motif": "picks out exactly what you ask for: cherries picked from a branch"
+  },
+  {
+   "minute": 56,
+   "slug": "typescript",
+   "name": "TypeScript",
+   "year": 2012,
+   "tool": "tsc then node",
+   "motif": "every shape has its proper hole: circles, squares and triangles"
+  },
+  {
+   "minute": 57,
+   "slug": "hy",
+   "name": "Hy",
+   "year": 2013,
+   "tool": "hy",
+   "motif": "its mascot is a cuttlefish: friendly cuttlefish"
+  },
+  {
+   "minute": 58,
+   "slug": "jsonnet",
+   "name": "Jsonnet",
+   "year": 2014,
+   "tool": "jsonnet -S",
+   "motif": "a sonnet is a love poem: roses"
+  },
+  {
+   "minute": 59,
+   "slug": "raku",
+   "name": "Raku",
+   "year": 2015,
+   "tool": "raku",
+   "motif": "its mascot is a butterfly: butterflies"
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+cmake -P paper.cmake

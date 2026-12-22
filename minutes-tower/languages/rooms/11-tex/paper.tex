@@ -1,0 +1,20 @@
+% TeX: a printer's fleuron. Half of it is typed; a macro mirrors the rest.
+\newwrite\wall
+\immediate\openout\wall=paper.txt
+\def\gap{000000000000}
+
+% six columns in, eleven columns out
+\def\mirror#1#2#3#4#5#6.{#1#2#3#4#5#6#5#4#3#2#1}
+\def\fleuron{%
+  \do 000001.\do 000011.\do 000111.\do 000011.%
+  \do 022001.\do 222201.\do 022221.\do 000221.%
+  \do 000033.\do 011101.\do 100101.\do 010001.}
+
+% first pass: the flower on the left; second pass: half a drop to the right
+\def\do#1.{\immediate\write\wall{\mirror#1.0\gap}}
+\fleuron
+\def\do#1.{\immediate\write\wall{\gap\mirror#1.0}}
+\fleuron
+
+\immediate\closeout\wall
+\bye

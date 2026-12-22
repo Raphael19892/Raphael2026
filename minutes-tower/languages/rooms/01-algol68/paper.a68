@@ -1,0 +1,44 @@
+# ALGOL 68: one half of a seedling, a mirror operator and a half-drop. #
+BEGIN
+  [] STRING half = ("011000",    # two leaves   #
+                    "111100",
+                    "011110",
+                    "001111",
+                    "000011",
+                    "000001",    # the stem     #
+                    "000001",
+                    "003333",    # the soil     #
+                    "000022",    # and the roots #
+                    "000202",
+                    "002002",
+                    "000002");
+
+  # user-defined operators were a novelty of the language #
+  OP MIRROR = (STRING s) STRING:
+    BEGIN
+      STRING r := s;
+      FOR i FROM UPB s - 1 BY -1 TO LWB s DO r +:= s[i] OD;
+      r
+    END;
+
+  PRIO WRAP = 7;
+  OP WRAP = (INT i, n) INT: (i + n) MOD n;
+
+  [0 : 23, 0 : 23] CHAR wall;
+  FOR y FROM 0 TO 23 DO FOR x FROM 0 TO 23 DO wall[y, x] := "0" OD OD;
+
+  PROC plant = (INT top, left) VOID:
+    FOR y FROM LWB half TO UPB half DO
+      STRING row = MIRROR half[y];
+      FOR x FROM 1 TO UPB row DO
+        wall[(top + y - 1) WRAP 24, (left + x - 1) WRAP 24] := row[x]
+      OD
+    OD;
+
+  FOR drop FROM 0 TO 1 DO plant(drop * 12, drop * 12) OD;
+
+  FOR y FROM 0 TO 23 DO
+    FOR x FROM 0 TO 23 DO print(wall[y, x]) OD;
+    print(new line)
+  OD
+END

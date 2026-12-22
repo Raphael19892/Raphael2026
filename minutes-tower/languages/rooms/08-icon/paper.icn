@@ -1,0 +1,41 @@
+# Icon: two small icons, a sun and a moon, made by generators that try every tile.
+global wall
+
+procedure main()
+   wall := list(576, "0")
+   sun(5, 5)
+   moon(17, 17)
+   every star(17, 5) | star(5, 17)
+   every y := 0 to 23 do {
+      every writes(wall[24 * y + (1 to 24)])
+      write()
+   }
+end
+
+procedure paint(x, y, c)
+   wall[24 * ((y + 24) % 24) + (x + 24) % 24 + 1] := c
+end
+
+procedure sun(cx, cy)
+   every (dx := -5 to 5) & (dy := -5 to 5) do {
+      d := dx * dx + dy * dy
+      if d <= 6 then paint(cx + dx, cy + dy, (d = 0, "3") | "1")
+      # rays run along the axes and the diagonals, after a gap
+      else if (dx = 0 | dy = 0) & d >= 16 then paint(cx + dx, cy + dy, "1")
+      else if abs(dx) = abs(dy) = (3 | 4) then paint(cx + dx, cy + dy, "1")
+   }
+end
+
+procedure moon(cx, cy)
+   # a crescent is a disc from which a second disc has taken a bite
+   every (dx := -5 to 5) & (dy := -5 to 5) do
+      if dx * dx + dy * dy <= 27 & (dx - 3) ^ 2 + (dy + 2) ^ 2 > 18 then
+         paint(cx + dx, cy + dy, "2")
+end
+
+procedure star(cx, cy)
+   every paint(cx + (-1 to 1), cy, "2")
+   every paint(cx, cy + (-1 | 1), "2")
+   paint(cx, cy, "3")
+   return
+end

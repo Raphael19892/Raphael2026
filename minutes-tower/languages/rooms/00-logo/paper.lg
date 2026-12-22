@@ -1,0 +1,51 @@
+; Wallpaper by the turtle itself: it walks over the wall and leaves small turtles.
+; A turtle is drawn relative to its own heading, so turning it around is free.
+make "wall (array 576 0)
+for [i 0 575] [setitem :i :wall 0]
+
+to mark :colour
+  localmake "x modulo round xcor 24
+  localmake "y modulo minus round ycor 24
+  setitem :y * 24 + :x :wall :colour
+end
+
+; a stroke across the body: go ahead, step aside, then paint while walking
+to stroke :side :ahead :from :colours
+  localmake "home pos
+  localmake "h heading
+  fd :ahead
+  rt 90 * :side
+  fd :from
+  foreach :colours [if ? > 0 [mark ?]  fd 1]
+  setpos :home
+  seth :h
+end
+
+; only half a turtle is described; the mirror does the rest
+to turtle.at :x :y :h
+  setpos list :x :y
+  seth :h
+  foreach [ [6 0 [1 1]]    [5 0 [3 1]]    [4 0 [1 1]]
+            [3 0 [1 1 0 1 1]]  [2 0 [2 2 2 1 1]]  [1 0 [1 2 2 2]]
+            [0 0 [2 1 2 2]]    [-1 0 [1 2 1 2]]   [-2 0 [2 2 2 1 1]]
+            [-3 0 [1 1 0 1 1]] [-4 0 [1]] ] [
+    stroke 1 first ? first bf ? last ?
+    stroke -1 first ? first bf ? last ?
+  ]
+end
+
+to show.row :y
+  for [x 0 23] [type item :y * 24 + :x :wall]
+  print "
+end
+
+wrap
+penup
+turtle.at 5 -5 0
+turtle.at 17 -17 180
+openwrite "paper.txt
+setwrite "paper.txt
+for [y 0 23] [show.row :y]
+setwrite []
+close "paper.txt
+bye

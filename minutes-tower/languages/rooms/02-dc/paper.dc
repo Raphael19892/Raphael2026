@@ -1,0 +1,31 @@
+# dc: a counting frame, older than any calculator.
+# Every row is one big number, one decimal digit per tile: 2 is wood and wire, 1 is a bead.
+#
+# A wire with beads b (a number made of 1s and 0s) needs only subtraction and addition:
+#   the row through the wire is    22222222222 - b
+#   the rows above and below are   20000000002 + b
+
+# the frame, top and bottom
+22222222222 d 0:r 12:r
+# the empty rows between the wires still have their two sides
+20000000002 d 4:r 8:r
+
+# macro w: stack holds b, row of the wire is in register i
+[ sb
+  22222222222 lb - li :r
+  20000000002 lb + d li 1 - :r li 1 + :r ]sw
+
+# three wires, their beads pushed left and right as if someone is counting
+ 2 si 01101100000 lwx
+ 6 si 00001101100 lwx
+10 si 01100000110 lwx
+
+# print the low n digits, highest first: peel them off and park them on stack s
+[ 10 ~ Ss  lk 1 - d sk 0 <p ]sp
+[ Ls n     lk 1 - d sk 0 <q ]sq
+
+# half-drop: this row of the frame on the left, the row 12 below it on the right
+[ ly ;r 10 13 ^ *  ly 12 + 24 % ;r 10 * +
+  24 sk lpx  s.  24 sk lqx  10 P
+  ly 1 + d sy 24 >m ]sm
+0 sy lmx

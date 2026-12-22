@@ -1,0 +1,29 @@
+{
+ "comment": "One floor per hour, one language per floor, in order of birth. palette: 0 wall, 1 main, 2 deep, 3 light, 4 accent. The colours are the colours of the sky at that hour.",
+ "floors": [
+  {"hour": 0,  "slug": "assembly",    "name": "Assembly",    "year": 1947, "palette": ["#26316b", "#3f4f9e", "#18204c", "#b9c6f2", "#ffd46e"], "shutter": "#4c62b8", "trim": "#0f1636"},
+  {"hour": 1,  "slug": "fortran",     "name": "Fortran",     "year": 1957, "palette": ["#2c3677", "#4a5bb0", "#1c2558", "#c3cdf6", "#ff9d8a"], "shutter": "#6377c9", "trim": "#141b45"},
+  {"hour": 2,  "slug": "lisp",        "name": "Lisp",        "year": 1958, "palette": ["#363a85", "#5a63bd", "#232659", "#cfd2fa", "#7fd6c8"], "shutter": "#7a83d6", "trim": "#1a1c49"},
+  {"hour": 3,  "slug": "cobol",       "name": "COBOL",       "year": 1959, "palette": ["#443f90", "#6c67c4", "#2b2762", "#dcd3fb", "#f2c25a"], "shutter": "#8b84dc", "trim": "#211d50"},
+  {"hour": 4,  "slug": "basic",       "name": "BASIC",       "year": 1964, "palette": ["#5a4a9c", "#8672c8", "#3a2f6d", "#ecdcfb", "#ff9f7a"], "shutter": "#a48fdd", "trim": "#2d2358"},
+  {"hour": 5,  "slug": "pascal",      "name": "Pascal",      "year": 1970, "palette": ["#8a63a8", "#b78bc9", "#5d3f7e", "#ffdfe0", "#ffa577"], "shutter": "#f0b2b4", "trim": "#4a2f68"},
+  {"hour": 6,  "slug": "forth",       "name": "Forth",       "year": 1970, "palette": ["#d98a9c", "#f2b3ae", "#a95f82", "#fff0df", "#ffcb5c"], "shutter": "#b0527a", "trim": "#7d3b62"},
+  {"hour": 7,  "slug": "c",           "name": "C",           "year": 1972, "palette": ["#f2ac85", "#ffcfa4", "#cf7a62", "#fff5df", "#2f8f94"], "shutter": "#2f8f94", "trim": "#a2543f"},
+  {"hour": 8,  "slug": "prolog",      "name": "Prolog",      "year": 1972, "palette": ["#f6cf82", "#ffe7ae", "#dc9d4c", "#fffbea", "#e2654a"], "shutter": "#e2654a", "trim": "#b5722b"},
+  {"hour": 9,  "slug": "sql",         "name": "SQL",         "year": 1974, "palette": ["#f1e2a4", "#fff5cd", "#c9b45c", "#ffffff", "#3f9c8f"], "shutter": "#4aa596", "trim": "#94822f"},
+  {"hour": 10, "slug": "ada",         "name": "Ada",         "year": 1980, "palette": ["#cfe6cf", "#f0f8e8", "#7fb8a0", "#ffffff", "#e8785a"], "shutter": "#5fa58c", "trim": "#3f7a66"},
+  {"hour": 11, "slug": "cpp",         "name": "C++",         "year": 1985, "palette": ["#aee0de", "#dff6f2", "#57aeb5", "#ffffff", "#f0605a"], "shutter": "#f0705f", "trim": "#2e7f88"},
+  {"hour": 12, "slug": "erlang",      "name": "Erlang",      "year": 1986, "palette": ["#f8f5ea", "#a9dcef", "#3f9fcb", "#ffffff", "#f2b632"], "shutter": "#3f9fcb", "trim": "#24709a"},
+  {"hour": 13, "slug": "perl",        "name": "Perl",        "year": 1987, "palette": ["#b5dff3", "#e3f5fc", "#4f9ed0", "#fffdf3", "#e9a23b"], "shutter": "#f2c066", "trim": "#2c6da0"},
+  {"hour": 14, "slug": "haskell",     "name": "Haskell",     "year": 1990, "palette": ["#8dcbe8", "#c4e8f6", "#3a86bd", "#ffffff", "#f4735e"], "shutter": "#2f78b0", "trim": "#1f5a8c"},
+  {"hour": 15, "slug": "python",      "name": "Python",      "year": 1991, "palette": ["#8fcdbb", "#c9ecd9", "#3f8f86", "#fdf7d8", "#f6b73c"], "shutter": "#2f7d78", "trim": "#205d5a"},
+  {"hour": 16, "slug": "lua",         "name": "Lua",         "year": 1993, "palette": ["#f3cd78", "#fbe6ae", "#cf9238", "#fffbe8", "#2f6f86"], "shutter": "#2f6f86", "trim": "#9c6420"},
+  {"hour": 17, "slug": "java",        "name": "Java",        "year": 1995, "palette": ["#f0a05e", "#ffc88a", "#c4602f", "#fff1d2", "#6d3a78"], "shutter": "#8a4a86", "trim": "#8f3f1f"},
+  {"hour": 18, "slug": "javascript",  "name": "JavaScript",  "year": 1995, "palette": ["#df6a45", "#f59a62", "#a83c3c", "#ffe3b4", "#ffd23f"], "shutter": "#f6bd4e", "trim": "#7c2a35"},
+  {"hour": 19, "slug": "ruby",        "name": "Ruby",        "year": 1995, "palette": ["#bb4560", "#e07a83", "#82284d", "#ffd2c4", "#ffb84d"], "shutter": "#f0938c", "trim": "#5f1c3c"},
+  {"hour": 20, "slug": "go",          "name": "Go",          "year": 2009, "palette": ["#863566", "#b45a87", "#5a2150", "#f7c0cf", "#5fd0d4"], "shutter": "#cf7298", "trim": "#43173c"},
+  {"hour": 21, "slug": "rust",        "name": "Rust",        "year": 2012, "palette": ["#5f3477", "#8a55a2", "#3e2056", "#e0c0f0", "#ff9d5c"], "shutter": "#a873bd", "trim": "#2d1642"},
+  {"hour": 22, "slug": "crystal",     "name": "Crystal",     "year": 2014, "palette": ["#3f3a80", "#625fb4", "#292558", "#ccd0fb", "#8ef0e0"], "shutter": "#8582d0", "trim": "#1e1a45"},
+  {"hour": 23, "slug": "webassembly", "name": "WebAssembly", "year": 2017, "palette": ["#2b3270", "#4853a4", "#1b2050", "#bccaf8", "#ffb3d1"], "shutter": "#5d6cc4", "trim": "#12173d"}
+ ]
+}

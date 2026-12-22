@@ -1,0 +1,30 @@
+/* Hills. Maxima differentiates each curve, solves slope = 0,
+   and plants a flag exactly on the summit it has found. */
+display2d : false$
+
+hill(x) := 7 - 7*x^2/36$                       /* a parabola, 12 tiles wide */
+summit_x : rhs(first(solve(diff(hill(x), x) = 0, x)))$
+summit_h : ev(hill(x), x = summit_x)$
+
+cell[i, j] := 0$
+paint(col, row, c) := cell[mod(row, 24), mod(col, 24)] : c$
+
+/* draw one hill standing on row `base`, centred on column `cx` */
+raise_hill(cx, base) := block([top, depth],
+  for dx : -5 thru 5 do (
+    top : round(ev(hill(x), x = dx)),
+    for h : 0 thru top do (
+      depth : top - h,                          /* distance below the curve */
+      paint(cx + dx, base - h,
+            if depth < 2 then 1 else if evenp(h) then 2 else 0))),       /* contour lines */
+  /* the flag on the summit */
+  for k : 1 thru 3 do paint(cx + summit_x, base - summit_h - k, 2),
+  paint(cx + summit_x + 1, base - summit_h - 3, 3),
+  paint(cx + summit_x + 2, base - summit_h - 3, 3),
+  paint(cx + summit_x + 1, base - summit_h - 2, 3))$
+
+raise_hill(5, 10)$
+raise_hill(17, 22)$
+
+for row : 0 thru 23 do
+  print(apply(sconcat, makelist(cell[row, col], col, 0, 23)))$

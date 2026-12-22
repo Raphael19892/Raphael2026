@@ -1,0 +1,50 @@
+%!PS
+% Ink drops and pen strokes are real Bezier paths. Nothing is rendered:
+% each tile just asks the path whether it is inside (infill / instroke).
+nulldevice
+
+/drop {
+  newpath 0 6.8 moveto
+  0.8 4  4.6 2  4.6 -0.6 curveto
+  0 -0.6 4.6 0 180 arcn
+  -4.6 2  -0.8 4  0 6.8 curveto closepath
+} def
+/shine { newpath -0.6 -0.8 2.3 180 265 arc } def
+/swirl {                     % a pen flourish
+  newpath -5 -2 moveto
+  -4 5  1 5  0 0 curveto
+  -1 -5  4 -5  5 2 curveto
+} def
+
+/canvas 576 string def
+0 1 575 { canvas exch 48 put } for
+
+/put-tile { % x y digit -> -
+  3 1 roll 24 mod 24 add 24 mod 24 mul exch 24 mod 24 add 24 mod add
+  canvas exch 3 -1 roll 48 add put
+} def
+
+% stamp: cx cy path-proc test-proc digit
+/stamp {
+  5 dict begin
+  /d exch def /test exch def /shape exch def /cy exch def /cx exch def
+  -7 1 7 { /dx exch def
+    -8 1 8 { /dy exch def
+      shape
+      dx dy neg test { cx dx add cy dy add d put-tile } if
+    } for
+  } for
+  end
+} def
+
+1 setlinewidth
+% two drops and two flourishes, half-drop
+17 18 { drop }  { infill } 1 stamp
+17 18 { shine } { instroke } 3 stamp
+5  18 { swirl } { instroke } 2 stamp
+5   6 { drop }  { infill } 1 stamp
+5   6 { shine } { instroke } 3 stamp
+17  6 { swirl } { instroke } 2 stamp
+
+0 24 552 { canvas exch 24 getinterval = } for
+flush quit

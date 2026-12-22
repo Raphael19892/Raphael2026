@@ -1,0 +1,5 @@
+__pycache__/
+node_modules/
+*.o
+*.class
+.DS_Store

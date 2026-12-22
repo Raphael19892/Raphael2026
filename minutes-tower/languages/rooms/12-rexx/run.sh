@@ -1,0 +1,1 @@
+exec regina ./paper.rexx

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 380">
+<ellipse cx="108" cy="373" rx="82" ry="6" fill="#2b2a3a" opacity="0.15"/>
+<path d="M150 70L174 48V354L150 375Z" fill="#3c6b4a"/>
+<path d="M50 70L74 48H174L150 70Z" fill="#ecd3a6"/>
+<path d="M50 70H150V375H50Z" fill="#3c6b4a"/>
+<path d="M56 77H144V145H56ZM56 223H144V291H56ZM56 297H144V366H56Z" fill="#6da35c"/>
+<path d="M56 150H144V218H56Z" fill="#2b2a3a"/>
+<path d="M114 178L144 150V218L114 246Z" fill="#3c6b4a"/>
+<path d="M57 168V146H70L73 138H92L95 146H137V190H57Z" fill="#ecd3a6"/>
+<path d="M52 172V150H102L105 142H122L125 150H132V196H52Z" fill="#ea9ba0"/>
+<path d="M46 178V155H56L59 147H78L81 155H127V200H46Z" fill="#fbf0da"/>
+<path d="M40 184V160H82L85 152H104L107 160H121V200H40Z" fill="#8cc7d6"/>
+<path d="M34 190V166H44L47 158H66L69 166H116V200H34Z" fill="#ecd3a6"/>
+<path d="M26 176H114V246H26Z" fill="#6da35c"/>
+<path d="M84 88H116V102H84ZM84 234H116V248H84ZM84 308H116V322H84ZM54 188H86V202H54Z" fill="#fbf0da"/>
+<path d="M84 120H116M84 266H116M84 340H116M54 222H86" fill="none" stroke="#e5a13a" stroke-width="8" stroke-linecap="round"/>
+</svg>

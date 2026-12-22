@@ -1,0 +1,36 @@
+/* bc: sixteen dots, each as big as the next digit of pi */
+scale = 20
+p = 4 * a(1)          /* pi, computed here and now */
+
+/* split p into its first 16 digits */
+scale = 0
+for (i = 15; i >= 0; i--) t[i] = 0
+q = p * 10^15 / 1
+for (i = 15; i >= 0; i--) {
+  d[i] = q % 10
+  q = q / 10
+}
+
+/* colour of tile (x, y) inside a 6 by 6 cell holding digit n */
+define c(x, y, n) {
+  auto r, s, k
+  s = (2*x - 5)^2 + (2*y - 5)^2     /* twice the distance, squared */
+  r = 2
+  k = 2                             /* small digits: a small soft dot */
+  if (n > 2) { r = 10; k = 1; }     /* middle digits: a round dot */
+  if (n > 5) r = 18                 /* large digits: a big dot */
+  if (s > r) return (0)
+  if (n == 9) if (s == 2) return (3)
+  return (k)
+}
+
+for (y = 0; y < 24; y++) {
+  for (x = 0; x < 24; x++) {
+    u = x / 6
+    v = (y + 24 - 3 * (u % 2)) % 24   /* every other column drops by half */
+    t = c(x % 6, v % 6, d[4 * (v / 6) + u])
+    print t
+  }
+  print "\n"
+}
+quit
