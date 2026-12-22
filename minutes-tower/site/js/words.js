@@ -18,7 +18,7 @@ export class Words {
     set('--a', dark ? mixHex(P[1], '#101732', .35) : P[1]); set('--b', dark ? mixHex(P[3], '#101732', .5) : P[3]);
   }
   async tell(i, open, dom, now) {
-    await this.hour(Math.floor(i / 60)).catch(() => {}); const r = this.get(i), { story, hint, makers } = dom; hint.replaceChildren(); makers.hidden = false;
+    await this.hour(Math.floor(i / 60)).catch(() => {}); const r = this.get(i), { story, hint, makers } = dom; hint.replaceChildren(); document.getElementById('door').textContent = `הדירה של ${hhmm(i)}`; makers.hidden = false;
     const F = this.data.floors[Math.floor(i / 60)], R = this.data.rooms[i % 60]; makers.textContent = ltr(F.he ? `את הקיר בנתה ${F.name}, ואת הטפט ציירה ${R.name}` : `את הטפט ציירה ${R.name}`);
     if (!r) { story.style.setProperty('--fs', '23px'); story.textContent = i % 2 ? `הדיירת של ${hhmm(i)} עברה לגור כאן הלילה. את הסיפור שלה היא עוד לא פרקה.` : `הדייר של ${hhmm(i)} עבר לגור כאן הלילה. את הסיפור שלו הוא עוד לא פרק.`; return; }
     const seen = this.met.has(i), long = r.text.length > 96; story.style.setProperty('--fs', long ? '21px' : '23px');
@@ -41,7 +41,7 @@ export class Words {
     bodyEl.append(el('p', '', 'כל קומה במגדל בנויה מתוכנית מחשב בשפה אחרת, מהוותיקה למטה עד הצעירה למעלה. גם לכל דקה בשעה יש שפה, והיא ציירה את הטפט. התוכניות באמת רצו, וזה מה שהן הדפיסו.'));
     const code = await this.json('data/code.json').catch(() => null), pic = (px, w, cols) => { const c = el('canvas'); c.width = w; c.height = 24; const g = c.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < w; x++) { g.fillStyle = cols[px(x, y)]; g.fillRect(x, y, 1, 1); } return c; };
     const ground = mixHex(F.palette[3], PAINT.sand, .3), cols = [ground, mixHex(ground, F.palette[1], .3), mixHex(ground, F.palette[1], .6), F.palette[4]];
-    const part = (name, year, he, canvas, src) => { bodyEl.append(el('h3', '', `${ltr(name)}, ${year}`)); const d = el('div', 'maker'); d.append(canvas, el('p', '', ltr(he || ''))); bodyEl.append(d); if (src && src.src) { const det = el('details'), pre = el('pre', '', src.src); pre.tabIndex = 0; det.append(el('summary', '', `התוכנית כולה (${ltr(src.file)})`), pre); bodyEl.append(det); } };
+    const part = (name, year, he, canvas, src) => { bodyEl.append(el('h3', '', `${ltr(name)}, ${year}`)); const d = el('div', 'maker'); d.append(canvas, el('p', '', ltr(he || ''))); bodyEl.append(d); if (src && src.src) { const det = el('details'), pre = el('pre', '', src.src); pre.tabIndex = 0; pre.lang = 'en'; det.append(el('summary', '', `התוכנית כולה (${ltr(src.file)})`), pre); bodyEl.append(det); } };
     if (F.he) part(F.name, F.year, F.he, pic((x, y) => this.tiles ? this.tiles(h, (59 - m) * 16 - 4 + x, y) : 0, 24, F.palette), code?.floors[h]); part(R.name, R.year, R.he, pic((x, y) => +R.px[y * 24 + x], 24, cols), code?.rooms[m]);
   }
 }

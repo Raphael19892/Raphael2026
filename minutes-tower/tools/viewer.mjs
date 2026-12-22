@@ -1,0 +1,16 @@
+// Opens the page inside the real viewer (the artifact-emulator skill, already set up) with saved data switched on.
+// Checks that the page starts, that met residents reach the reader's private data, and that a second device gets them back.
+import { spawn } from 'node:child_process'; import readline from 'node:readline'; import fs from 'node:fs'; import { createRequire } from 'node:module';
+const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8').split('\n').find(l => l.startsWith('{'))), SOURCE = new URL('../site', import.meta.url).pathname, { chromium } = createRequire('/')(cfg.playwright), out = fs.mkdtempSync(cfg.workDir + '/look-');
+process.env.NO_PROXY ??= '127.0.0.1,localhost';
+const serve = spawn(cfg.command, ['serve', SOURCE, '--shell-dir', cfg.shellDir, '--runtime-dir', cfg.runtimeDir, '--contract', '0.2.111', '--caps', 'db,user', '--quiet'], { stdio: ['ignore', 'pipe', 'ignore'] });
+try {
+  const ready = JSON.parse(await new Promise((ok, no) => { readline.createInterface({ input: serve.stdout }).once('line', ok); serve.once('exit', () => no(new Error('the viewer did not start'))); }));
+  const browser = await chromium.connectOverCDP(ready.cdp), page = await browser.contexts()[0].newPage(), errors = [];
+  page.on('console', m => m.type() === 'error' && errors.push(m.text().slice(0, 200))); page.on('pageerror', e => errors.push('uncaught ' + String(e).slice(0, 200)));
+  const art = async () => { for (let k = 0; k < 40; k++) { const f = page.frames().find(f => f.url().startsWith(ready.contentOrigin + '/_f/')); if (f) try { if (await f.evaluate(() => document.body.dataset.state === 'ready')) return f; } catch { /* still loading */ } await page.waitForTimeout(500); } throw new Error('the page did not start; ' + errors.slice(0, 4).join(' | ')); };
+  const count = f => f.evaluate(() => { const s = localStorage.getItem('minutes-tower.met'); return s ? [...atob(s)].reduce((n, c) => n + c.charCodeAt(0).toString(2).split('1').length - 1, 0) : 0; });
+  await page.goto(ready.shellUrl); let f = await art(); console.log('webgl in this check:', ready.confinement?.webgl !== false); await page.waitForTimeout(ready.confinement?.webgl === false ? 7000 : 16000);
+  console.log('first visit:', await count(f), 'met;', JSON.stringify(await f.evaluate(async () => { const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return { db: !!db, user: !!user }; const s = await db.doc(`data/users/${await user.id()}/met`).get(); return { stored: s.exists, sameAsHere: s.exists && s.data().bits === localStorage.getItem('minutes-tower.met'), story: document.getElementById('story').textContent.slice(0, 60) }; })));
+  await page.screenshot({ path: out + '/first.png' }); await f.evaluate(() => localStorage.removeItem('minutes-tower.met')); await page.reload(); f = await art(); await page.waitForTimeout(3500); console.log('second device:', await count(f), 'met'); console.log(out + '/first.png'); console.log('errors:', JSON.stringify([...new Set(errors)].slice(0, 5)));
+} catch (e) { console.log('failed', String(e.stack || e).slice(0, 700)); process.exitCode = 1; } finally { serve.kill('SIGTERM'); setTimeout(() => process.exit(), 1500); }

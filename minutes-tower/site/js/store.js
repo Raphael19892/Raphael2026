@@ -21,7 +21,7 @@ export async function remember(met, claude = window.claude) {
     const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), id = db && user ? await user.id() : null; if (!id) return;
     const doc = db.doc(`data/users/${id}/met`); let stored = null, busy = false, timer = 0;
     // Nothing is written before the stored copy has been read.
-    const push = async () => { if (busy || stored === null || met.text === stored) return; busy = true; const text = met.text; try { await doc.set({ bits: text }); stored = text; } catch { /* the browser still remembers */ } busy = false; };
+    const push = async () => { if (busy || stored === null || met.text === stored) return; busy = true; const text = met.text; let ok = false; try { await doc.set({ bits: text }); stored = text; ok = true; } catch { /* the browser still remembers */ } busy = false; if (ok && met.text !== stored) later(); };
     const later = () => { clearTimeout(timer); timer = setTimeout(push, 4000); };
     doc.onSnapshot(s => { if (!s.exists && s.metadata && s.metadata.fromCache) return; const bits = s.exists ? s.data().bits : ''; stored = typeof bits === 'string' ? bits : ''; let grew = false; try { grew = met.merge(dec(stored)); } catch { /* not ours */ } if (grew) { met.save(); met.onchange(); } if (met.text !== stored) later(); }, () => {});
     met.remote = later;

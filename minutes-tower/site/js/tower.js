@@ -171,7 +171,7 @@ export function createTower(floors, mosaic) {
     const hole = up.map((p, i) => [p[0] + (rim[i][0] - p[0]) * .45, p[1] + (rim[i][1] - p[1]) * .45]);   // the wall ends under the frame, never at its inner edge
     m.flat([[-8.01, -1], [8.01, -1], [8.01, 24.5], [-8.01, 24.5]], [hole], 0, 0);
     up.forEach((a, i) => { const j = (i + 1) % up.length; m.quad([...rim[i], .7], [...rim[j], .7], [...up[j], .7], [...a, .7], [0, 0, 1], 1); });
-    m.wall(rim, 0, .7, 1); m.wall(up, -1.6, .7, 2, -1); m.box(-6.3, 6.3, 2.3, 3.08, 0, 2.2, 3);
+    m.wall(rim, 0, .7, 1); m.wall(up, -1.6, .7, 2, -1); m.box(-6.3, 6.3, 2.36, 3.08, 0, 1.6, 3);
     const wall = new THREE.Mesh(m.geometry(h * 60, 60), wallMat); wall.frustumCulled = false; group.add(wall);
     const l = new Mesh3();
     for (const side of [-1, 1]) { let p = half(grow(o, .25), side); if (area(p) < 0) p.reverse(); l.flat(p, [], .22, side); l.flat(p, [], -.22, side, -1); l.wall(p, -.22, .22, side); }

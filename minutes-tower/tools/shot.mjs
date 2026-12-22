@@ -8,7 +8,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 for (const j of jobs) {
   const p = await b.newPage({ viewport: { width: j.w || 390, height: j.h || 760 }, deviceScaleFactor: j.s || 1.5, timezoneId: 'Asia/Jerusalem', locale: 'he-IL' });
   p.on('console', m => { if (['error', 'warning'].includes(m.type())) console.log(j.out, m.type(), m.text().slice(0, 1200)); }); p.on('pageerror', e => console.log(j.out, 'PAGEERROR', String(e.stack || e).slice(0, 800)));
-  const t0 = Date.now(); await p.goto(`http://localhost:${srv.address().port}/?still=1&${j.q}`); await p.waitForFunction(() => window.__frames >= 3, null, { timeout: 60000 }).catch(e => console.log('no frames', String(e).slice(0, 200)));
+  const t0 = Date.now(); await p.goto(`http://localhost:${srv.address().port}/?still=1&${j.q}`); await p.waitForFunction(() => window.__frames >= 3 && !document.getAnimations().some(a => a.playState === 'running'), null, { timeout: 60000 }).catch(e => console.log('no frames', String(e).slice(0, 200)));
   await p.waitForTimeout(150); await p.screenshot({ path: j.out }); console.log(j.out, Date.now() - t0, 'ms'); await p.close();
 }
 await b.close(); srv.close();

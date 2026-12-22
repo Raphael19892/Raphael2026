@@ -15,11 +15,12 @@
 </script>
 </head>
 <body data-view="far" data-state="loading">
-<canvas id="gl" tabindex="0" role="img" aria-label="מגדל עגול ומסויד קרמיקה בלב ים, וחלון אחד פתוח בו"></canvas>
+<canvas id="gl" tabindex="0" role="application" aria-label="מגדל עגול מצופה פסיפס בלב ים, וחלון אחד פתוח בו" aria-describedby="keys"></canvas>
+<p id="keys" class="sr">אנטר נכנס אל החלון הפתוח. החצים ימינה ושמאלה עוברים בין הדירות. אסקייפ חוזר אל כל המגדל.</p>
 
 <main>
   <section id="far" aria-labelledby="name">
-    <p class="time" id="farTime" aria-hidden="true"></p>
+    <p class="time" id="farTime"></p>
     <div class="about">
       <h1 id="name">מגדל הדקות</h1>
       <p id="farText">1,440 דירות, אחת לכל דקה ביממה. עכשיו פתוח רק חלון אחד.</p>
@@ -27,9 +28,12 @@
     <p id="load" role="status"><span id="loadBar"></span><span id="loadText">מדליקים את המגדלור</span></p>
   </section>
 
-  <section id="near" aria-live="polite" hidden>
-    <p id="story"></p>
-    <p id="hint"></p>
+  <section id="near" aria-labelledby="door" hidden>
+    <div aria-live="polite" aria-atomic="true">
+      <h2 id="door" class="sr"></h2>
+      <p id="story"></p>
+      <p id="hint"></p>
+    </div>
     <button type="button" id="makers" class="link"></button>
   </section>
 
@@ -43,7 +47,7 @@
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <header><h2 id="sheetTitle"></h2><button type="button" id="closeSheet">סגירה</button></header>
-  <div id="sheetBody"></div>
+  <div id="sheetBody" tabindex="0"></div>
 </dialog>
 
 <noscript><p style="position:fixed;inset:auto 16px 40vh;color:#fff;font:20px sans-serif">המגדל נבנה בדפדפן, ולכן צריך להפעיל כאן JavaScript.</p></noscript>

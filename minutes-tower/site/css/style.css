@@ -11,6 +11,7 @@
 :root.dusk{--sky-top:#4f74ab;--sky-mid:#c79cad;--sky-low:#ffb173;--sea:#6a7596}
 :root.dark{--over:#fff6e2}
 *{box-sizing:border-box;margin:0}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 html,body{height:100%;overflow:hidden;background:var(--sky-mid)}
 body{background:linear-gradient(var(--sky-top),var(--sky-mid) 40%,var(--sky-low) 68%,var(--sea) 68%);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .9s;outline:none;cursor:grab}
@@ -35,7 +36,8 @@ main::before{content:"";position:absolute;inset:-76px 0 0;z-index:-1;pointer-eve
 [data-view=near] main{background:color-mix(in srgb,var(--paper) 99.7%,transparent);padding-top:calc(12px + 14px);transition:background .6s}
 [data-view=near] main::before{inset:0 0 auto;height:12px;z-index:0;background:repeating-linear-gradient(90deg,var(--a) 0 var(--tile),var(--b) var(--tile) calc(var(--tile)*2)) center/calc(var(--tile)*2) 100%}
 [data-view=near] #far,[data-view=far] #near,[data-view=lapse] #near{display:none}
-#near{display:grid;gap:6px;color:var(--ink);max-height:46vh;overflow:auto}
+#near,#near>div{display:grid;gap:6px}
+#near{color:var(--ink);max-height:46vh;overflow:auto}
 #near[hidden]{display:none}
 #story{font:500 var(--fs,23px)/1.36 var(--serif);text-wrap:pretty;min-height:2.7em}
 #story b{font-weight:700}
@@ -44,7 +46,8 @@ main::before{content:"";position:absolute;inset:-76px 0 0;z-index:-1;pointer-eve
 .num{unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums;font-weight:700;color:var(--ink);white-space:nowrap}
 
 button{font:400 16px/1.2 var(--sans);color:inherit;background:none;border:0;min-height:44px;padding:0 10px;cursor:pointer;touch-action:manipulation}
-button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--focus,#e5a13a);outline-offset:2px;border-radius:4px}
+button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid currentColor;outline-offset:-3px;border-radius:4px}
+#sheetBody:focus-visible{outline:3px solid currentColor;outline-offset:-3px}
 .link{padding:0;text-align:start;color:var(--soft);font-size:15px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;justify-self:start}
 nav{display:grid;grid-template-columns:repeat(2,auto) 1fr auto;gap:0;margin-inline:calc(var(--pad)*-1 + 8px)}
 nav{grid-template-columns:1.28fr 1fr 1.12fr .72fr;border-top:1px solid var(--line)}
@@ -86,10 +89,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-deco
   .time{font-size:clamp(60px,7.6vw,98px)}.about h1{font-size:clamp(21px,2.3vw,29px)}.about p{font-size:clamp(16px,1.42vw,18px)}
   [data-view=near] main{top:0;width:min(440px,46vw);align-content:center;padding:28px max(40px,env(safe-area-inset-right)) 28px 32px;gap:20px}
   [data-view=near] main::before{position:absolute;inset:0 auto 0 0;height:auto;width:14px;-webkit-mask:none;mask:none;background:repeating-linear-gradient(0deg,var(--a) 0 28px,var(--b) 28px 56px)}
-  #near{gap:14px;max-height:70vh}#story{font-size:clamp(20px,2.42vw,31px)}#hint{font-size:clamp(16px,1.42vw,18px)}#hint .pair{font-size:clamp(18px,1.8vw,23px);padding-top:14px;margin-top:8px}.link{font-size:16px}
+  #near,#near>div{gap:14px}#near{max-height:70vh}#story{font-size:clamp(20px,2.42vw,31px)}#hint{font-size:clamp(16px,1.42vw,18px)}#hint .pair{font-size:clamp(18px,1.8vw,23px);padding-top:14px;margin-top:8px}.link{font-size:16px}
   nav{margin-inline:0}
 }
-@media (max-height:480px) and (orientation:landscape){[data-view=near] main{padding-block:12px;padding-left:26px;padding-right:max(18px,env(safe-area-inset-right));gap:8px}#near{gap:6px}#story{min-height:0}nav button{font-size:15px}}
+@media (max-height:480px) and (orientation:landscape){[data-view=near] main{padding-block:12px;padding-left:26px;padding-right:max(18px,env(safe-area-inset-right));gap:8px}#near,#near>div{gap:6px}#story{min-height:0}nav button{font-size:15px}}
+@media (max-width:760px) and (orientation:landscape){[data-view=near] nav{grid-template-columns:1fr 1fr}[data-view=near] nav button:nth-child(odd){border-inline-start:0}[data-view=near] nav button:nth-child(n+3){border-top:1px solid var(--line)}}   /* a small phone on its side: two rows of buttons */
 @media (max-width:374px){:root{--pad:14px}.time{font-size:54px}nav button{font-size:15px;padding:0 2px}}
 @media (max-height:600px) and (orientation:portrait){#story{--fs:20px}.time{font-size:48px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
