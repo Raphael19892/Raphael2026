@@ -1,0 +1,171 @@
+// A siman of the Shulchan Arukh: explanation, the Mechaber's text, the Rema's cloth over it, and the commentaries beside it.
+import {$, $$, BOOKS, S, calm, esc, getJ, heb, hebG, info, order, paras, rec, set, txt, wide} from './core.js';
+import {doneButton, memo, own, wire} from './mine.js';
+import {ask} from './ask.js';
+
+const icon = i => `<svg class="icon" aria-hidden="true"><use href="#i-${i}"/></svg>`;
+
+// Everything above the text, the same in the three ways of reading a siman.
+export function head(n, tab, seifim, tools = '') {
+  const x = info(n), tabs = [['sa', 'שולחן ערוך'], ['tur', 'טור ובית יוסף'], ['daf', 'צורת הדף']];
+  return `<header class="head"><h1>סימן ${hebG(n)}</h1>${tools}${x.title ? `<p class="title">${esc(x.title)}</p>` : ''}
+<p class="meta">${esc(x.topic)}${seifim ? (seifim === 1 ? ', סעיף אחד' : `, ${seifim} סעיפים`) : ''}</p></header>
+<nav class="seg" aria-label="איך לקרוא את הסימן">${tabs.map(([k, t]) => `<a href="#${n}-${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+}
+export const foot = n => `<nav class="nav" aria-label="סימנים סמוכים">${n > 1 ? `<a class="btn" href="#${n - 1}">סימן ${hebG(n - 1)}</a>` : ''}${n < 697 ? `<a class="btn main" href="#${n + 1}">סימן ${hebG(n + 1)}</a>` : ''}</nav>`;
+
+const marks = s => txt(s).replace(/\{(\d+)\}/g, (_, i) => `<button class="m" data-i="${i}" aria-label="משנה ברורה ${heb(+i)}">${heb(+i)}</button>`);
+const letters = s => s.replace(/[^א-ת]/g, '').length;
+
+function seif(segs, s, n, k) {
+  let out = '', run = '';
+  const flush = () => { if (run) out += `<p class="sa">${run}</p>`; run = ''; };
+  for (const [kind, t] of segs) {
+    if (kind === 1 && letters(t.replace(/\{\d+\}/g, '')) >= 26) {
+      flush();
+      out += `<details class="cloth" open><summary>הגהת הרמ״א</summary><p>${marks(t)}</p></details>`;
+    } else run += (run ? ' ' : '') + (kind ? `<span class="${kind === 1 ? 'r' : 'x'}">${marks(t)}</span>` : marks(t));
+  }
+  flush();
+  const c = Object.values(k).reduce((a, v) => a + v[s - 1], 0);
+  return `<section class="seif" id="s-${s}" data-s="${s}"><h3 class="no"><a href="#${n}-${s}" aria-label="סעיף ${heb(s)}">${heb(s)}</a></h3>${out}
+${c ? `<button class="more" data-more="${s}">מפרשים לסעיף ${hebG(s)}</button>` : ''}</section>`;
+}
+
+const link = (n, s) => s ? ` <a class="to" href="#${n}-${s}">סעיף ${hebG(s)}</a>` : '';
+function biur(b, n) {
+  if (!b) return '';
+  const side = {s: b.d?.length && S.who !== 'a', a: b.d?.length && S.who !== 's'};
+  return `<section class="biur" aria-labelledby="biur-h"><h2 id="biur-h">ביאור הסימן</h2><p class="sum">${esc(b.t)}</p>
+${b.r?.length ? `<ul class="rules">${b.r.map(([t, s]) => `<li>${esc(t)}${link(n, s)}</li>`).join('')}</ul>` : ''}
+${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => `<div class="diff"><h3>${esc(t)}${link(n, s)}</h3>
+<p data-side="s"${side.s ? '' : ' class="dim"'}><b>ספרדים</b> ${esc(x)}</p><p data-side="a"${side.a ? '' : ' class="dim"'}><b>אשכנזים</b> ${esc(y)}</p></div>`).join('')}` : ''}
+<p class="fine">הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+}
+
+let clear = null;
+export async function siman(el, n, {at = 0, book = '', i = 0} = {}) {
+  clear?.();
+  const [r, b, extra] = await Promise.all([rec('sa', n), rec('biur', n).catch(() => null), getJ('data/extra.json').catch(() => ({lessons: {}}))]);
+  if (!el.isConnected || el.dataset.job !== String(n)) return;
+  const L = extra.lessons[n] || [], hasRema = r.s.some(s => s.some(([k]) => k === 1));
+  el.className = 'study';
+  el.innerHTML = `<article class="wrap1">${head(n, 'sa', r.s.length, own(n))}${memo(n)}
+${biur(b, n)}${hasRema ? `<div class="over"><button class="btn" id="lift" aria-pressed="false">להרים את המפה</button></div>` : ''}<div class="seifim" id="text">${r.s.map((s, i) => seif(s, i + 1, n, r.k)).join('')}</div>
+<section id="ask"></section>
+${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul>${L.map(([i, t, w]) => `<li><a href="https://www.youtube.com/watch?v=${encodeURIComponent(i)}">${esc(t)}<span>${esc(w)}</span></a></li>`).join('')}</ul></section>` : ''}
+<div class="end">${doneButton(n)}</div>${foot(n)}</article>
+<dialog id="notes" aria-labelledby="notes-h"><div class="nh"><button data-go="-1" aria-label="הסעיף הקודם">${icon('prev')}</button><h2 id="notes-h" tabindex="-1"></h2><button data-go="1" aria-label="הסעיף הבא">${icon('next')}</button><button class="x2" aria-label="סגירה">${icon('x')}</button></div><div class="books" role="tablist" aria-label="המפרשים"></div><div class="nb" role="tabpanel" tabindex="0"></div></dialog>`;
+  wire(el, n);
+  ask($('#ask', el), n, r, b);
+  cloth(el);
+  clear = notes(el, n, r, at, book, i);
+  if (at) {
+    const t = $('#s-' + at, el);
+    if (t) { t.classList.add('on'); t.scrollIntoView({block: 'start'}); }
+  } else scrollTo(0, 0);
+}
+
+// Lifting the cloth leaves the Mechaber's table bare. Sephardim start with it folded at each gloss.
+function cloth(el) {
+  const all = $$('.cloth', el), text = $('#text', el), b = $('#lift', el);
+  if (!b) return;
+  const lay = on => {
+    all.forEach(d => { d.open = on; });
+    text.classList.toggle('lifted', !on);
+    b.setAttribute('aria-pressed', !on);
+    b.textContent = on ? 'להרים את המפה' : 'לפרוס את המפה';
+  };
+  b.title = 'הסתרה או הצגה של הגהות הרמ״א';
+  b.onclick = () => lay(b.getAttribute('aria-pressed') === 'true');
+  if (S.who === 's') lay(false);
+}
+
+// The commentary panel. On a wide screen it stays beside the text and follows the seif being read.
+function notes(el, n, r, at, first, note) {
+  const box = $('#notes', el), tabs = $('.books', box), body = $('.nb', box), last = r.s.length;
+  let s = at || 1, book = first || (BOOKS[S.book] ? S.book : order()[0]), job = 0, from = null;
+  const count = k => BOOKS[k].whole ? null : r.k[k][s - 1];
+
+  async function draw(note) {
+    const my = ++job, whole = BOOKS[book].whole;
+    $('#notes-h', box).textContent = whole ? `${BOOKS[book].name}, סימן ${hebG(n)}` : `סעיף ${hebG(s)}`;
+    $$('[data-go]', box).forEach(b => { const t = s + +b.dataset.go; b.disabled = whole || t < 1 || t > last; });
+    tabs.innerHTML = order().map(k => { const c = count(k); return `<button role="tab" data-b="${k}" data-side="${BOOKS[k].side}" aria-selected="${k === book}" tabindex="${k === book ? 0 : -1}">${BOOKS[k].name}${c == null ? '' : ` <span>${c}</span>`}</button>`; }).join('');
+    body.dataset.side = BOOKS[book].side;
+    const t = $('[aria-selected=true]', tabs);
+    tabs.scrollLeft += t.getBoundingClientRect().left + t.offsetWidth / 2 - tabs.getBoundingClientRect().left - tabs.offsetWidth / 2;
+    let html;
+    try { html = await content(book, n, s, r); }
+    catch { if (my === job) { body.innerHTML = `<p>${BOOKS[book].name} לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>`; $('.btn', body).onclick = () => draw(note); } return; }
+    if (my !== job) return;
+    body.innerHTML = html || `<p class="soft">אין ${BOOKS[book].name} על ${whole ? 'הסימן הזה' : 'הסעיף הזה'}.</p>`;
+    body.scrollTop = 0;
+    const e = note && $(`[data-i="${note}"]`, body);
+    if (e) { e.classList.add('on'); body.scrollTop = e.offsetTop - body.offsetTop - 12; }
+  }
+  const show = (seif, note) => {
+    s = seif;
+    if (!box.open) { from = document.activeElement; wide.matches ? box.show() : box.showModal(); }
+    draw(note);
+  };
+  const close = () => { if (box.open) box.close(); };
+  tabs.onclick = e => { const b = e.target.closest('[data-b]'); if (b) { book = b.dataset.b; set({book}); draw(); $('[aria-selected=true]', tabs).focus(); } };
+  tabs.onkeydown = e => {
+    const d = {ArrowLeft: 1, ArrowRight: -1}[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const o = order(), i = (o.indexOf(book) + d + o.length) % o.length;
+    book = o[i]; set({book}); draw(); $('[aria-selected=true]', tabs).focus();
+  };
+  $$('[data-go]', box).forEach(b => { b.onclick = () => { s += +b.dataset.go; draw(); if (wide.matches) $('#s-' + s, el).scrollIntoView({behavior: calm.matches ? 'auto' : 'smooth'}); }; });
+  $('.x2', box).onclick = close;
+  box.onclick = e => { if (e.target === box && !wide.matches) close(); };
+  box.onclose = () => { from?.focus?.({preventScroll: true}); };
+  el.onclick = e => {
+    const m = e.target.closest('.m'), a = e.target.closest('[data-more]');
+    if (m) { book = 'mb'; show(+m.closest('.seif').dataset.s, m.dataset.i); }
+    if (a) show(+a.dataset.more);
+  };
+
+  // follow the reader on a wide screen
+  const seen = new IntersectionObserver(es => {
+    if (!wide.matches) return;
+    const e = es.filter(x => x.isIntersecting)[0];
+    if (e && +e.target.dataset.s !== s && !BOOKS[book].whole) { s = +e.target.dataset.s; draw(); }
+  }, {rootMargin: '-25% 0px -65% 0px'});
+  $$('.seif', el).forEach(e => seen.observe(e));
+  const fit = () => { close(); if (wide.matches) { box.show(); draw(); } };
+  wide.addEventListener('change', fit);
+  if (wide.matches) { box.show(); draw(note); } else if (first) show(s, note);
+  document.activeElement?.blur?.();
+  return () => { seen.disconnect(); wide.removeEventListener('change', fit); };
+}
+
+const block = (lab, q, t, i) => `<div class="note" data-i="${i}">${paras((q ? '\u0001' + q + '\u0002 ' : '') + t).replace('\u0001', '<b>').replace('\u0002', '.</b>').replace('<p>', `<p><span class="lab">${lab}</span> `)}</div>`;
+
+async function content(book, n, s, r) {
+  if (book === 'bi') return benIshChai(n);
+  const x = await rec(book, n);
+  if (book === 'ah') return x.c.map(([, , t], i) => block(heb(i + 1), '', t, i + 1)).join('');
+  let h = s === 1 && x.p ? `<div class="note">${x.p.map(p => `<p>${txt(p)}</p>`).join('')}</div>` : '';
+  x.c.forEach(([a, q, t, no], i) => { if (a === s && (q || t)) h += block(heb(no || i + 1), q, t, i + 1); });
+  if (x.x && s === r.s.length) h += `<h3>משנת סופרים</h3><div class="note">${x.x.map(p => `<p>${txt(p)}</p>`).join('')}</div>`;
+  if (book === 'kh' && x.ky && h) h = `<p class="soft">בסימן זה מובא גם קול יעקב, ספרו של בעל כף החיים על הלכות סת״ם.</p>` + h;
+  return h;
+}
+
+export const YEAR = {1: 'שנה ראשונה', 2: 'שנה שנייה'};
+async function benIshChai(n) {
+  const map = (await getJ('data/bi/map.json'))[n];
+  if (!map) return '';
+  const units = await Promise.all(map.map(([u]) => getJ(`data/bi/${u / 5 | 0}.json`)));
+  let h = '', by = null;
+  map.forEach(([u, l, s], i) => {
+    const x = units[i][u % 5];
+    if (!s && by !== 0) h += `<h3>קטעים נוספים באותו נושא</h3>`;
+    by = s;
+    h += `<div class="note"><p class="soft"><a href="#bic-${u}-${l}">${YEAR[x.y]}, ${esc(x.p)}, אות ${hebG(l)}</a></p>${x.s[l - 1].map(paras).join('')}</div>`;
+  });
+  return h;
+}

@@ -49,7 +49,7 @@ for n, r in sa.items():
 for k in ('mb', 'bh', 'kh', 'ma', 'tz', 'ah'):
     for n, r in B[k].items():
         last = 0
-        for i, (s, q, t) in enumerate(r['c']):
+        for i, (s, q, t, *_) in enumerate(r['c']):
             if k != 'ah' and not 1 <= s <= count[n]:
                 bad[k + ' seif range'].append((n, i + 1, s, count[n]))
             if s < last and k in ('bh', 'kh', 'ah'):
@@ -76,10 +76,10 @@ if RAW:
         T = pick(J(f)['text']) if not isinstance(J(f)['text'], list) else J(f)['text']
         for n, r in B[k].items():
             a = len(flat(T[n - 1])) if n <= len(T) else 0
-            b = sum(len(let(q + t)) for _, q, t in r['c']) + sum(len(let(x)) for x in r.get('p', []) + r.get('x', []))
+            b = sum(len(let(q + t)) for _, q, t, *_ in r['c']) + sum(len(let(x)) for x in r.get('p', []) + r.get('x', []))
             if b < .93 * a - 40:
                 bad[k + ' text lost'].append((n, a, b))
-        print(k, 'letters', sum(sum(len(let(q + t)) for _, q, t in r['c']) for r in B[k].values()))
+        print(k, 'letters', sum(sum(len(let(q + t)) for _, q, t, *_ in r['c']) for r in B[k].values()))
 for k, v in bad.items():
     print(k, len(v), v[:12])
 print({'bad': sum(map(len, bad.values()))})

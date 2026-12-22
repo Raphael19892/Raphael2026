@@ -3,10 +3,12 @@
     python3 -I books.py [raw directory]
 
 One JSON file per ten simanim and book, one record per line:
-  sa/<k>.json   {n, t: heading, s: [[[kind, text], ...], ...]}   kind 0 Mechaber, 1 Rema, 2 neutral gloss;
-                "{7}" inside a text marks the word that Mishnah Berurah note 7 is on
-  mb bh kh ma tz/<k>.json   {n, c: [[seif, quote, text], ...], p?: [preface], x?: [appendix]}   seif counted from 1
+  sa/<k>.json   {n, t: heading, s: [[[kind, text], ...], ...], k: {book: [notes on each seif]}}
+                kind 0 Mechaber, 1 Rema, 2 neutral gloss; "{7}" marks the word that Mishnah Berurah note 7 is on
+  mb bh kh ma tz/<k>.json   {n, c: [[seif, quote, text, number?], ...], p?: [preface], x?: [appendix]}
+                              seif from 1; the note's number is its place in the list unless given
   ah/<k>.json   {n, c: [[0, '', text], ...]}   Arukh HaShulchan has its own division into paragraphs
+  cloth.json    [siman, seifim, percent of its text that is the Rema's, letters]
   bi/<k>.json   Ben Ish Chai by weekly portion; bi/index.json lists the portions, bi/map.json links simanim to them
 """
 import collections, html, json, math, os, re, sys
@@ -55,8 +57,8 @@ FIX = {
     (244, 1): ('ועכו"ם שהכניס צאן של ישראל לדיר שדהו', '<small>(%s)</small>'),
     (298, 5): ('ואין מברכין על אור של ע"א', '<small>%s</small>'),
     (355, 4): ('הגה וכל שכן אם יבשו המים אע"פ שהיו שם עמוקים עשרה (מרדכי)', '<small>%s</small>'),
+    (360, 3): ("וכשכותלי קטנה מופלגים ג' טפחים מכותלי אורך הגדולה דאז אוסרת הגדולה על הקטנה", '<small>%s</small>'),
     (402, 1): ('ואם המים מושכי\' אין צריך שום תיקון שאינם קונים שביתה והרי הם כרגלי הממלא', '</small>%s<small>'),
-    (694, 2): ('אבל העני יכול לעשות בו מה שירצה', '</small>%s<small>'),
 }
 MARK = re.compile(r'<i[^>]*?commentator="?(?P<who>[A-Za-z\' ]+)"?[^>]*>\s*(?:</i>)?')
 # Small type that takes no side: explanations of words, cross-references and bare sources. The rest is the Rema's.
@@ -320,7 +322,7 @@ def kaf_hachaim(count):
     recs = []
     for n in range(1, N + 1):
         out, cur, ptr = [], 1, []
-        for p in T[n - 1]:
+        for i, p in enumerate(T[n - 1], 1):
             if not p:
                 continue
             m = re.search(r'Kol Yaakov, Orach Chayim (\d+):(\d+)', p[0])
@@ -336,7 +338,7 @@ def kaf_hachaim(count):
                 if cur <= v <= count[n - 1]:
                     cur = v
                 q = q[s.end():]
-            out.append([cur, q.strip(' .'), t])
+            out.append([cur, q.strip(' .'), t, i])
         if ptr:  # tefillin, Torah scroll and megillah writing: the author's separate book, Kol Yaakov
             ky = []
             for i, p in enumerate(KY[n - 1]):
@@ -347,12 +349,13 @@ def kaf_hachaim(count):
                 q, t = (tidy(b[1]), tidy(b[2])) if b else ('', tidy(x))
                 q = re.sub(r"^\[?סעיף\s+[א-ת\"'׳״]+\]?\s*", '', q)
                 if let(q + t):
-                    ky.append([min(s, count[n - 1]), q.strip(' .'), t])
+                    ky.append([min(s, count[n - 1]), q.strip(' .'), t, i + 1])
             out = ky + out
             out.sort(key=lambda c: c[0])
-            recs.append({'n': n, 'c': out, 'ky': 1})
-        else:
-            recs.append({'n': n, 'c': out})
+        for i, c in enumerate(out, 1):  # keep the printed number only where it is not the place in the list
+            if c[3] == i:
+                c.pop()
+        recs.append({'n': n, 'c': out, 'ky': 1} if ptr else {'n': n, 'c': out})
     return recs
 
 
@@ -415,7 +418,7 @@ def ben_ish_chai(sa, kh, mb):
     links, stat = collections.defaultdict(dict), collections.Counter()
     for r in kh:
         n, last = r['n'], None
-        for s, q, t in r['c']:
+        for s, q, t, *_ in r['c']:
             for m in cite.finditer(q + ' ' + t):
                 stat['cited'] += 1
                 L = letter.match(m['rest'])
@@ -510,16 +513,19 @@ def by_topic(units, links, sa, mb):
 def main():
     sa, where = shulchan_arukh()
     count = [len(r['s']) for r in sa]
-    kh = kaf_hachaim(count)
+    books = {'mb': mishnah_berurah(where), 'bh': biur_halacha(), 'kh': kaf_hachaim(count),
+             'ma': simple('ma', 'Magen Avraham', where), 'tz': simple('taz', 'Turei Zahav', where), 'ah': arukh_hashulchan()}
+    for k, recs in books.items():
+        write(k, recs)
+    cloth = []
+    for i, r in enumerate(sa):
+        # how many notes each book has on each seif, and how much of the siman is the Rema's
+        r['k'] = {k: [sum(1 for c in books[k][i]['c'] if c[0] == j) for j in range(1, count[i] + 1)] for k in ('mb', 'bh', 'kh', 'ma', 'tz')}
+        size = [sum(len(let(t)) for s in r['s'] for kind, t in s if kind == k) for k in (0, 1)]
+        cloth.append([r['n'], count[i], round(100 * size[1] / sum(size)), sum(size)])
     write('sa', sa)
-    mb = mishnah_berurah(where)
-    write('mb', mb)
-    write('bh', biur_halacha())
-    write('kh', kh)
-    write('ma', simple('ma', 'Magen Avraham', where))
-    write('tz', simple('taz', 'Turei Zahav', where))
-    write('ah', arukh_hashulchan())
-    units, index, table = ben_ish_chai(sa, kh, mb)
+    open(OUT + '/cloth.json', 'w').write('[\n' + ',\n'.join(map(json.dumps, cloth)) + '\n]\n')
+    units, index, table = ben_ish_chai(sa, books['kh'], books['mb'])
     write('bi', units, 5)
     json.dump(index, open(OUT + '/bi/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     json.dump(table, open(OUT + '/bi/map.json', 'w'), separators=(',', ':'))

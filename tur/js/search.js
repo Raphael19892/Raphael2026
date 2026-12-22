@@ -1,0 +1,139 @@
+// Search in all the books. Every word has its own index file (tools/search.py); a result's text is loaded when it is shown.
+import {$, $$, BOOKS, IX, S, esc, getJ, heb, hebG, highlight, info, rec, say, txt} from './core.js';
+
+const NAME = {sa: 'שולחן ערוך', rm: 'הגהות הרמ״א', biur: 'הביאור', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.name])), tur: 'טור', by: 'בית יוסף', bach: 'בית חדש'};
+const SIDE = {sa: 's', rm: 'a', by: 's', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.side]))};
+const PRE = 'ושהבלמכד', DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', FEW = 3, PAGE = 20;
+const IDEAS = ['נר חנוכה', 'ספק ברכות', 'תפילין בחול המועד', 'קטניות בפסח', 'משיב הרוח'];
+
+const clean = w => w.replace(/["'״׳]/g, '');
+const bare = w => w[0] + w.slice(1).replace(/[וי]/g, '');
+function shard(w) {
+  while (w.length > 2 && PRE.includes(w[0])) w = w.slice(1);
+  let h = 0;
+  for (const c of bare(w)) h = (h * 31 + c.charCodeAt(0)) % 1000003;
+  return h % 128;
+}
+// q is found in w when w is q with prefix letters before it; longer words may also differ by vav and yod.
+function same(q, w) {
+  const b = bare(q);
+  for (let t = w; t.length >= q.length - 2 && t.length > 1; t = t.slice(1)) {
+    if (t === q || (Math.max(t.length, q.length) > 4 && Math.abs(t.length - q.length) < 3 && bare(t) === b)) return true;
+    if (!PRE.includes(t[0])) return false;
+  }
+  return false;
+}
+function unpack(s, add) {
+  let id = -1, v = 0, sh = 0;
+  for (const c of s) {
+    const d = DIGITS.indexOf(c);
+    v |= (d & 31) << sh; sh += 5;
+    if (d < 32) { id += v + 1; add(id); v = sh = 0; }
+  }
+}
+// -> {book: [[siman, place], ...]} for the documents that hold every word
+async function lookup(ws) {
+  const [docs, ...files] = await Promise.all(['data/find/docs.json', ...ws.map(w => `data/find/${shard(w)}.json`)].map(getJ));
+  const total = Object.values(docs).flat().reduce((a, b) => a + b, 0), seen = new Uint8Array(total);
+  let need = 0;
+  ws.forEach((q, i) => {
+    const forms = Object.keys(files[i]).filter(w => same(q, w));
+    if (forms.some(w => files[i][w] === 0)) return; // too common to narrow the search
+    need |= 1 << i;
+    forms.forEach(w => unpack(files[i][w], id => { seen[id] |= 1 << i; }));
+  });
+  if (!need) return null;
+  const out = {};
+  let id = 0;
+  for (const b in docs) docs[b].forEach((c, n) => { for (let k = 0; k < c; k++, id++) if (seen[id] === need) (out[b] ??= []).push([n, k]); });
+  return out;
+}
+
+// The text of a result, its place in words and its address.
+async function fetchHit(b, n, k) {
+  if (b === 'bi') { const x = (await getJ(`data/bi/${n / 5 | 0}.json`))[n % 5]; return {t: x.s[k].join(' '), at: `פרשת ${x.p}, אות ${hebG(k + 1)}`, to: `bic-${n}-${k + 1}`}; }
+  const at = `סימן ${hebG(n)}`;
+  if (b === 'sa' || b === 'rm') { const x = await rec('sa', n); return {t: x.s[k].filter(([kind]) => kind === (b === 'rm' ? 1 : 0)).map(s => s[1]).join(' ').replace(/\{\d+\}/g, ''), at: `${at}, סעיף ${hebG(k + 1)}`, to: `${n}-${k + 1}`}; }
+  if (b === 'biur') { const x = await rec('biur', n); return {t: [x.t, ...(x.r || []).map(r => r[0]), ...(x.d || []).map(d => `${d[0]}: ${d[2]} ${d[3]}`)].join(' '), at, to: `${n}-sa`}; }
+  if (['tur', 'by', 'bach'].includes(b)) { const x = await rec('tur', n); return {t: x[b][k].map(r => r[0]).join(''), at, to: `${n}-${b}-${k + 1}`}; }
+  const [s, q, t, no] = (await rec(b, n)).c[k];
+  return {t: q + ' ' + t, at: s ? `${at}, סעיף ${hebG(s)}, אות ${hebG(no || k + 1)}` : `${at}, אות ${hebG(k + 1)}`, to: `${n}${s ? '-' + s : ''}-${b}-${k + 1}`};
+}
+function snippet(t, hit) {
+  let i = 0;
+  for (const m of t.matchAll(/[א-ת][א-ת"'״׳]*/g)) if (hit(clean(m[0]))) { i = m.index; break; }
+  let a = Math.max(0, i - 70), z = Math.min(t.length, i + 190);
+  if (a) a = t.indexOf(' ', a) + 1;
+  if (z < t.length) z = Math.max(i, t.lastIndexOf(' ', z));
+  return (a ? '… ' : '') + txt(t.slice(a, z)) + (z < t.length ? ' …' : '');
+}
+
+let q = '', only = '', run = 0;
+try { q = sessionStorage.getItem('shulchan-q') || ''; } catch {}
+export async function find(el) {
+  el.innerHTML = `<div class="wrap1 plain"><h1>חיפוש</h1><form role="search"><label class="sr" for="fq">מה לחפש</label><input id="fq" type="search" autocomplete="off" enterkeyhint="search" placeholder="מילה, כמה מילים או מספר סימן"><button class="btn main">לחפש</button></form>
+<div class="res" aria-live="polite"></div></div>`;
+  const f = $('form', el), box = $('#fq', el);
+  let timer;
+  const start = async () => {
+    clearTimeout(timer);
+    if (box.value.trim() !== q) only = '';
+    q = box.value.trim();
+    try { sessionStorage.setItem('shulchan-q', q); } catch {}
+    await search(el);
+  };
+  box.value = q;
+  box.oninput = () => { clearTimeout(timer); timer = setTimeout(start, 450); };
+  f.onsubmit = e => { e.preventDefault(); start(); };
+  await search(el);
+  if (!q) box.focus({preventScroll: true});
+}
+async function search(el) {
+  const my = ++run, out = $('.res', el), ws = [...new Set((q.match(/[א-ת][א-ת"'״׳]*/g) || []).map(clean).filter(w => w.length > 1))].slice(0, 7);
+  const word = clean(q), num = IX.filter(x => String(x.n) === word || heb(x.n) === word);
+  if (!q) {
+    highlight(null);
+    out.innerHTML = `<p class="soft">החיפוש עובר על השולחן ערוך והרמ״א, הטור, בית יוסף ובית חדש וכל המפרשים. מילה נמצאת גם עם אותיות השימוש שלפניה, וגם בכתיב מלא או חסר.</p><div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>`;
+    out.onclick = e => { if (e.target.matches('.ideas .btn')) { $('#fq', el).value = e.target.textContent; $('form', el).requestSubmit(); } };
+    return;
+  }
+  const hit = w => ws.some(x => same(x, w));
+  highlight(ws.length ? hit : null);
+  const named = [...num, ...(ws.length ? IX.filter(x => { const t = (x.title + ' ' + x.topic).match(/[א-ת][א-ת"'״׳]*/g)?.map(clean) || []; return !num.includes(x) && ws.every(w => t.some(v => same(w, v))); }) : [])];
+  let r = {};
+  if (ws.length) {
+    const slow = setTimeout(() => { if (my === run) out.innerHTML = '<p class="soft">מחפש…</p>'; }, 300);
+    try { r = await lookup(ws); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
+    if (my !== run || !el.isConnected) return;
+  }
+  const books = r ? ['biur', 'sa', 'rm', 'mb', 'kh', 'bh', 'bi', 'ma', 'tz', 'ah', 'tur', 'by', 'bach'].filter(b => r[b]) : [], sum = books.reduce((a, b) => a + r[b].length, 0);
+  if (!books.includes(only)) only = '';
+  const titles = `<section class="hits"><h2>סימנים</h2><ul class="links">${named.slice(0, 5).map(x => `<li><a href="#${x.n}"><b>${hebG(x.n)}</b><span>${txt(x.title || x.topic)}</span></a></li>`).join('')}</ul>${named.length > 5 ? `<details class="open"><summary>עוד ${named.length - 5} סימנים</summary><ul class="links">${named.slice(5, 60).map(x => `<li><a href="#${x.n}"><b>${hebG(x.n)}</b><span>${txt(x.title || x.topic)}</span></a></li>`).join('')}</ul></details>` : ''}</section>`;
+  if (!sum) {
+    out.innerHTML = (named.length ? titles : '') + (r ? (named.length ? '' : `<p>לא נמצא ״${esc(q)}״. נסו מילה אחת, או כתיב אחר.</p>`) : '<p>המילים האלה נמצאות כמעט בכל סימן. הוסיפו מילה.</p>');
+    return;
+  }
+  out.innerHTML = `<p class="soft count">${sum === 1 ? 'תוצאה אחת' : sum.toLocaleString('he') + ' תוצאות'}${ws.length > 1 ? ', שבהן כל המילים יחד' : ''}</p>
+<div class="chips books-row" role="group" aria-label="באיזה ספר">${[['', 'הכול', sum], ...books.map(b => [b, NAME[b], r[b].length])].map(([b, t, c]) => `<button data-b="${b}" aria-pressed="${b === only}">${SIDE[b] ? `<i class="side" data-side="${SIDE[b]}"></i>` : ''}${t} <span>${c.toLocaleString('he')}</span></button>`).join('')}</div>
+${named.length && !only ? titles : ''}${(only ? [only] : books).map(b => `<section class="hits" data-b="${b}"><h2>${NAME[b]}</h2><ul></ul></section>`).join('')}`;
+  out.onclick = e => {
+    const c = e.target.closest('[data-b]:is(button)'), a = e.target.closest('.hits ul a');
+    if (c) { only = c.dataset.b; search(el).then(() => $(`.chips [data-b="${only}"]`, el)?.focus()); if (c.matches('.all')) scrollTo(0, 0); }
+    if (a) highlight(hit, true);
+  };
+  const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); fill(e.target); } }), {rootMargin: '400px'});
+  $$('.hits[data-b]', out).forEach(s => seen.observe(s));
+  async function fill(sec, from = 0) {
+    const b = sec.dataset.b, list = r[b], part = list.slice(from, from + (only ? PAGE : FEW));
+    $('.btn', sec)?.remove();
+    try {
+      const rows = await Promise.all(part.map(([n, k]) => fetchHit(b, n, k)));
+      if (my !== run) return;
+      $('ul', sec).insertAdjacentHTML('beforeend', rows.map(x => `<li><a href="#${x.to}"><b>${x.at}</b><span>${snippet(x.t, hit)}</span></a></li>`).join(''));
+    } catch { if (my === run) sec.insertAdjacentHTML('beforeend', '<p>לא נטען. בדקו את החיבור.</p>'); return; }
+    const left = list.length - from - part.length;
+    if (left <= 0) return;
+    sec.insertAdjacentHTML('beforeend', only ? `<button class="btn">עוד ${Math.min(left, PAGE)} תוצאות</button>` : `<button class="btn all" data-b="${b}">כל ${list.length.toLocaleString('he')} התוצאות מתוך ${NAME[b]}</button>`);
+    if (only) $('.btn', sec).onclick = async () => { const last = $$('li', sec).length; await fill(sec, from + part.length); $$('li a', sec)[last]?.focus(); };
+  }
+}
