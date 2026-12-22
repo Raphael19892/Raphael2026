@@ -49,7 +49,7 @@ const S = {
 };
 const sec = () => performance.now() / 1000;
 const half = i => { const h = words.get(i); return h ? { g: h.g, age: h.age, mood: h.mood, wear: h.wear, prop: h.prop } : { g: i % 2 ? 'f' : 'm', age: 'adult', mood: 'calm', wear: '', prop: '' }; };
-async function furnish(i) { await words.hour(Math.floor(i / 60)).catch(() => {}); if (S.open !== i) return; room.show(i, half(i), Math.min(2.6, 1.5 * Math.min(2, devicePixelRatio))); U.uCur.value = i; }
+async function furnish(i) { await words.hour(Math.floor(i / 60)).catch(() => {}); if (S.open !== i || S.lapse) return; room.show(i, half(i), Math.min(2.6, 1.5 * Math.min(2, devicePixelRatio))); U.uCur.value = i; }
 const metGlow = i => met.has(i) ? .42 : 0;
 for (const i of met.list()) tower.setGlow(i, metGlow(i));
 
@@ -70,7 +70,7 @@ S.dpr = Math.min(2, devicePixelRatio || 1); addEventListener('resize', layout);
 function setView(v) { if (body.dataset.view !== v) { body.dataset.view = v; $('near').hidden = v !== 'near'; $('goto').textContent = v === 'near' ? 'כל המגדל' : v === 'lapse' ? 'עצירה' : 'אל החלון'; $('lapse').hidden = v === 'lapse'; canvas.setAttribute('aria-label', v === 'near' ? 'חלון בקיר המגדל' : 'מגדל עגול מצופה פסיפס בלב ים, וחלון אחד פתוח בו'); } }
 function paint(i) { words.paint(document.documentElement.style, Math.floor(i / 60), U.uNight.value > .45); }
 async function tell(i) {                                   // fill the close view with whatever apartment i has to say
-  const open = i === S.open && !S.change; S.shown = i; await words.tell(i, open || (i === S.open), { story: $('story'), hint: $('hint'), makers: $('makers') }, S.now.minute); if (S.shown !== i) return; $('goto').textContent = S.away ? 'חזרה לעכשיו' : 'כל המגדל'; paint(i); layout();
+  const open = i === S.open && !S.change; S.shown = i; const said = await words.tell(i, open || (i === S.open), { story: $('story'), hint: $('hint'), makers: $('makers') }, S.now.minute); if (!said || S.shown !== i || S.mode !== 'near') return; $('goto').textContent = S.away ? 'חזרה לעכשיו' : 'כל המגדל'; paint(i); layout();
 }
 
 /* ---------- moving about ---------- */
@@ -78,7 +78,7 @@ function flyTo(z, ms) { S.zoomFrom = S.zoom; S.zoomTo = z; S.zoomAt = sec(); S.z
 function goNear(i, ms = 2600) {
   if (S.lapse) stopLapse(); const a = mod(i - S.pos - S.spin / 6 + 30, 60) - 30; S.turn = { from: S.pos * 6 + S.spin, by: a * 6, at: sec(), ms: calm ? 1 : ms * .8 }; S.pos = i; S.posTo = null; S.spin = 0; S.away = i !== S.open; S.idle = sec(); S.mode = 'near'; setView('near'); tell(i); flyTo(1, ms);
 }
-function goFar(ms = 2300) { S.mode = 'far'; S.away = false; setView('far'); flyTo(0, ms); S.turn = null; if (S.pos !== S.open) { const a = mod(S.open - S.pos + 30, 60) - 30; S.turn = { from: S.pos * 6, by: a * 6, at: sec(), ms: calm ? 1 : ms }; S.pos = S.open; } }
+function goFar(ms = 2300) { S.mode = 'far'; S.away = false; S.posTo = null; setView('far'); flyTo(0, ms); S.turn = null; if (S.pos !== S.open) { const a = mod(S.open - S.pos + 30, 60) - 30; S.turn = { from: S.pos * 6, by: a * 6, at: sec(), ms: calm ? 1 : ms }; S.pos = S.open; } }
 function backToNow() { S.away = false; S.vel = 0; slideTo(S.open); tell(S.open); }
 function slideTo(i, ms) { if (Math.abs(i - S.pos) > 12) { const j = i; S.pos = j - Math.sign(j - S.pos) * 6; } S.posFrom = S.pos; S.posTo = i; S.posAt = sec(); S.posMs = calm ? 1 : ms || clamp(500 + Math.abs(i - S.pos) * 220, 500, 1700); }
 
@@ -95,7 +95,7 @@ function minuteChanged(m) {
 }
 
 /* a day in a minute */
-function startLapse() { S.lapse = { from: S.now.minute, at: sec() }; const d = new Date(); clock.lapse = { from: +d, start: performance.now(), ms: 60000 }; S.trail = new Map(); S.mode = 'far'; S.away = false; S.turn = null; flyTo(0, 1600); setView('lapse'); $('farText').textContent = 'יממה שלמה בדקה אחת. האור עובר בכל 1,440 הדירות.'; room.group.visible = false; U.uCur.value = -99; }
+function startLapse() { if (S.change) { tower.setOpen(S.change.old, 0); tower.setGlow(S.change.old, metGlow(S.change.old)); S.change = null; } S.posTo = null; S.lapse = { from: S.now.minute, at: sec() }; const d = new Date(); clock.lapse = { from: +d, start: performance.now(), ms: 60000 }; S.trail = new Map(); S.mode = 'far'; S.away = false; S.turn = null; flyTo(0, 1600); setView('lapse'); $('farText').textContent = 'יממה שלמה בדקה אחת. האור עובר בכל 1,440 הדירות.'; room.group.visible = false; U.uCur.value = -99; }
 function stopLapse() { if (!S.lapse) return; clock.lapse = null; S.lapse = null; for (const i of S.trail.keys()) { tower.setGlow(i, metGlow(i)); tower.setOpen(i, 0); } S.now = clock.read(); S.open = S.now.minute; S.pos = S.open; S.spin = 0; S.change = null; furnish(S.open); setView('far'); $('farText').textContent = words.intro; $('farTime').textContent = hhmm(S.open); }
 
 /* one door to either side */
@@ -107,7 +107,7 @@ canvas.addEventListener('pointerdown', e => { if (body.dataset.state !== 'ready'
 canvas.addEventListener('pointermove', e => { const d = S.drag; if (!d || !ptr.has(e.pointerId)) return; const dx = e.clientX - d.last, t = sec(); if (Math.abs(e.clientX - d.x0) > 7 || Math.abs(e.clientY - d.y0) > 12) d.moved = true; if (!d.moved) return; d.last = e.clientX; S.idle = t; S.knows = true;
   if (S.mode === 'near' && S.zoom > .9) { const di = dx / (view.pxPerTile * 16); S.posTo = null; const before = Math.round(S.pos); S.pos = clamp(S.pos + di, 0, N - 1); S.vel = .7 * S.vel + .3 * di / Math.max(.008, t - d.lt); const after = Math.round(S.pos); if (after !== before) { S.away = after !== S.open; sound.pluck(after); tell(after); } }
   else if (S.mode === 'far') { S.spin += dx * .32; S.turn = null; S.vel = .7 * S.vel + .3 * dx * .32 / Math.max(.008, t - d.lt); } d.lt = t; });
-const up = e => { ptr.delete(e.pointerId); const d = S.drag; if (!d) return; S.drag = null; S.idle = sec(); if (d.moved) { if (S.mode === 'near') { const to = clamp(Math.round(S.pos + S.vel * .18), 0, N - 1); slideTo(to, 420); if (to !== S.shown) { S.away = to !== S.open; tell(to); } } return; }
+const up = e => { ptr.delete(e.pointerId); const d = S.drag; if (!d) return; S.drag = null; S.idle = sec(); if (S.idle - d.lt > .08) S.vel = 0; if (d.moved) { if (S.mode === 'near') { const to = clamp(Math.round(S.pos + S.vel * .18), 0, N - 1); slideTo(to, 420); if (to !== S.shown) { S.away = to !== S.open; tell(to); } } return; }
   if (e.type === 'pointercancel') return; ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   if (S.mode === 'near' && S.zoom > .9) { const x = e.clientX / S.stage; if (x < .17) step(1); else if (x > .83) step(-1); else if (!S.away) { room.hop(sec()); sound.pluck(S.open, .2); } return; } if (S.lapse) return;
   ray.ray.origin.copy(cam.position); ray.ray.direction.set(ndc.x, ndc.y, .5).unproject(cam).sub(cam.position).normalize(); const i = tower.pick(ray.ray.origin, ray.ray.direction); if (i < 0) return; const near = cell(S.open), hit = Math.abs(i - S.open) < 2 || Math.abs(Math.floor(i / 60) - Math.floor(S.open / 60)) <= 1 && Math.abs(mod(i - S.open + 30, 60) - 30) < 2; goNear(hit ? S.open : i); };
@@ -171,5 +171,5 @@ function frame() {
 await furnish(S.open); layout(); words.intro = $('farText').textContent; body.dataset.state = 'ready'; S.zoomAt = -9;
 if (q.get('view') === 'near') { S.pos = S.open; S.mode = 'near'; S.zoom = S.zoomFrom = S.zoomTo = 1; setView('near'); await tell(S.open); } else if (q.get('view') === 'lapse') startLapse(); else if (!q.has('still')) setTimeout(() => { if (S.mode === 'far' && !S.lapse && !S.drag && !S.spin && !$('sheet').open) goNear(S.open, 3600); }, calm ? 1200 : met.count ? 2200 : 3800);
 frame();
-if (q.has('dev')) window.tower = { S, goNear, goFar, startLapse, met, view, tell, words, gl };
+if (q.has('dev')) window.tower = { S, goNear, goFar, startLapse, met, view, tell, words, room, gl };
 }
