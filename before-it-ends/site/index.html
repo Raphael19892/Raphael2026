@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>לפני שנגמר</title>
+<meta name="claude:search" content="A Hebrew reminder list for everything that has an end date: car test, insurance, passport, licence, warranty, internet deal, voucher. A person picks a paper roll and writes the date; the page says when to begin and what to do, and adds it to a calendar. White paper rolls on a yellow counter, thinner as time runs out, with a pink stripe near the end. Also: expiry tracker, renewal reminders.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffc72b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#4e3a00" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="fonts/karantina-he.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/assistant-he.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-state="wait">
+<header>
+  <claude-header id="bar"><b>לפני שנגמר</b><button type="button" id="new" class="tab">להוסיף</button></claude-header>
+  <div id="big" class="row"><div class="strip"><h1 id="say" tabindex="-1">לפני שנגמר</h1><p id="also">רגע, קורא את הרשימה.</p></div><div class="roll" id="big-roll"></div></div>
+</header>
+<main>
+  <div id="mine">
+    <p id="trouble" role="status" hidden></p>
+    <section id="s-hot" aria-labelledby="h-hot" hidden><h2 id="h-hot">לטפל עכשיו</h2><ul id="hot" class="list"></ul></section>
+    <section id="s-wait" aria-labelledby="h-wait" hidden><h2 id="h-wait">יש זמן</h2><ul id="wait" class="list"></ul></section>
+    <div id="all" hidden><p>הדף לא שולח התראות. היומן כן, אז כדאי להוסיף אליו.</p><button type="button" id="ics" class="tab">כל התאריכים ליומן</button></div>
+  </div>
+  <section id="add" aria-labelledby="h-add">
+    <h2 id="h-add" tabindex="-1">מה עוד נגמר?</h2>
+    <button type="button" id="photo" class="tab" hidden><b>לצלם מסמך, ו־Claude יקרא את התאריך</b><small>התמונה נשלחת ל־Claude, והדף לא שומר אותה.</small></button>
+    <ul id="kinds"></ul>
+  </section>
+</main>
+<footer><p id="where">הרשימה נשמרת בחשבון שלך. אף אחד אחר לא רואה אותה.</p><p>ההנחיות נכתבו בדצמבר 2026 לפי אתרי הממשלה וכל זכות. לפני שמשלמים, כדאי לבדוק באתר הרשמי שלא השתנה משהו.</p></footer>
+
+<dialog id="form" aria-labelledby="f-what">
+  <form novalidate>
+    <h2 id="f-what" tabindex="-1">משהו אחר</h2>
+    <div id="f-look" hidden><img id="f-pic" alt="המסמך שצולם"><p id="f-seen" role="status"></p></div>
+    <div id="f-kinds" hidden><label for="f-kind">מה צילמת?</label><select id="f-kind"></select></div>
+    <div id="f-names"><label for="f-name" id="f-name-is">שם</label><input id="f-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done"></div>
+    <fieldset id="f-ways"><legend>מה ידוע לך?</legend><label><input type="radio" name="way" id="f-way-end" value="end" checked><span>עד מתי</span></label><label><input type="radio" name="way" id="f-way-start" value="start"><span>ממתי ולכמה זמן</span></label></fieldset>
+    <div id="f-by-end"><label for="f-end" id="f-end-is">עד מתי זה בתוקף?</label><input id="f-end" type="date" aria-describedby="f-where f-bad"></div>
+    <div id="f-by-month" class="two" hidden><div><label for="f-month">עד איזה חודש?</label><select id="f-month"></select></div><div><label for="f-year">באיזו שנה?</label><select id="f-year"></select></div></div>
+    <div id="f-by-start" class="two" hidden><div><label for="f-start">מתי זה התחיל?</label><input id="f-start" type="date" aria-describedby="f-where f-bad"></div><div><label for="f-long">לכמה זמן?</label><select id="f-long"></select></div></div>
+    <div id="f-jumps" hidden></div>
+    <p id="f-where"></p>
+    <output id="f-out" for="f-end f-month f-year f-start f-long"></output>
+    <p id="f-bad" role="alert"></p>
+    <details id="f-more"><summary>הערה, ומתי להתחיל לטפל</summary>
+      <label for="f-lead">מתי להתחיל לטפל?</label><select id="f-lead"></select>
+      <label for="f-note" id="f-note-is">הערה</label><textarea id="f-note" rows="3" maxlength="500"></textarea>
+    </details>
+    <div class="acts"><button type="button" id="f-save" class="go">לשמור</button><button type="button" id="f-no">לבטל</button></div>
+  </form>
+</dialog>
+<input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
