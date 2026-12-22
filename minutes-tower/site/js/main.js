@@ -7,7 +7,7 @@ import { createTower, N, cell, WIN_Y, WIN_H } from './tower.js';
 import { createWorld } from './world.js';
 import { View } from './view.js';
 import { createRoom } from './room.js';
-import { Met } from './store.js';
+import { Met, remember } from './store.js';
 import { Sound } from './sound.js';
 import { Words } from './words.js';
 import { createSigns } from './signs.js';
@@ -50,13 +50,16 @@ async function furnish(i) { await words.hour(Math.floor(i / 60)).catch(() => {})
 const metGlow = i => met.has(i) ? .42 : 0;
 for (const i of met.list()) tower.setGlow(i, metGlow(i));
 
+const WIDE = matchMedia('(min-width:1024px),(min-width:640px) and (orientation:landscape)');
 function layout() {
-  const w = innerWidth, h = innerHeight, wide = w >= 860 && h >= 480, rect = document.querySelector('main').getBoundingClientRect(), free = wide ? h : (body.dataset.view === 'near' ? rect.top : S.nearTop || h * .64), fw = wide ? w - 440 : w;
-  if (!wide && body.dataset.view === 'near') S.nearTop = rect.top; if (!wide && body.dataset.view === 'far') S.farTop = rect.top;
-  const tile = Math.min(fw * .0635, (free - 8) / 20.5), cy = wide ? h * .47 : free - tile * (WIN_H / 2 + 4.1), foot = wide ? h * .80 : (S.farTop || h * .76) - 30, unit = Math.min((foot - (wide ? 40 : 58)) / 46, w * .86 / 34), sky0 = foot - 9.5 * unit;
+  const w = innerWidth, h = innerHeight, wide = WIDE.matches, side = Math.min(440, w * .46), rect = document.querySelector('main').getBoundingClientRect(), free = wide ? h : (body.dataset.view === 'near' ? rect.top : S.nearTop || h * .64), fw = wide ? w - side : w;
+  if (body.dataset.view === 'near') S.nearTop = rect.top; else S.farTop = rect.top;
+  // close: the window stands on the painted panel; far: the island stands on the water, just above the words
+  const tile = Math.min(fw * .0635, (free - 8) / (wide ? 21.6 : 20.5)), cy = wide ? h / 2 - tile * 1.4 : free - tile * (WIN_H / 2 + 4.1), top = S.farTop || h * .76, size = f => Math.min((f - (wide ? 40 : 58)) / 46, w * .86 / 34);
+  let foot = wide ? h * .80 : top - 30; if (wide) for (let k = 0; k < 4; k++) foot = Math.min(foot, top - 16 + 9.5 * size(foot)); const unit = size(foot), sky0 = foot - 9.5 * unit;
   gl.setPixelRatio(S.dpr); gl.setSize(w, h, false);
-  view.layout(w, h, { x: wide ? -440 / w : 0, y: 1 - cy / h * 2, tile }, { x: wide ? -.10 : 0, base: 1 - foot / h * 2, unit });
-  sky.frame(clamp(.2493 * w / h * .78, .088, .34), (sky0 - 60) / (h / 2) * .2493); document.documentElement.style.setProperty('--tile', `${Math.max(16, Math.round(tile))}px`);
+  view.layout(w, h, { x: wide ? -side / w : 0, y: 1 - cy / h * 2, tile }, { x: wide ? -Math.min(540, w * .62) / w * .5 : 0, base: 1 - foot / h * 2, unit });
+  sky.frame(clamp(.2493 * w / h * .78, .088, .34), (sky0 - 60) / (h / 2) * .2493); S.horizon = false; document.documentElement.style.setProperty('--tile', `${Math.max(16, Math.round(tile))}px`);
 }
 S.dpr = Math.min(2, devicePixelRatio || 1); addEventListener('resize', layout);
 
@@ -106,7 +109,8 @@ $('sound').onclick = async () => { const on = await sound.toggle(); $('sound').s
 $('book').onclick = () => words.book($('sheet'), $('sheetTitle'), $('sheetBody'));
 $('makers').onclick = () => words.makers($('sheet'), $('sheetTitle'), $('sheetBody'), S.shown);
 $('closeSheet').onclick = () => $('sheet').close();
-met.onchange = () => { };
+met.onchange = () => { for (const i of met.list()) if (i !== S.open) tower.setGlow(i, metGlow(i)); };
+remember(met);
 
 /* ---------- every frame ---------- */
 let frames = 0, slow = 0, lastT = 0, lastDraw = 0;
@@ -125,7 +129,8 @@ function frame() {
   if (S.mode === 'near' && S.away && !S.drag && t - S.idle > 25) backToNow();
   let deg = S.pos * 6 + S.spin; if (S.turn) { const k = clamp((t - S.turn.at) * 1000 / S.turn.ms, 0, 1); deg = S.turn.from + S.turn.by * ease(k); if (k >= 1) S.turn = null; }
 
-  sky.update(date, exact); view.apply(S.zoom, S.pos); sky.S.uAspect.value = cam.aspect; sky.S.uTan.value = view.tan; sky.S.uShift.value.set(...view.shift);
+  sky.update(date, exact); view.apply(S.zoom, S.pos);
+  if (S.zoom === 0 && !S.horizon) { S.horizon = true; const v = new THREE.Vector3(cam.position.x, cam.position.y, cam.position.z - 1e5).project(cam); const y = Math.round((1 - v.y) / 2 * innerHeight); document.documentElement.style.setProperty('--horizon', `${y}px`); document.documentElement.style.setProperty('--fade', `${Math.max(14, (S.farTop || 0) - y - 8)}px`); } sky.S.uAspect.value = cam.aspect; sky.S.uTan.value = view.tan; sky.S.uShift.value.set(...view.shift);
   const far = S.zoom < .985; world.group.visible = sky.mesh.visible = far;
 
   // a day in a minute: a light runs up the ramp and leaves a tail

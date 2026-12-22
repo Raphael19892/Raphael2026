@@ -20,6 +20,6 @@ export function createSigns(parent) {
   }
   return { update(pos, zoom, open, met) {
     const on = zoom > .55, mid = Math.round(pos); for (const p of pool) p.g.visible = on; if (!on) return;
-    for (let k = -2; k <= 2; k++) { const i = mid + k, p = pool[((i % 5) + 5) % 5]; if (i < 0 || i >= N) { p.g.visible = false; continue; } const s = i !== open && met.has(i) ? 'met' : 'new'; if (p.i !== i || p.s !== s) { p.i = i; p.s = s; draw(p, i, s); const c = cell(i); p.g.position.set(Math.sin(c.a) * c.r, c.y, Math.cos(c.a) * c.r); p.g.rotation.y = c.a; p.g.scale.setScalar(c.u); p.m.position.set(0, 1.16, .16); p.m.scale.set(4.6, 1.84, 1); } }
+    for (let k = -2; k <= 2; k++) { const i = mid + k, p = pool[((i % 5) + 5) % 5]; if (i < 0 || i >= N) { p.g.visible = false; continue; } const s = i !== open && met.has(i) ? 'met' : 'new'; if (p.i !== i || p.s !== s) { p.i = i; p.s = s; draw(p, i, s); const c = cell(i); p.g.position.set(Math.sin(c.a) * c.r, c.y, Math.cos(c.a) * c.r); p.g.rotation.y = c.a; p.g.scale.setScalar(c.u); p.m.position.set(0, .94, .16); p.m.scale.set(3.95, 1.58, 1); } }
   } };
 }

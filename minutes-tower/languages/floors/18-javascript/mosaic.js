@@ -37,7 +37,8 @@ const tile = (x, y) => {
 // Events wait in the pillars: three, two, one, none, and the queue fills up again.
 const waiting = (x, y) => {
   const pillar = Math.round((x + 0.5) / WINDOW), slot = Math.floor((y - 7) / 3);
-  return Math.abs(x + 0.5 - pillar * WINDOW) < 1 && y >= 7 && (y - 7) % 3 < 2 && slot < 3 - (pillar % 4);
+  const inside = Math.abs(x + 0.5 - pillar * WINDOW) < 1 && y >= 7 && (y - 7) % 3 < 2;
+  return inside && slot < 3 - (pillar % 4);
 };
 
 // One row per turn of the event loop, and each turn schedules the next.

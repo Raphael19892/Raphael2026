@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-grip="52,141 146,145">
+<circle cx="106" cy="105" r="62" fill="#ab7145"/>
+<circle cx="98" cy="98" r="62" fill="#e5a13a"/>
+<path d="M149 98L155.5 98M147.3 111.2L153.5 112.9M142.2 123.5L147.8 126.8M134.1 134.1L138.7 138.7M123.5 142.2L126.8 147.8M111.2 147.3L112.9 153.5M98 149L98 155.5M84.8 147.3L83.1 153.5M72.5 142.2L69.3 147.8M61.9 134.1L57.3 138.7M53.8 123.5L48.2 126.8M48.7 111.2L42.5 112.9M47 98L40.5 98M48.7 84.8L42.5 83.1M53.8 72.5L48.2 69.2M61.9 61.9L57.3 57.3M72.5 53.8L69.2 48.2M84.8 48.7L83.1 42.5M98 47L98 40.5M111.2 48.7L112.9 42.5M123.5 53.8L126.8 48.2M134.1 61.9L138.7 57.3M142.2 72.5L147.8 69.2M147.3 84.8L153.5 83.1" fill="none" stroke="#e37b40" stroke-width="4" stroke-linecap="round"/>
+<circle cx="98" cy="98" r="47" fill="#f6d55f"/>
+<path d="M140.6 78.1A47 47 0 0 1 78.1 140.6A62 62 0 0 0 140.6 78.1Z" fill="#e5a13a"/>
+<path d="M92 74L58 62V84ZM104 74L138 62V84Z" fill="#fffaf0"/>
+<path d="M87 124L92 82H104L109 124ZM87 77H109V84H87ZM89 67Q98 54 107 67Z" fill="#ab7145"/>
+<path d="M92 67H104V77H92Z" fill="#d3493f"/>
+<path d="M99 82H104L109 124H100Z" fill="#6b4230"/>
+<path d="M66 126Q73 119 81 126T97 126T113 126T129 126" fill="none" stroke="#2f7f86" stroke-width="5" stroke-linecap="round"/>
+<path d="M44.2 86.6A55 55 0 0 1 73.9 48.6" fill="none" stroke="#fffaf0" stroke-width="6" stroke-linecap="round"/>
+</svg>

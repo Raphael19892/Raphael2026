@@ -21,8 +21,9 @@ body{background:linear-gradient(var(--sky-top),var(--sky-mid) 40%,var(--sky-low)
 main{position:fixed;inset:auto 0 0;padding:0 var(--pad) var(--bot);display:grid;gap:10px;pointer-events:none}
 main>*{pointer-events:auto}
 /* wide view: words lie on the water */
-main::before{content:"";position:absolute;inset:-70px 0 0;z-index:-1;pointer-events:none;background:linear-gradient(transparent,var(--sea) 62%);opacity:.88;transition:opacity .5s}
-#far{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center;color:#fffaf0;text-shadow:0 1px 10px color-mix(in srgb,var(--sea) 70%,#000)}
+main{--deep:color-mix(in oklab,var(--sea) 52%,#06203f)}                       /* the water is darker where it is closer, and the words lie there */
+main::before{content:"";position:absolute;inset:-76px 0 0;z-index:-1;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--deep) 80%,transparent) 84px,color-mix(in srgb,var(--deep) 92%,transparent));transition:opacity .5s}
+#far{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center;color:#fffaf0;text-shadow:0 1px 10px var(--deep)}
 .time{font:700 64px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em;direction:ltr}
 .about h1{font:700 21px/1.25 var(--serif)}
 .about p{font-size:16px;line-height:1.35;text-wrap:pretty}
@@ -31,8 +32,8 @@ main::before{content:"";position:absolute;inset:-70px 0 0;z-index:-1;pointer-eve
 [data-state=ready] #load{display:none}
 
 /* close view: the words are painted on the outer side of the ramp */
-[data-view=near] main{background:color-mix(in srgb,var(--paper) 98.5%,transparent);padding-top:calc(12px + 14px);transition:background .6s}
-[data-view=near] main::before{inset:0 0 auto;height:12px;opacity:1;z-index:0;background:repeating-linear-gradient(90deg,var(--a) 0 var(--tile),var(--b) var(--tile) calc(var(--tile)*2)) center/calc(var(--tile)*2) 100%}
+[data-view=near] main{background:color-mix(in srgb,var(--paper) 99.7%,transparent);padding-top:calc(12px + 14px);transition:background .6s}
+[data-view=near] main::before{inset:0 0 auto;height:12px;z-index:0;background:repeating-linear-gradient(90deg,var(--a) 0 var(--tile),var(--b) var(--tile) calc(var(--tile)*2)) center/calc(var(--tile)*2) 100%}
 [data-view=near] #far,[data-view=far] #near,[data-view=lapse] #near{display:none}
 #near{display:grid;gap:6px;color:var(--ink);max-height:46vh;overflow:auto}
 #near[hidden]{display:none}
@@ -77,17 +78,18 @@ h3{font:700 20px/1.3 var(--serif);margin-top:22px}
 pre{direction:ltr;text-align:left;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:auto;max-height:52vh;padding:12px;margin-top:10px;background:color-mix(in srgb,var(--ink) 7%,transparent);tab-size:4;white-space:pre}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
 
-/* a wide window: the words move to the side */
-@media (min-width:860px) and (min-height:480px){
+/* a wide window: the words move to the side (the same condition is in main.js) */
+@media (min-width:1024px),(min-width:640px) and (orientation:landscape){
   :root{--pad:28px}
-  main{inset:auto 0 0 auto;width:440px;padding-bottom:28px}
-  main::before{inset:-120px -40px -60px -160px;background:radial-gradient(closest-side at 62% 58%,var(--sea),transparent);opacity:.8}
-  .time{font-size:92px}.about h1{font-size:26px}.about p{font-size:18px}
-  [data-view=near] main{top:0;align-content:center;padding:28px 44px 28px 32px;gap:20px}
-  [data-view=near] main::before{inset:0 auto 0 0;height:auto;width:14px;background:repeating-linear-gradient(0deg,var(--a) 0 28px,var(--b) 28px 56px)}
-  #near{gap:14px;max-height:70vh}#story{font-size:31px}#hint{font-size:18px}#hint .pair{font-size:23px;padding-top:14px;margin-top:8px}.link{font-size:16px}
+  main{inset:auto 0 0 auto;width:min(540px,62vw);padding-bottom:max(22px,env(safe-area-inset-bottom));padding-right:max(var(--pad),env(safe-area-inset-right))}
+  main::before{position:fixed;inset:var(--horizon,67vh) 0 0 auto;width:calc(min(540px,62vw) + 26vw);background:linear-gradient(transparent,color-mix(in srgb,var(--deep) 82%,transparent) var(--fade,60px),color-mix(in srgb,var(--deep) 90%,transparent));-webkit-mask:linear-gradient(to left,#000 min(540px,62vw),transparent);mask:linear-gradient(to left,#000 min(540px,62vw),transparent)}
+  .time{font-size:clamp(60px,7.6vw,98px)}.about h1{font-size:clamp(21px,2.3vw,29px)}.about p{font-size:clamp(16px,1.42vw,18px)}
+  [data-view=near] main{top:0;width:min(440px,46vw);align-content:center;padding:28px max(40px,env(safe-area-inset-right)) 28px 32px;gap:20px}
+  [data-view=near] main::before{position:absolute;inset:0 auto 0 0;height:auto;width:14px;-webkit-mask:none;mask:none;background:repeating-linear-gradient(0deg,var(--a) 0 28px,var(--b) 28px 56px)}
+  #near{gap:14px;max-height:70vh}#story{font-size:clamp(20px,2.42vw,31px)}#hint{font-size:clamp(16px,1.42vw,18px)}#hint .pair{font-size:clamp(18px,1.8vw,23px);padding-top:14px;margin-top:8px}.link{font-size:16px}
   nav{margin-inline:0}
 }
+@media (max-height:480px) and (orientation:landscape){[data-view=near] main{padding-block:12px;padding-left:26px;padding-right:max(18px,env(safe-area-inset-right));gap:8px}#near{gap:6px}#story{min-height:0}nav button{font-size:15px}}
 @media (max-width:374px){:root{--pad:14px}.time{font-size:54px}nav button{font-size:15px;padding:0 2px}}
-@media (max-height:600px) and (max-width:859px){#story{--fs:20px}.time{font-size:48px}}
+@media (max-height:600px) and (orientation:portrait){#story{--fs:20px}.time{font-size:48px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

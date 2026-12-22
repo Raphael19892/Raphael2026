@@ -10,7 +10,8 @@ const SWING = new Set(['birdcage', 'basket', 'clothesline', 'spider', 'spiderweb
 
 const LAMP = /* glsl */`uniform vec3 uLamp, uDay; uniform float uOn; uniform float uTime;
   vec3 roomLight(vec3 p, vec3 n){ vec3 d = uLamp - p; float l = length(d), lam = .62 + .38 * max(dot(n, d / l), 0.); float day = .62 + .38 * smoothstep(-13., -1., p.z);
-    return uDay * day + vec3(1.04, .77, .50) * uOn * lam * (1.02 / (1. + l * l * .0068)) * (1. + .015 * sin(uTime * 7.) * sin(uTime * 3.1)); }`;
+    return uDay * day + vec3(1.04, .77, .50) * uOn * lam * (1.02 / (1. + l * l * .0068)) * (1. + .015 * sin(uTime * 7.) * sin(uTime * 3.1)); }
+  vec3 soft(vec3 c){ return mix(c, 1. - .34 * exp((.66 - c) / .34), step(.66, c)); }`;   // soft(): bright paper next to the lamp keeps its pattern
 
 export function createRoom(data, props) {
   const group = new THREE.Group(), shared = { uTime: U.uTime, uLamp: { value: new THREE.Vector3(3, 15, -6) }, uDay: { value: new THREE.Color(1, 1, 1) }, uOn: { value: 1 } };
@@ -33,7 +34,7 @@ export function createRoom(data, props) {
         else if (k < 3.5) alb = uWood * .7;
         else if (k < 4.5) { float s = fract(vP.z * .62); alb = uWood * (.96 + .08 * sin(vP.x * 1.3 + floor(vP.z * .62) * 2.)) * mix(.86, 1., smoothstep(0., .07, s)); ao = mix(1.02, .74, smoothstep(-3.0, -4.7, vP.z)); }
         else { alb = uWood * .72 * mix(.8, 1., step(vP.y, ${TABLE} - .42)) ; if (vP.y > ${TABLE} - .42) alb = uWood * 1.06; }
-        vec3 c = alb * roomLight(vP, vN) * ao; ${OUT} }`.replaceAll('TOP', TOPY.toFixed(2)),
+        vec3 c = soft(alb * roomLight(vP, vN) * ao); ${OUT} }`.replaceAll('TOP', TOPY.toFixed(2)),
   }));
   shell.frustumCulled = false; group.add(shell);
 
@@ -44,7 +45,7 @@ export function createRoom(data, props) {
     const u = { uT: { value: t }, uMute: { value: mute }, uFog: { value: box.uDado.value }, uA: { value: 1 }, uTint: { value: new THREE.Color(1, .82, .5) } };
     const m = new THREE.Mesh(sheetGeo, new THREE.ShaderMaterial({ uniforms: { ...shared, ...u }, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
       vertexShader: `varying vec2 vU; varying vec3 vP; uniform mat4 uRoom; void main(){ vU = uv; vP = (uRoom * modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `${LAMP} uniform sampler2D uT; uniform float uMute, uA; uniform vec3 uFog, uTint; varying vec2 vU; varying vec3 vP; void main(){ vec4 t = texture2D(uT, vU); if (t.a < .004) discard; vec3 c = ${add ? 'uTint * t.a * uA' : 'mix(t.rgb, uFog, uMute) * min(roomLight(vP, vec3(0., 0., 1.)) * 1.04, vec3(1.35))'}; ${OUT} gl_FragColor.a = ${add ? '1.' : 't.a * uA'}; }` }));
+      fragmentShader: `${LAMP} uniform sampler2D uT; uniform float uMute, uA; uniform vec3 uFog, uTint; varying vec2 vU; varying vec3 vP; void main(){ vec4 t = texture2D(uT, vU); if (t.a < .004) discard; vec3 c = ${add ? 'uTint * t.a * uA' : 'soft(mix(t.rgb, uFog, uMute) * min(roomLight(vP, vec3(0., 0., 1.)) * 1.04, vec3(1.35)))'}; ${OUT} gl_FragColor.a = ${add ? '1.' : 't.a * uA'}; }` }));
     m.material.uniforms.uRoom = roomInv; m.scale.set(w, h, 1); m.renderOrder = 100 + z; m.frustumCulled = false; const pivot = new THREE.Group(); pivot.position.z = z; pivot.add(m); group.add(pivot); sheets.push(pivot); return { pivot, m, u: m.material.uniforms };
   };
   const roomInv = { value: new THREE.Matrix4() };
@@ -80,7 +81,7 @@ export function createRoom(data, props) {
   function update(time, night, still) {
     if (!cur) return; roomInv.value.copy(group.matrixWorld).invert(); const { by, prop, light, glow, kind, id, q } = cur, s = still ? 0 : 1, dusk = Math.min(1, night * 1.25), k = Math.max(0, 1 - (time - cur.hop) / .75), hop = k > 0 && k < 1 ? Math.sin((1 - k) * Math.PI * 2) * k * .55 : 0;
     // by day the light comes in from the sea; after sunset the lamp takes over
-    shared.uOn.value = .10 + 1.02 * dusk; shared.uDay.value.copy(U.uAmbTop.value).multiplyScalar(.80).add(U.uSunCol.value.clone().multiplyScalar(.50)).lerp(new THREE.Color(.17, .20, .36), dusk); glow.u.uA.value = .06 + .30 * dusk;
+    shared.uOn.value = .10 + 1.02 * dusk; shared.uDay.value.copy(U.uAmbTop.value).multiplyScalar(.80).add(U.uSunCol.value.clone().multiplyScalar(.50)).lerp(new THREE.Color(.17, .20, .36), dusk); glow.u.uA.value = .05 + .12 * dusk;
     const br = Math.sin(time * 1.55 + cur.n) * s, sway = Math.sin(time * .62 + cur.n * 1.7) * s, nod = Math.sin(time * .41 + cur.n) * s;
     by.body.pivot.scale.y = 1 + br * .006; const lift = Math.abs(hop) * .9;
     for (const h of [by.head, by.blink]) { h.pivot.position.y = h.home.y + br * .035 + lift; h.pivot.rotation.z = (sway * .028 + nod * .02) + (q.mood === 'sleepy' ? -.05 * cur.dir * (1 + nod) : q.mood === 'proud' ? .04 * cur.dir : 0) + hop * .12; }

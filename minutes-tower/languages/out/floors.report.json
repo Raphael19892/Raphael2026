@@ -1,0 +1,170 @@
+[
+{
+"n": 0,
+"name": "Assembly",
+"ok": true,
+"seconds": 0.02,
+"sha1": "edc9684cab92248b96da4b22c9771cff43847b35"
+},
+{
+"n": 1,
+"name": "Fortran",
+"ok": true,
+"seconds": 2.97,
+"sha1": "72fef0fa1b43a105fdec3617a085709938f678b4"
+},
+{
+"n": 2,
+"name": "Lisp",
+"ok": true,
+"seconds": 1.62,
+"sha1": "20583aa3e755494ea06a906c947e9bf363be48f9"
+},
+{
+"n": 3,
+"name": "COBOL",
+"ok": true,
+"seconds": 1.51,
+"sha1": "2aaec911c350ddfe89d39834c36c462b1abed8bb"
+},
+{
+"n": 4,
+"name": "BASIC",
+"ok": true,
+"seconds": 0.17,
+"sha1": "f6a69054f6d9d686328e0e837161270c5639b053"
+},
+{
+"n": 5,
+"name": "Pascal",
+"ok": true,
+"seconds": 0.98,
+"sha1": "ed22b769dcccc420faccc743aa5bc29798e1e714"
+},
+{
+"n": 6,
+"name": "Forth",
+"ok": true,
+"seconds": 0.06,
+"sha1": "87d37a039729d9a3099bf9735419fd907eb23c4d"
+},
+{
+"n": 7,
+"name": "C",
+"ok": true,
+"seconds": 0.06,
+"sha1": "490994343ef402d019dd0bfa07e62255a9d97224"
+},
+{
+"n": 8,
+"name": "Prolog",
+"ok": true,
+"seconds": 1.15,
+"sha1": "ed9c401e02b103bb64d2d611d54e65e70a0df09f"
+},
+{
+"n": 9,
+"name": "SQL",
+"ok": true,
+"seconds": 0.03,
+"sha1": "797c54bb87d855cc63cf45a20df9468a1034c359"
+},
+{
+"n": 10,
+"name": "Ada",
+"ok": true,
+"seconds": 2.1,
+"sha1": "0b66bd2627092cca4bde10f24c7c55d474b886fe"
+},
+{
+"n": 11,
+"name": "C++",
+"ok": true,
+"seconds": 1.99,
+"sha1": "95d5f4cb41c664f653ef6dd8d6d1b6c68864763f"
+},
+{
+"n": 12,
+"name": "Erlang",
+"ok": true,
+"seconds": 2.79,
+"sha1": "d1c0016b08e5e6738722584e6fc2c66785255d82"
+},
+{
+"n": 13,
+"name": "Perl",
+"ok": true,
+"seconds": 0.02,
+"sha1": "9ccffa69ab76d79e0a22af3bef56f0fccd0c4a1d"
+},
+{
+"n": 14,
+"name": "Haskell",
+"ok": true,
+"seconds": 5.09,
+"sha1": "9d9cd79dacf95c9df7870fcaeac7583ee1f8073e"
+},
+{
+"n": 15,
+"name": "Python",
+"ok": true,
+"seconds": 0.03,
+"sha1": "62df294f3c8e7be860f7273fe9195f34ffd825f2"
+},
+{
+"n": 16,
+"name": "Lua",
+"ok": true,
+"seconds": 0.06,
+"sha1": "cfa9d6ad03b1d050874ea0df3be05dc2032faec2"
+},
+{
+"n": 17,
+"name": "Java",
+"ok": true,
+"seconds": 0.62,
+"sha1": "f6047dd578b77fe2588807794de7f0c5636ef11f"
+},
+{
+"n": 18,
+"name": "JavaScript",
+"ok": true,
+"seconds": 0.19,
+"sha1": "a0d88f08db22874bdb79348974171c6e168c5187"
+},
+{
+"n": 19,
+"name": "Ruby",
+"ok": true,
+"seconds": 0.08,
+"sha1": "182b701b892421cb962ccaeb38a4ca47b40d1904"
+},
+{
+"n": 20,
+"name": "Go",
+"ok": true,
+"seconds": 3.23,
+"sha1": "035d8c676bbcfd7adcf84fd05f85c089af5c08e6"
+},
+{
+"n": 21,
+"name": "Rust",
+"ok": true,
+"seconds": 0.48,
+"sha1": "247b98248556d0973a9697e6c43ac6efb8f25360"
+},
+{
+"n": 22,
+"name": "Crystal",
+"ok": true,
+"seconds": 6.06,
+"sha1": "ea1f50792759809bf19838009e55daa7e90943e0"
+},
+{
+"n": 23,
+"name": "WebAssembly",
+"ok": true,
+"seconds": 0.17,
+"sha1": "c790c6095f33e5fb394535024906ef248c3e00b7"
+}
+]

@@ -3,8 +3,9 @@ import { hhmm } from './clock.js';
 import { shadeHex, PAINT } from './figure.js';
 const N = 1440, el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const mixHex = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-const ltr = t => t.replace(/[A-Za-z][\w+#.-]*[\w+#]|[A-Za-z]/g, m => `\u2066${m}\u2069`);          // C++ and F# keep their signs on the right side
+const ltr = t => t.replace(/[A-Za-z](?:[\w+#./ -]*[\w+#])?/g, m => `\u2066${m}\u2069`);          // C++ and F# keep their signs on the right side
 const minutes = n => n === 1 ? 'דקה' : n === 2 ? 'שתי דקות' : `${n} דקות`;
+const soon = n => n < 60 ? `בעוד ${minutes(n)}` : n === 60 ? 'בעוד שעה' : `בעוד שעה ו${n - 60 > 2 ? '-' : ''}${minutes(n - 60)}`;
 const time = m => { const s = el('span', 'num', hhmm(m)); s.dir = 'ltr'; return s; };
 
 export class Words {
@@ -21,10 +22,10 @@ export class Words {
     const F = this.data.floors[Math.floor(i / 60)], R = this.data.rooms[i % 60]; makers.textContent = ltr(F.he ? `את הקיר בנתה ${F.name}, ואת הטפט ציירה ${R.name}` : `את הטפט ציירה ${R.name}`);
     if (!r) { story.style.setProperty('--fs', '23px'); story.textContent = i % 2 ? `הדיירת של ${hhmm(i)} עברה לגור כאן הלילה. את הסיפור שלה היא עוד לא פרקה.` : `הדייר של ${hhmm(i)} עבר לגור כאן הלילה. את הסיפור שלו הוא עוד לא פרק.`; return; }
     const seen = this.met.has(i), long = r.text.length > 96; story.style.setProperty('--fs', long ? '21px' : '23px');
-    if (!open && !seen) { const wait = (i - now + N) % N; story.textContent = 'התריסים סגורים.'; hint.append('הדירה הזאת נפתחת בכל יום ב-', time(i), wait <= 90 ? `, כלומר בעוד ${minutes(wait)}.` : ', לדקה אחת.'); makers.hidden = true; return; }
+    if (!open && !seen) { const wait = (i - now + N) % N; story.textContent = 'התריסים סגורים.'; hint.append('הדירה הזאת נפתחת בכל יום ב-', time(i), wait <= 90 ? `, כלומר ${soon(wait)}.` : ', לדקה אחת.'); makers.hidden = true; return; }
     story.textContent = ltr(r.text); await this.hour(Math.floor(r.pair / 60)).catch(() => {}); const p = this.get(r.pair), wait = (r.pair - now + N) % N;
     if (this.met.has(r.pair) && p) { const s = el('span', 'pair'); s.append(time(r.pair), ' ' + ltr(p.text)); hint.append(s); }
-    else hint.append('החצי השני של הסיפור גר ב-', time(r.pair), wait && wait <= 90 ? `, בעוד ${minutes(wait)}.` : '.');
+    else hint.append('החצי השני של הסיפור גר ב-', time(r.pair), wait && wait <= 90 ? `, ${soon(wait)}.` : '.');
     if (!open) hint.prepend('כבר נפגשתם. עכשיו התריסים סגורים. ');
   }
   sheet(dlg, title, titleEl, bodyEl) { titleEl.textContent = title; bodyEl.replaceChildren(); if (!dlg.open) dlg.showModal(); bodyEl.scrollTop = 0; }

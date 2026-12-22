@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<ellipse cx="104" cy="190" rx="78" ry="6" fill="#2b2a3a" opacity="0.15"/>
+<path d="M158 185C182 186 199 164 189 126 185 146 178 156 158 157Z" fill="#6da35c"/>
+<path d="M158 185C182 186 199 164 189 126 191 156 178 170 158 172Z" fill="#3c6b4a"/>
+<path d="M111 124C143 110 139 84 115 76 95 69 89 58 95 40" fill="none" stroke="#3c6b4a" stroke-width="23" stroke-linecap="round"/>
+<path d="M108 122C140 108 136 82 112 74 92 67 86 56 92 38" fill="none" stroke="#6da35c" stroke-width="21" stroke-linecap="round"/>
+<path d="M85.6 42C79 58 86 72 106 81 122 88 126 100 112 111" fill="none" stroke="#ecd3a6" stroke-width="6" stroke-linecap="round"/>
+<path d="M108 34C106 20 90 13 75 16 58 19 42 28 40 37 39 45 50 50 62 51 82 54 102 54 108 34Z" fill="#6da35c"/>
+<path d="M40 38C40 45 50 50 62 51 82 54 102 54 108 36 94 47 62 48 40 38Z" fill="#3c6b4a"/>
+<path d="M41 40L28 44M28 44L19 39M28 44L21 51" fill="none" stroke="#d3493f" stroke-width="3.6" stroke-linecap="round"/>
+<circle cx="75" cy="29" r="7" fill="#f6d55f"/>
+<circle cx="73.4" cy="29.6" r="3.8" fill="#2b2a3a"/>
+<path d="M62 122Q102 133 140 122" fill="none" stroke="#3c6b4a" stroke-width="28" stroke-linecap="round"/>
+<path d="M62 118Q102 129 140 118" fill="none" stroke="#6da35c" stroke-width="18" stroke-linecap="round"/>
+<path d="M50 146Q100 158 152 146" fill="none" stroke="#3c6b4a" stroke-width="29" stroke-linecap="round"/>
+<path d="M50 141.5Q100 153.5 152 141.5" fill="none" stroke="#6da35c" stroke-width="18" stroke-linecap="round"/>
+<path d="M40 170Q100 182 160 170" fill="none" stroke="#3c6b4a" stroke-width="30" stroke-linecap="round"/>
+<path d="M40 166.5Q100 178.5 160 166.5" fill="none" stroke="#6da35c" stroke-width="22" stroke-linecap="round"/>
+<path d="M48 169.6L58 162.6 68 169.6 58 176.6ZM76 172L86 165 96 172 86 179ZM104 172L114 165 124 172 114 179ZM132 169.8L142 162.8 152 169.8 142 176.8ZM58 144.4L67 138.4 76 144.4 67 150.4ZM91 147L100 141 109 147 100 153ZM124 144.6L133 138.6 142 144.6 133 150.6ZM76 121.6L84 116 92 121.6 84 127.2ZM108 122L116 116.4 124 122 116 127.6ZM126.2 86A3.8 3.8 0 1 1 133.8 86 3.8 3.8 0 1 1 126.2 86ZM109.2 71A3.8 3.8 0 1 1 116.8 71 3.8 3.8 0 1 1 109.2 71ZM94.6 59A3.4 3.4 0 1 1 101.4 59 3.4 3.4 0 1 1 94.6 59Z" fill="#f6d55f"/>
+</svg>
