@@ -58,7 +58,7 @@ function layout() {
   const w = innerWidth, h = innerHeight, wide = WIDE.matches, side = Math.min(440, w * .46), rect = document.querySelector('main').getBoundingClientRect(), free = wide ? h : (body.dataset.view === 'near' ? rect.top : S.nearTop || h * .64), fw = wide ? w - side : w; S.stage = fw;
   if (body.dataset.view === 'near') S.nearTop = rect.top; else S.farTop = rect.top;
   // close: the window stands on the painted panel; far: the island stands on the water, just above the words
-  const tile = Math.min(fw * .0635, (free - 8) / (wide ? 21.6 : 20.5)), cy = wide ? h / 2 - tile * 1.4 : free - tile * (WIN_H / 2 + 4.1), top = S.farTop || h * .76, size = f => Math.min((f - (wide ? 40 : 58)) / 46, w * .86 / 34);
+  const tile = Math.min(fw * .0635, (free - 8) / (wide ? 21.6 : 20.5)), cy = wide ? h / 2 - tile * 1.4 : free - tile * (WIN_H / 2 + 4.1), top = S.farTop || h * .76, size = f => Math.min((f - (wide ? 40 : 58)) / 46, w * .95 / 34);
   let foot = wide ? h * .80 : top - 30; if (wide) for (let k = 0; k < 4; k++) foot = Math.min(foot, top - 16 + 9.5 * size(foot)); const unit = size(foot), sky0 = foot - 9.5 * unit;
   gl.setPixelRatio(S.dpr); gl.setSize(w, h, false);
   view.layout(w, h, { x: wide ? -side / w : 0, y: 1 - cy / h * 2, tile }, { x: wide ? -Math.min(540, w * .62) / w * .5 : 0, base: 1 - foot / h * 2, unit });
@@ -103,11 +103,11 @@ function step(d) { const to = clamp(Math.round(S.posTo ?? S.pos) + d, 0, N - 1);
 
 /* ---------- hands ---------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let ptr = new Map();
-canvas.addEventListener('pointerdown', e => { if (body.dataset.state !== 'ready') return; try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } ptr.set(e.pointerId, e); S.drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: sec(), moved: false, last: e.clientX, lt: sec() }; S.vel = 0; });
+canvas.addEventListener('pointerdown', e => { if (body.dataset.state !== 'ready') return; try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } ptr.set(e.pointerId, e); S.drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: sec(), moved: false, last: e.clientX, lt: sec(), from: Math.round(S.posTo ?? S.pos) }; S.vel = 0; });
 canvas.addEventListener('pointermove', e => { const d = S.drag; if (!d || !ptr.has(e.pointerId)) return; const dx = e.clientX - d.last, t = sec(); if (Math.abs(e.clientX - d.x0) > 7 || Math.abs(e.clientY - d.y0) > 12) d.moved = true; if (!d.moved) return; d.last = e.clientX; S.idle = t; S.knows = true;
   if (S.mode === 'near' && S.zoom > .9) { const di = dx / (view.pxPerTile * 16); S.posTo = null; const before = Math.round(S.pos); S.pos = clamp(S.pos + di, 0, N - 1); S.vel = .7 * S.vel + .3 * di / Math.max(.008, t - d.lt); const after = Math.round(S.pos); if (after !== before) { S.away = after !== S.open; sound.pluck(after); tell(after); } }
   else if (S.mode === 'far') { S.spin += dx * .32; S.turn = null; S.vel = .7 * S.vel + .3 * dx * .32 / Math.max(.008, t - d.lt); } d.lt = t; });
-const up = e => { ptr.delete(e.pointerId); const d = S.drag; if (!d) return; S.drag = null; S.idle = sec(); if (S.idle - d.lt > .08) S.vel = 0; if (d.moved) { if (S.mode === 'near') { const to = clamp(Math.round(S.pos + S.vel * .18), 0, N - 1); slideTo(to, 420); if (to !== S.shown) { S.away = to !== S.open; tell(to); } } return; }
+const up = e => { ptr.delete(e.pointerId); const d = S.drag; if (!d) return; S.drag = null; S.idle = sec(); if (S.idle - d.lt > .08) S.vel = 0; if (d.moved) { if (S.mode === 'near') { const end = S.pos + S.vel * .18, by = end - d.from, to = clamp(Math.abs(by) > .28 && Math.abs(by) < .5 ? d.from + Math.sign(by) : Math.round(end), 0, N - 1); slideTo(to, 420); if (to !== S.shown) { S.away = to !== S.open; tell(to); } } return; }
   if (e.type === 'pointercancel') return; ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   if (S.mode === 'near' && S.zoom > .9) { const x = e.clientX / S.stage; if (x < .17) step(1); else if (x > .83) step(-1); else if (!S.away) { room.hop(sec()); sound.pluck(S.open, .2); } return; } if (S.lapse) return;
   ray.ray.origin.copy(cam.position); ray.ray.direction.set(ndc.x, ndc.y, .5).unproject(cam).sub(cam.position).normalize(); const i = tower.pick(ray.ray.origin, ray.ray.direction); if (i < 0) return; const near = cell(S.open), hit = Math.abs(i - S.open) < 2 || Math.abs(Math.floor(i / 60) - Math.floor(S.open / 60)) <= 1 && Math.abs(mod(i - S.open + 30, 60) - 30) < 2; goNear(hit ? S.open : i); };
