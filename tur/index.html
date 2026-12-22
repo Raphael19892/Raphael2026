@@ -43,9 +43,9 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffd
 #read p{margin:0 0 12px}
 #read .com{font-size:18px;line-height:1.75}#read .tur{font-size:21px}
 select{max-width:min(100%,340px)}option,optgroup{color:#17130f;background:#fff}button:disabled{opacity:.4}
-#msg{color:#fff;text-align:center;padding:40px 16px}#msg:empty{display:none}
+#msg{position:fixed;z-index:3;inset:auto 0 24px;width:fit-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 16px;background:#17130f;color:#fff;border:1px solid #ffffff70;border-radius:3px;text-align:center}#msg:empty{display:none}#msg button{margin-inline-start:12px}#biur button{color:inherit;border-color:currentColor}html{overflow-anchor:none}
 .wrap{content-visibility:auto}
-@media(max-width:640px){nav{padding:6px 8px;gap:5px}nav .z{display:none}nav select{flex:1 1 40%;padding:0 8px}nav button{padding:0 9px;font-size:15px}}
+@media(max-width:640px){nav{padding:6px 8px;gap:5px}nav select{flex:1 1 calc(100% - 160px);padding:0 8px}nav button{padding:0 8px;font-size:15px}}
 .reading #read{display:block}.reading #pages,.reading .z{display:none}
 footer{padding:0 16px 32px;text-align:center;color:#fff;font-size:15px}footer a{color:#fff}
 @page{size:A4;margin:0}
@@ -58,9 +58,9 @@ footer{padding:0 16px 32px;text-align:center;color:#fff;font-size:15px}footer a{
 <select id="pick" aria-label="בחירת סימן"></select>
 <button id="next" aria-label="הסימן הבא">הבא</button>
 <button id="v-page" aria-pressed="true">צורת הדף</button>
-<button id="v-read" aria-pressed="false">קריאה רציפה</button>
-<button id="v-biur" aria-pressed="false">ביאור ושיעורים</button>
-<button id="rashi" aria-pressed="false">כתב רש״י</button>
+<button id="v-read" title="קריאה רציפה" aria-pressed="false">קריאה</button>
+<button id="v-biur" title="ביאור ושיעורים" aria-pressed="false">ביאור</button>
+<button id="rashi" title="מפרשים בכתב רש״י" aria-pressed="false">רש״י</button>
 <button id="minus" class="z" aria-label="הקטנה">−</button>
 <button id="plus" class="z" aria-label="הגדלה">+</button>
 </nav>
@@ -99,7 +99,9 @@ function toks(paras,k){
   if(out.length)out[out.length-1].end=true;
   cx.font=font(k,0,sz);out.sp=cx.measureText(' ').width;
   if(k==='tur'&&out[0]){
-    const o=out[0];o.big=(o.parts||[o]).map(p=>p.w).join('');cx.font=`900 ${BIG}px "Frank Ruhl Libre"`;o.x=cx.measureText(o.big).width;
+    // a leading bracketed note stays small, on its own line, before the opening word
+    let k0=0;if(out[0].w[0]==='['){const e=out.findIndex(t=>(t.parts||[t]).some(p=>p.w.includes(']')));if(e>=0&&e<out.length-1){out[e].end=true;k0=e+1}}
+    const o=out[k0];o.big=(o.parts||[o]).map(p=>p.w).join('');cx.font=`900 ${BIG}px "Frank Ruhl Libre"`;o.x=cx.measureText(o.big).width;
     out.unshift({w:'סימן '+D.h,head:D.n,x:0});
   }
   return out;
@@ -193,9 +195,11 @@ function html(o,flip){
   return`<div class="ln ${s.cls}" data-w="${loose||!g?'':o.w}" style="right:${M+o.l}px;top:${(o.y+(s.lh-s.f)/2).toFixed(1)}px;font-size:${s.f}px;word-spacing:${(sp-o.T.sp).toFixed(2)}px">${h}</div>`;
 }
 const heb=n=>['','א','ב','ג','ד','ה','ו','ז','ח','ט'][n%10],num=n=>n===15?'טו':n===16?'טז':['','י','כ','ל','מ','נ','ס','ע','פ','צ'][n/10|0]+heb(n);
-let R=[];
+let R=[],dirty=false,mode='page';
 function draw(){
-  const keep=D,P=paginate(R);D=keep;
+  if(mode!=='page'){dirty=true;return}
+  dirty=false;
+  const now=D,P=paginate(R);D=now;
   $('pages').innerHTML=P.map(({out,sim,by,bach},i)=>{
     const flip=i%2===1,a=sim[0],z=sim[sim.length-1],t=IX.find(x=>x.n===a.n).topic,side=(txt,right)=>`<div class="hd" style="${right?'right':'left'}:${M}px;top:48px;font-size:23px">${txt}</div>`;
     const end=Math.max(...out.map(o=>o.rule||o.y+o.lh));
@@ -217,7 +221,17 @@ function read(){
   const p=(a,c)=>a.map(x=>`<p class="${c}">${x.map(([t,b])=>b?`<b>${esc(t)}</b>`:esc(t)).join('')}</p>`).join('');
   $('read').innerHTML=`<h2>${esc(D.head)}</h2>${p(D.tur,'tur')}`+[['בית יוסף',D.by],['בית חדש',D.bach],['מפרשים נוספים',D.ex]].map(([h,x])=>x.length?`<h2>${h}</h2>${p(x,'com')}`:'').join('');
 }
-const view=v=>{for(const [k,c]of[['page',''],['read','reading'],['biur','biur']]){$('v-'+k).setAttribute('aria-pressed',k===v);if(c)document.body.classList.toggle(c,k===v)}if(v==='page')size();go()};
+let left=null;
+function view(v){
+  if(mode==='page'&&v!=='page')left={cur,y:scrollY,w:innerWidth};
+  mode=v;
+  for(const [k,c]of[['page',''],['read','reading'],['biur','biur']]){$('v-'+k).setAttribute('aria-pressed',k===v);if(c)document.body.classList.toggle(c,k===v)}
+  if(v!=='page'){fill();scrollTo(0,0);return}
+  const same=!dirty&&left&&left.cur===cur&&left.w===innerWidth;
+  if(dirty)draw();else size();
+  if(same){scrollTo(0,left.y);still=scrollY}else go();
+}
+const fill=()=>{if(mode==='read')read();if(mode==='biur')biur()};
 for(const k of['page','read','biur'])$('v-'+k).onclick=()=>view(k);
 let X={biur:[],lessons:{}};
 async function biur(){
@@ -225,43 +239,92 @@ async function biur(){
   if(X.biur.includes(n))try{b=(await getJ(`data/b${(n-1)/10|0}.json`)).find(x=>x.n===n)}catch{err=true}
   if(n!==cur)return;
   const qa=a=>a.map(([h,t])=>`<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('');
-  box.innerHTML=`<h2>ביאור לסימן ${esc(D.h)}</h2>`+(b?`<p class="nose">${esc(b.nose)}</p><h2>מה כתוב בטור</h2>${qa(b.parts)}<h2>מה מוסיפים המפרשים</h2>${qa(b.mah)}<h2>לסיכום</h2><p class="sum">${esc(b.sum)}</p><p class="note">הביאור נכתב בידי בינה מלאכותית (Claude) מתוך הטור, בית יוסף, ב״ח ודרכי משה שבדף, ולא מתוך השיעורים. הוא עזר ללימוד ואינו פסק הלכה.</p>`:`<p>${err?'הביאור לא נטען. בדקו את החיבור ובחרו שוב את הסימן.':'לסימן הזה עדיין לא נכתב ביאור.'}</p>`)
+  box.innerHTML=`<h2>ביאור לסימן ${esc(D.h)}</h2>`+(b?`<p class="nose">${esc(b.nose)}</p><h2>מה כתוב בטור</h2>${qa(b.parts)}<h2>מה מוסיפים המפרשים</h2>${qa(b.mah)}<h2>לסיכום</h2><p class="sum">${esc(b.sum)}</p><p class="note">הביאור נכתב בידי בינה מלאכותית (Claude) מתוך הטור, בית יוסף, ב״ח ודרכי משה שבדף, ולא מתוך השיעורים. הוא עזר ללימוד ואינו פסק הלכה.</p>`:`<p>${err?'הביאור לא נטען. בדקו את החיבור. <button id="again">נסו שוב</button>':'לסימן הזה עדיין לא נכתב ביאור.'}</p>`)
    +(L.length?`<h2>שיעורים ביוטיוב</h2><ul>${L.map(([i,t,w])=>`<li><a href="https://www.youtube.com/watch?v=${i}">${esc(t)} – ${esc(w)}</a></li>`).join('')}</ul>`:'');
+  if(err)$('again').onclick=biur;
 }
-$('rashi').onclick=()=>{rashi=!rashi;$('rashi').setAttribute('aria-pressed',rashi);document.documentElement.style.setProperty('--com',rashi?'"Noto Rashi Hebrew"':'"Frank Ruhl Libre"');draw();go()};
-$('plus').onclick=()=>{zoom=Math.min(4,zoom*1.25);size()};$('minus').onclick=()=>{zoom=Math.max(.5,zoom/1.25);size()};
-addEventListener('resize',()=>size());
+// Change the size of the pages and keep the same spot of the same page under the toolbar.
+const bar=()=>document.querySelector('nav').offsetHeight;
+function keep(change){
+  if(mode!=='page'){change();return}
+  const b=bar(),box=$('pages'),W0=[...document.querySelectorAll('.wrap')],e=W0.find(w=>w.getBoundingClientRect().bottom>b);
+  if(!e){change();return}
+  const q=e.getBoundingClientRect(),v=(b-q.top)/q.height,mid=box.clientWidth/2,h=(q.left+q.width/2-mid)/q.width;
+  change();
+  const p=e.getBoundingClientRect(),by=v<0?b-q.top:v*p.height;
+  scrollTo(0,scrollY+p.top+by-bar());
+  const z=e.getBoundingClientRect();box.scrollLeft+=z.left+z.width/2-mid-h*z.width;
+  still=scrollY;
+}
+// Re-setting the text moves it to other pages: keep the distance travelled between this siman and the next.
+const headY=e=>e.getBoundingClientRect().top+scrollY;
+function resettle(change){
+  if(mode!=='page'){change();return}
+  const span=()=>{const H=[...document.querySelectorAll('.sh')],i=H.findIndex(e=>e.id==='s'+cur);if(i<0)return null;const a=headY(H[i]),z=H[i+1]?headY(H[i+1]):$('pages').getBoundingClientRect().bottom+scrollY;return[a,z-a]};
+  const a=span(),y=scrollY+bar(),f=a&&(y-a[0])/a[1];change();const z=span();
+  if(a&&z){scrollTo(0,z[0]-bar()+(f<0?y-a[0]:f*z[1]));still=scrollY}
+}
+$('rashi').onclick=()=>{rashi=!rashi;$('rashi').setAttribute('aria-pressed',rashi);document.documentElement.style.setProperty('--com',rashi?'"Noto Rashi Hebrew"':'"Frank Ruhl Libre"');resettle(draw)};
+const zoomBy=f=>keep(()=>{zoom=Math.min(5,Math.max(.5,zoom*f));size()}),stepZ=()=>innerWidth<=640?1.5:1.25;
+$('plus').onclick=()=>zoomBy(stepZ());$('minus').onclick=()=>zoomBy(1/stepZ());
+let wide=innerWidth;
+addEventListener('resize',()=>{if(innerWidth!==wide){wide=innerWidth;keep(()=>size())}});
 let IX=[],cur=0,job=0;const cache={};
 async function getJ(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()}
-async function show(){
-  const h=location.hash.slice(1),n=IX.some(x=>x.n==+h)?+h:(cur||saved()||1),my=++job,k=(n-1)/10|0;
-  if(n===cur){go();return}
-  let L=R;
-  if(!R.some(x=>x.n===n)){
-    $('msg').textContent='טוען…';
-    try{L=await(cache[k]??=getJ(`data/${k}.json`));if(my!==job)return}
-    catch(e){delete cache[k];if(my===job)$('msg').textContent='הסימן לא נטען. בדקו את החיבור ובחרו אותו שוב.';return}
-  }
-  D=L.find(x=>x.n===n);cur=n;
-  if(L!==R){R=L;draw()}
+const say=(t,retry)=>{$('msg').textContent=t;if(retry){const b=document.createElement('button');b.textContent='נסו שוב';b.onclick=retry;$('msg').append(b)}};
+const setHash=n=>{try{history.replaceState(null,'','#'+n)}catch{}};
+// The siman being read: toolbar, source link and saved place follow it.
+function mark(n){
+  cur=n;D=R.find(x=>x.n===n);
   $('pick').value=n;$('prev').disabled=n===IX[0].n;$('next').disabled=n===IX[IX.length-1].n;
   $('src').href='https://he.wikisource.org/wiki/'+encodeURIComponent('טור_אורח_חיים_'+D.h);
   try{localStorage.setItem('tur-siman',n)}catch{}
-  read();biur();$('msg').textContent='';go();document.body.dataset.ready=n;
 }
-// scroll to the page on which the chosen siman starts
+let busy=false;
+async function show(){
+  const h=location.hash.slice(1),n=IX.some(x=>x.n==+h)?+h:(cur||saved()||1),my=++job,k=(n-1)/10|0;
+  let L=R;busy=false;
+  if(!R.some(x=>x.n===n)){
+    busy=true;say('טוען…');
+    try{L=await(cache[k]??=getJ(`data/${k}.json`));if(my!==job)return}
+    catch(e){
+      delete cache[k];if(my!==job)return;
+      busy=false;say(`סימן ${IX.find(x=>x.n===n).h} לא נטען. בדקו את החיבור.`,()=>to(n));
+      if(cur){setHash(cur);$('pick').value=cur}
+      return;
+    }
+    busy=false;
+  }
+  const fresh=L!==R;R=L;mark(n);if(fresh)draw();
+  say('');fill();go();document.body.dataset.ready=n;
+}
+const to=n=>{if(location.hash==='#'+n)show();else location.hash=n};
+// scroll to the place where the chosen siman starts
+let still=-1;
 function go(){
-  const e=document.getElementById('s'+cur),b=document.querySelector('nav').offsetHeight;
-  if(!e||document.body.classList.contains('reading')||document.body.classList.contains('biur')){scrollTo(0,0);return}
-  const w=e.closest('.wrap'),y=e.offsetTop*w.offsetHeight/w.dataset.h;
-  scrollTo(0,w.getBoundingClientRect().top+scrollY-b-6+(e.offsetTop>200?y-40:0));
+  const e=document.getElementById('s'+cur);
+  if(mode!=='page'||!e){scrollTo(0,0);return}
+  const w=e.closest('.wrap'),k=w.offsetHeight/w.dataset.h,first=e.offsetTop<200;
+  scrollTo(0,headY(e)-bar()-6-(first?e.offsetTop:40)*k);still=scrollY;
 }
+// follow the reader: the last heading above the top of the screen is the current siman
+let tick=false;
+addEventListener('scroll',()=>{
+  if(tick)return;tick=true;
+  requestAnimationFrame(()=>{
+    tick=false;if(mode!=='page'||busy||!cur||Math.abs(scrollY-still)<3)return;
+    still=-1;
+    const w=document.querySelector('.wrap'),top=bar()+8+100*w.offsetHeight/w.dataset.h;let n=R[0].n;
+    for(const e of document.querySelectorAll('.sh')){if(e.getBoundingClientRect().top>top)break;n=+e.id.slice(1)}
+    if(n!==cur){mark(n);setHash(n)}
+  });
+},{passive:true});
 const saved=()=>{try{return+localStorage.getItem('tur-siman')||0}catch{return 0}};
-const step=d=>{const i=IX.findIndex(x=>x.n===cur)+d;if(IX[i])location.hash=IX[i].n};
+const step=d=>{const i=IX.findIndex(x=>x.n===cur)+d;if(IX[i])to(IX[i].n)};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-$('pick').onchange=e=>{if(location.hash==='#'+e.target.value)show();else location.hash=e.target.value};
+$('pick').onchange=e=>to(+e.target.value);
 addEventListener('hashchange',show);
-Promise.all([getJ('data/index.json'),getJ('data/extra.json').catch(()=>X),...['500 23px "Frank Ruhl Libre"','700 16px "Frank Ruhl Libre"','900 50px "Frank Ruhl Libre"','400 16px "Frank Ruhl Libre"','400 16px "Noto Rashi Hebrew"'].map(f=>document.fonts.load(f,'אבג (.'))]).then(([ix,x])=>{
+Promise.all([getJ('data/index.json'),getJ('data/extra.json').catch(()=>X),...['500 23px "Frank Ruhl Libre"','700 16px "Frank Ruhl Libre"','900 50px "Frank Ruhl Libre"','400 16px "Frank Ruhl Libre"','400 16px "Noto Rashi Hebrew"'].map(f=>document.fonts.load(f,'אבג (.').catch(()=>{}))]).then(([ix,x])=>{
   IX=ix;X=x;const g=[];ix.forEach(x=>{(g[g.length-1]?.t===x.topic?g[g.length-1]:(g.push({t:x.topic,a:[]}),g[g.length-1])).a.push(x)});
   $('pick').innerHTML=g.map(({t,a})=>`<optgroup label="${esc(t)}">${a.map(x=>`<option value="${x.n}">סימן ${esc(x.h)}${x.title?' – '+esc(x.title):''}</option>`).join('')}</optgroup>`).join('');
   show();

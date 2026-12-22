@@ -92,6 +92,19 @@ for n in range(1,698):
             p=paras(body)
             if p:p[0]=[[name+': ',1]]+p[0];r['ex']+=p
     r['title']=ti;r['topic']=topic.get(h,'');recs.append(r)
+# Passages of Beit Yosef repeated under the Bach heading: share of a paragraph's letter 10-grams found in Beit Yosef.
+# Siman 345 on Wikisource holds a run of them; they are dropped from Bach there and only reported elsewhere.
+REPEATED={345}
+let=lambda p:re.sub('[^א-ת]','',''.join(u[0] for u in p))
+for r in recs:
+    B=' '.join(map(let,r['by']));g={B[i:i+10] for i in range(len(B)-9)};keep=[]
+    for i,p in enumerate(r['bach']):
+        a=let(p);n=len(a)-9;q=sum(a[k:k+10] in g for k in range(n))/n if n>0 else 0
+        if q>.6 and (len(a)>=150 or r['n'] in REPEATED and len(a)>40):
+            print('Bach repeats Beit Yosef:',r['h'],'paragraph',i,len(a),round(q,2),'dropped' if r['n'] in REPEATED else 'kept')
+            if r['n'] in REPEATED:continue
+        keep.append(p)
+    r['bach']=keep
 last=''
 for r in recs:
     # the contents page stops before Hanukkah
@@ -116,5 +129,5 @@ for r in recs:
     s=re.sub(r'<ref[^>/]*>.*?</ref>|<!--.*?-->','',s,flags=re.S);s=re.sub(r'(?ms)^=+\s*הערות.*?(?=^==[^=]|\Z)','',s)
     s=re.sub(r'\[\[[^\]|]*\|','',s);s=re.sub(r'\{\{(טור|המרת|שוליים|הערה|עוגן)[^{}]*\}\}','',s)
     a=len(re.findall('[א-ת]',s));b=sum(len(re.findall('[א-ת]',u[0])) for f in('tur','by','bach','ex') for p in r[f] for u in p)
-    if b<a*.985-60:low.append((r['h'],a,b))
+    if b<a*.985-60 and r['n'] not in REPEATED:low.append((r['h'],a,b))
 print('possible loss',len(low),low[:40])
