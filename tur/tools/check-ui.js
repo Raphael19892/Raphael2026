@@ -379,6 +379,10 @@ const T = {
     const under = [];
     for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); const r = await p.evaluate(() => { const b = document.activeElement.getBoundingClientRect(), t = document.querySelector('#tabs').getBoundingClientRect().top; return document.activeElement.closest('#tabs') || b.bottom <= t + 1 && b.top >= 0 ? 0 : Math.round(b.bottom - t); }); if (r) under.push(r); }
     ok('nothing with the focus is under the bar', !under.length, under);
+    const q = await open('find', {h: 700}), cut = []; await q.fill('#fq', 'נר חנוכה'); await q.keyboard.press('Enter'); await q.waitForSelector('.hits li mark');
+    for (let i = 0; i < 24; i++) { await q.keyboard.press('Tab'); const r = await q.evaluate(() => { const e = document.activeElement, b = e.getBoundingClientRect(); return e.closest('.chips') && (b.left < -1 || b.right > innerWidth + 1) ? e.textContent : 0; }); if (r) cut.push(r); }
+    ok('a chip with the focus is whole', !cut.length, cut);
+    const h = await open('home'); await h.focus('.now .btn'); await h.keyboard.press('Tab'); ok('the ring shows on the dark table', await h.evaluate(() => getComputedStyle(document.activeElement).outlineColor) === 'rgb(255, 198, 92)');
   },
   async 'going back and strange addresses'() {
     const p = await open('home'); await go(p, '31'); await go(p, '31-2'); await p.goBack(); await ready(p, '31');

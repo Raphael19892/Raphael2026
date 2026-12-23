@@ -116,6 +116,8 @@ export function look() {
 
 look();
 addEventListener('hashchange', e => { hush(); leave(); route(e); });
+// In a row that scrolls sideways, what the keyboard has come to is shown whole.
+addEventListener('focusin', e => { if (e.target.matches(':focus-visible') && e.target.closest('.chips,.books')) e.target.scrollIntoView({block: 'nearest', inline: 'nearest'}); });
 document.addEventListener('who', () => { shell(now); });
 // The text is measured and scrolled to, so the fonts come first, unless they are slow.
 const fonts = Promise.all(['500 20px "Frank Ruhl Libre"', '400 20px "Frank Ruhl Libre"', '700 20px "Frank Ruhl Libre"', '900 20px "Frank Ruhl Libre"', '400 20px "David Libre"', '400 17px Assistant', '600 17px Assistant'].map(f => document.fonts.load(f, 'א').catch(() => {})));

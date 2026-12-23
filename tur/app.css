@@ -269,7 +269,7 @@ details.open .note{padding-bottom:18px}
 .after{margin-top:18px;font-size:19px}.after .acts,.body>.acts{margin-top:16px}
 
 /* home: the table, and the cloth that unrolls over it */
-.hero{background:var(--wood);color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0 118px,#0b20301f 118px 120px)}
+.hero{--ring:#ffc65c;background:var(--wood);color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0 118px,#0b20301f 118px 120px)}
 .hero blockquote p{text-wrap:pretty}
 .board{max-width:68rem;margin:0 auto;padding:34px 20px 40px}
 .board h1{font-size:clamp(36px,9.5vw,68px);font-weight:900;line-height:1.08}
