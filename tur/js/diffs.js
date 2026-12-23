@@ -1,38 +1,42 @@
 // Where the two customs part: a list by topic, the rulings of our own time, a map of the whole book, and a quiz.
-import {$, $$, IX, POSKIM, clean, copyDiff, diff, esc, getJ, hebG, info, ruling} from './core.js';
+import {$, $$, IX, POSKIM, SIDES, clean, copyDiff, diff, esc, getJ, hebG, info, names, rec, rulings} from './core.js';
 import {mine} from './mine.js';
 
 const TABS = [['', 'הבדלים'], ['now', 'פוסקי זמננו'], ['map', 'מפה'], ['quiz', 'חידון']];
-let topic = '', words = '', by = '';
+let topic = '', words = '', by = '', apart = '';
 export async function diffs(el, a = []) {
-  const tab = TABS.some(t => t[0] === a[0]) ? a[0] : '';
-  const f = {'': list, now, map, quiz}[tab], draw = await f.load();
+  const tab = a[0] === 'who' || TABS.some(t => t[0] === a[0]) ? a[0] : '';
+  if (tab === 'now' && a[1]) apart = a[1];
+  const f = {'': list, now, map, quiz, who}[tab], draw = await f.load();
   if (!el.isConnected) return;
   el.innerHTML = `<div class="wrap1 plain${tab === 'map' ? ' broad' : ''}"><h1>ספרדים ואשכנזים</h1><nav class="seg" aria-label="איך להציג את ההבדלים">${TABS.map(([k, t]) => `<a href="#diffs${k && '-' + k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="body"></div></div>`;
   draw($('.body', el));
 }
 
-// A list by topic, narrowed by topic and by words. card: how one is shown; text: what is searched in it; books: buttons for whose it is.
-const listing = ({file, lead, card, text, none, more, books}) => ({load: async () => {
+// A list by topic, narrowed by topic and by words. card: how one is shown; text: what is searched in it; books: also by posek, and by where the poskim of one side differ.
+const listing = ({file, lead, card, text, none, more, books, prep}) => ({load: async () => {
   const D = await getJ(file);
+  prep?.(D);
   return el => {
     const T = [...new Set(D.map(d => info(d[0]).topic))];
     if (!T.includes(topic)) topic = '';
-    el.innerHTML = `<p class="lead">${lead(D)}</p>${books ? `<div class="chips" role="group" aria-label="של מי">${[['', 'הכול'], ...Object.entries(POSKIM).map(([k, [name, side]]) => [k, `<i class="side" data-side="${side}"></i>${name}`])].map(([k, t]) => `<button data-who="${k}" aria-pressed="${k === by}">${t} <span>${k ? D.filter(d => d[2] === k).length : D.length}</span></button>`).join('')}</div>` : ''}
-<div class="filt"><label>נושא<select><option value="">כל הנושאים</option>${T.map(t => `<option${t === topic ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label>מילה<input type="search" autocomplete="off" value="${esc(words)}"></label></div><div class="all" aria-live="polite"></div>`;
-    const out = $('.all', el), sel = $('select', el), box = $('input', el);
+    el.innerHTML = `<p class="lead">${lead(D)}</p>${books ? `<div class="chips" role="group" aria-label="של מי">${[['', 'הכול'], ...Object.entries(POSKIM).filter(([k]) => k !== 'sa' && k !== 'rm').map(([k, [name, side]]) => [k, `<i class="side" data-side="${side}"></i>${name}`])].map(([k, t]) => [k, t, k ? D.filter(d => has(d, k)).length : D.length]).filter(x => x[2]).map(([k, t, c]) => `<button data-who="${k}" aria-pressed="${k === by}">${t} <span>${c}</span></button>`).join('')}</div>` : ''}
+<div class="filt">${books ? `<label>הבדלים<select id="apart">${[['', 'כל ההלכות'], ['s', 'פוסקי ספרד חלוקים ביניהם'], ['a', 'פוסקי אשכנז חלוקים ביניהם']].map(([k, t]) => `<option value="${k}"${k === apart ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<label>נושא<select id="topic"><option value="">כל הנושאים</option>${T.map(t => `<option${t === topic ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label>מילה<input type="search" autocomplete="off" value="${esc(words)}"></label></div><div class="all" aria-live="polite"></div>`;
+    const out = $('.all', el), sel = $('#topic', el), sides = $('#apart', el), box = $('input', el);
     let most;
     const draw = () => {
-      const w = clean(words).split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || !by || d[2] === by) && w.every(x => clean(text(d) + ' ' + info(d[0]).title).includes(x)));
+      const w = clean(words).split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || (!by || has(d, by)) && (!apart || d[4]?.includes(apart))) && w.every(x => clean(text(d) + ' ' + info(d[0]).title).includes(x)));
       let last = '';
       out.innerHTML = L.slice(0, most).map(d => (info(d[0]).topic !== last ? `<h2>${esc(last = info(d[0]).topic)}</h2>` : '') + card(d)).join('')
         + (L.length > most ? `<button class="btn">${more} (${L.length - most})</button>` : L.length ? '' : `<p>${none} נסו מילה אחרת או נושא אחר.</p>`);
       const b = $('.btn', out);
-      if (b) b.onclick = () => { const i = most; most += 40; draw(); $$('h3 .to', out)[i]?.focus(); };
+      if (b) b.onclick = () => { const i = most; most += 40; draw(); $$(books ? 'summary' : 'h3 .to', out)[i]?.focus(); };
     };
+    if (books) out.addEventListener('toggle', e => fill(e.target), true);
     out.onclick = e => { const b = e.target.closest('.cp'); if (b) copyDiff(b); };
     const fresh = () => { most = 40; draw(); };
     sel.onchange = () => { topic = sel.value; fresh(); };
+    if (sides) sides.onchange = () => { apart = sides.value; fresh(); };
     box.oninput = () => { words = box.value.trim(); fresh(); };
     if (books) $('.chips', el).onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; by = b.dataset.who; $$('.chips button', el).forEach(x => x.setAttribute('aria-pressed', x === b)); fresh(); };
     fresh();
@@ -40,8 +44,39 @@ const listing = ({file, lead, card, text, none, more, books}) => ({load: async (
 }});
 const list = listing({file: 'data/diffs.json', card: d => diff(d, true), text: d => d.slice(2).join(' '), more: 'עוד הבדלים', none: 'אין הבדל כזה ברשימה.',
   lead: D => `${D.length} מקומות שבהם הרמ״א נוהג אחרת מן המחבר. בכל אחד מהם יש קישור למקור.`});
-const now = listing({file: 'data/now.json', card: d => ruling(d), text: d => `${POSKIM[d[2]][0]} ${d[3]} ${d[4]}`, more: 'עוד פסקים', none: 'אין פסק כזה ברשימה.', books: true,
-  lead: D => `${D.length} שאלות של היום, מפיצה וקפה נמס ועד טיסה ומדיח כלים. הניסוח שלנו, ובכל תשובה קישור לדף שעליו היא מבוססת. למעשה שואלים רב, ובענייני בריאות גם רופא.`});
+const has = (d, k) => d[3].split(' ').includes(k);
+// Every halacha of every siman: a title with the names of the poskim. What they rule is loaded when it is opened.
+const now = listing({file: 'data/now.json', books: true, more: 'עוד הלכות', none: 'אין הלכה כזאת ברשימה.', text: d => `${d[2]} ${names(d[3].split(' '))}`,
+  prep: D => { const at = {}; D.forEach(d => { d.i = at[d[0]] = (at[d[0]] || 0) + 1; }); },
+  card: d => `<details class="hal fold" data-at="${d[0]}-${d.i}"><summary><h3><span>${esc(d[2])}</span></h3><small>סימן ${hebG(d[0])}, סעיף ${hebG(d[1])}. ${names(d[3].split(' '))}</small></summary></details>`,
+  lead: D => `${D.length} הלכות מכל הסימנים, ובכל אחת מה פוסקים פוסקי ספרד ומה פוסקי אשכנז. הניסוח שלנו, וליד כל פסק קישור למקום שבו הוא כתוב. למעשה שואלים רב, ובענייני בריאות גם רופא. <a href="#diffs-who">מי הם הפוסקים</a>`});
+async function fill(d) {
+  if (!d.open || $('.bds', d)) return;
+  const [n, i] = d.dataset.at.split('-').map(Number), q = await rec('biur', n).then(b => b.q[i - 1]).catch(() => null);
+  if (!$('.bds', d)) d.insertAdjacentHTML('beforeend', q ? rulings(q, n, true) : '<p>הפסקים לא נטענו. בדקו את החיבור, סגרו ופתחו שוב.</p>');
+}
+
+// Who the poskim are, how each of them rules, and where those of one side differ.
+const ABOUT = {
+  sa: ['רבי יוסף קארו, צפת', 'הפסק שפוסקי ספרד מתחילים ממנו. כאן הוא ״המחבר״.'],
+  bi: ['רבי יוסף חיים, בגדאד', 'הלכות לפי פרשות השבוע. מביא הרבה מדברי האר״י והמקובלים, ולפעמים מחמיר מן השולחן ערוך.'],
+  kh: ['רבי יעקב חיים סופר, בגדאד וירושלים', 'אוסף על כל סעיף את דברי האחרונים, ספרדים ואשכנזים, ומוסיף את מנהגי האר״י.'],
+  yy: ['הרב יצחק יוסף, לפי פסקי אביו הרב עובדיה יוסף', 'בדרך כלל פוסק כשולחן ערוך, גם במקום שבן איש חי נוהג אחרת.'],
+  rm: ['רבי משה איסרליש, קרקוב', 'ההגהות על השולחן ערוך, לפי מנהג אשכנז ופולין. מהן מתחילים פוסקי אשכנז.'],
+  mb: ['רבי ישראל מאיר הכהן מראדין, בעל ״חפץ חיים״', 'מסכם על כל סעיף מה הכריעו האחרונים. הדיון הארוך שלו נמצא בביאור הלכה.'],
+  ah: ['רבי יחיאל מיכל אפשטיין, נובהרדוק', 'מתחיל מן הגמרא והראשונים, ולעתים קרובות מיישב את המנהג.'],
+  ci: ['רבי אברהם ישעיהו קרליץ, בני ברק', 'מכריע מתוך עיון בגמרא ובראשונים, ולפעמים חולק על המשנה ברורה.'],
+  im: ['הרב משה פיינשטיין, ניו יורק', 'תשובות לשאלות שנשלחו אליו, רבות מהן על דברים שנוצרו בדורות האחרונים.'],
+};
+const who = {load: async () => {
+  const D = await getJ('data/now.json').catch(() => []), n = k => D.filter(d => d[4]?.includes(k)).length;
+  return el => {
+    el.innerHTML = `<p class="lead">על כל הלכה מובאים כאן פוסקי ספרד ופוסקי אשכנז זה מול זה. אלה הם, וכך כל אחד מהם פוסק.</p>
+${Object.entries(SIDES).map(([side, t]) => `<h2>${t}</h2><ul class="links">${Object.entries(ABOUT).filter(([k]) => POSKIM[k][1] === side).map(([k, [by, how]]) => `<li><div><b><i class="side" data-side="${side}"></i>${POSKIM[k][0]}</b><span>${by}<small>${how}</small></span></div></li>`).join('')}</ul>${n(side) ? `<p class="acts"><a class="btn" href="#diffs-now-${side}">${n(side)} הלכות ש${t} חלוקים בהן</a></p>` : ''}`).join('')}
+<p>אלה קווים כלליים ולא כלל קבוע: בכל הלכה כתוב מה פסק כל אחד, וקישור למקום. הטקסט המלא של בן איש חי, כף החיים, משנה ברורה וערוך השולחן נמצא באתר הזה. ילקוט יוסף, חזון איש ואגרות משה מובאים בניסוח שלנו, עם קישור למקור.</p>
+<div class="acts"><a class="btn main" href="#diffs-now">לכל ההלכות</a></div>`;
+  };
+}};
 
 const map = {load: async () => {
   const C = await getJ('data/cloth.json');

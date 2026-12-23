@@ -101,23 +101,50 @@ export const diff = ([n, s, t, x, y], where) => {
   return `<div class="diff"><h3${where ? '' : ` data-say="${esc(t)}"`}><span>${txt(t)}</span> <a class="to" href="#${n}-${s}">${where ? `סימן ${hebG(n)}, ` : ''}סעיף ${hebG(s)}</a><button class="cp" aria-label="העתקת ההבדל: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button></h3>
 <p data-side="s"${say}><b>ספרדים</b> <span>${txt(x)}</span></p><p data-side="a"${say}><b>אשכנזים</b> <span>${txt(y)}</span></p></div>`;
 };
-// A ruling of our own time, in the words of this site, with the page it rests on. i: its place in the siman, for the address #31-now-2.
+// The poskim whose rulings stand side by side on every halacha: name and side. Their order here is their order on the page.
 export const YALKUT = 'https://www.yalkut.info/';
 export const CHAZON = 'https://hebrewbooks.org/14336';
-export const POSKIM = {yy: ['ילקוט יוסף', 's', 'פסיקה ספרדית'], ci: ['חזון איש', 'a', 'פסיקה אשכנזית']};
-// fold: a title that opens, where a siman has many of them.
-export const ruling = ([n, s, who, t, x, url, whose], i, fold) => {
-  const h = `<h3${i ? ` data-say="${esc(t)}"` : ''}><span>${txt(t)}</span>`, to = `<a class="to" href="#${n}-${s}">${i ? '' : `סימן ${hebG(n)}, `}סעיף ${hebG(s)}</a>`;
-  const cp = `<button class="cp" aria-label="העתקת הפסק: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button>`;
-  const p = `<p${i ? ' data-say' : ''}><b><i class="side" data-side="${POSKIM[who][1]}"></i>${POSKIM[who][0]}, ${POSKIM[who][2]}</b> <span>${txt(x)}</span></p><a class="from" href="${esc(url)}">${who === 'yy' ? 'לדף הזה באתר ילקוט יוסף' : `המקור שלנו: ${esc(whose)}`}</a>`;
-  return fold ? `<details class="ruling fold" id="now-${i}"><summary>${h}</h3><small>סעיף ${hebG(s)}</small></summary><div>${p}${to}${cp}</div></details>`
-    : `<div class="ruling"${i ? ` id="now-${i}"` : ''}>${h} ${to}${cp}</h3>
-${p}</div>`;
-};
-// Copies a difference or a ruling, with its place in the Shulchan Arukh and the page it rests on.
+export const POSKIM = {sa: ['שולחן ערוך', 's'], bi: ['בן איש חי', 's'], kh: ['כף החיים', 's'], yy: ['ילקוט יוסף', 's'],
+  rm: ['הרמ״א', 'a'], mb: ['משנה ברורה', 'a'], bh: ['ביאור הלכה', 'a'], ah: ['ערוך השולחן', 'a'], ci: ['חזון איש', 'a'], im: ['אגרות משה', 'a']};
+export const SIDES = {s: 'פוסקי ספרד', a: 'פוסקי אשכנז'};
+export const names = who => who.map(w => POSKIM[w][0]).join(', ');
+// Where a row rests: the note in this site, or the page outside it, and how the place is called.
+const LETTER = {kh: 'אות', mb: 'ס״ק', ah: 'סעיף'}, SITE = {yy: YALKUT, ph: 'https://ph.yhb.org.il/'};
+function rests([who, , u, lab, at], n, s) {
+  if (!u) return [`#${n}-${s}`, `סעיף ${hebG(s)}`];
+  const no = +(u.match(/\d+$/) || 0);
+  if (who === 'bi') return [u, `${lab}, אות ${hebG(no)}`];
+  if (who === 'bh') return [u, `ד״ה ${lab}`];
+  if (LETTER[who]) return [u, `${LETTER[who]} ${hebG(lab || no)}`];
+  return [u.replace(/^(yy|ph):/, (_, k) => SITE[k]), who === 'yy' ? 'לדף באתר ילקוט יוסף' : `${at ? at + ', ' : ''}לפי ${lab}`];
+}
+// What every posek rules on one halacha, side against side. far: in a list of many simanim.
+export function rulings([s, t, rows, ds, da], n, far) {
+  const board = side => {
+    const by = [], vs = side === 's' ? ds : da;
+    for (const r of rows) if (POSKIM[r[0]][1] === side) by.at(-1)?.[0] === r[0] ? by.at(-1).push(r) : by.push([r[0], r]);
+    if (!by.length) return '';
+    return `<div class="bd" data-side="${side}"><h4>${SIDES[side]}</h4><dl>${by.map(([w, ...L]) => `<div><dt>${POSKIM[w][0]}</dt>${L.map(r => {
+      const [u, lab] = rests(r, n, s);
+      return `<dd data-say="${esc(`${POSKIM[w][0]}: ${r[1]}`)}"><span>${txt(r[1])}</span> <a class="from" href="${esc(u)}">${esc(lab)}</a></dd>`;
+    }).join('')}</div>`).join('')}</dl>${!vs ? '' : vs === '=' ? '<p class="vs" data-say="אין ביניהם הבדל"><b>אין ביניהם הבדל.</b></p>' : `<p class="vs" data-say="${esc('ההבדל ביניהם: ' + vs)}"><b>ההבדל ביניהם:</b> <span>${txt(vs)}</span></p>`}</div>`;
+  };
+  return `<div class="do"><a class="to" href="#${n}-${s}">${far ? `סימן ${hebG(n)}, ` : ''}סעיף ${hebG(s)}</a><button class="cp" aria-label="העתקת ההלכה: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button></div>
+<div class="bds">${(S.who === 'a' ? ['a', 's'] : ['s', 'a']).map(board).join('')}</div>`;
+}
+// One halacha on the page of its siman. i: its place there, for the address #31-now-2. fold: a title that opens.
+export function halacha(q, n, i, fold, open) {
+  const h = `<h3 data-say="${esc(q[1])}"><span>${txt(q[1])}</span></h3>`;
+  if (!fold) return `<div class="hal" id="now-${i}">${h}${rulings(q, n)}</div>`;
+  return `<details class="hal fold" id="now-${i}"${open ? ' open' : ''}><summary>${h}<small>${names([...new Set(q[2].map(r => r[0]))])}</small></summary>${rulings(q, n)}</details>`;
+}
+// Copies a difference, or a halacha with what each posek rules, with its place in the Shulchan Arukh and the pages it rests on.
 export function copyDiff(b) {
-  const d = b.closest('.diff,.ruling'), [, n, s] = $('.to', d).hash.match(/(\d+)-(\d+)/), from = $('.from', d);
-  copy(`${$('h3 span', d).textContent}\n${$$('p', d).map(p => `${$('b', p).textContent}: ${$('span', p).textContent}`).join('\n')}\n${place(+n, +s)}${from ? `\nבניסוח האתר שולחן ומפה, לפי ${from.href}` : ''}`);
+  const d = b.closest('.diff,.hal'), [, n, s] = $('.to', d).hash.match(/(\d+)-(\d+)/), at = place(+n, +s), title = $('h3 span', d).textContent;
+  if (d.matches('.diff')) return copy(`${title}\n${$$('p', d).map(p => `${$('b', p).textContent}: ${$('span', p).textContent}`).join('\n')}\n${at}`);
+  const out = new Set($$('.from', d).filter(a => a.host !== location.host).map(a => a.href));
+  const side = x => `${$('h4', x).textContent}\n${$$('dd,.vs', x).map(e => e.matches('.vs') ? e.textContent.trim() : `${e.dataset.say} (${$('.from', e).textContent})`).join('\n')}`;
+  copy(`${title}\n\n${$$('.bd', d).map(side).join('\n\n')}\n\n${at}\nבניסוח האתר שולחן ומפה${out.size ? `, לפי ${[...out].join(' ')}` : ''}`);
 }
 export const wide = matchMedia('(min-width:1060px)');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');

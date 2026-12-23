@@ -8,8 +8,9 @@ In biur/kol/:
     ? question (seif) | the Mechaber's words | the Rema's words | practice today      words quoted exactly
 
 Everything that can be compared with the Shulchan Arukh is compared.
-Rulings of our own time are in biur/poskim.txt, the pages of Yalkut Yosef by siman in biur/yalkut.txt, the places in the Chazon Ish in biur/chazon.txt.
-    python3 -I biur.py [--draft]"""
+What the later poskim rule, halacha by halacha, is in biur/psak.txt; see psak() below. The rulings of Yalkut Yosef and the Chazon Ish that it
+draws on are in biur/poskim.txt, the pages of Yalkut Yosef by siman in biur/yalkut.txt, the places in the Chazon Ish in biur/chazon.txt.
+    python3 -I biur.py [--draft] [--doubt]      --doubt lists the rows that share no word with the note they name"""
 import collections, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,6 +105,159 @@ def chazon():
     return {n: sorted(x, key=lambda y: y[0]) for n, x in at.items()}
 
 
+# The poskim in biur/psak.txt: how each is written there, the book its notes are in, its key in the page, its side.
+WHO = {'שע': ('', 'sa', 's'), 'בא': ('bi', 'bi', 's'), 'כה': ('kh', 'kh', 's'), 'יי': ('', 'yy', 's'),
+       'רמ': ('', 'rm', 'a'), 'מב': ('mb', 'mb', 'a'), 'בה': ('mb', 'bh', 'a'), 'עה': ('ah', 'ah', 'a'), 'חא': ('', 'ci', 'a'), 'אמ': ('', 'im', 'a')}
+RANK = {k: i for i, (_, k, _) in enumerate(WHO.values())}
+
+
+def notes(book, key):
+    out = {}
+    for k in range(70):
+        x = json.load(open(f'{D}{book}/{k}.json'))
+        for r in x[key] if isinstance(x, dict) else x:
+            out[r['n']] = r['c']
+    return out
+
+
+def stems(t):
+    """Words without their first letters of use, to see that a row and its note speak of the same thing."""
+    return {w[:3] for x in re.findall(r'[א-ת]{3,}', re.sub(r'(?<=[א-ת])["\'״׳](?=[א-ת])', '', t)) for w in (x, x[1:], x[2:]) if len(w) > 2}
+
+
+def psak(out, rulings):
+    """The halachot of each siman with what every posek says on them, from biur/psak.txt:
+
+    #253
+    2 title                  a halacha of seif 2
+    *·3 title                a halacha made of rule 3 of the siman in biur/kol
+    *÷1                      a halacha made of difference 1 of the siman, under its own title; *יי1 and *חא2 the same with a ruling
+    שע text                  the Shulchan Arukh; רמ the Rema
+    ·4                       rule 4 of the siman as the words of the Shulchan Arukh, or of the Rema when it says so
+    כה38 text                Kaf HaChaim, note 38 of the siman; so also מב Mishnah Berurah, בה Biur Halacha, עה Arukh HaShulchan
+    בא55-3 text              Ben Ish Chai, portion 55 letter 3
+    יי1                      ruling 1 of the siman in poskim.txt as it is; "יי1 text": the same page, in other words. So also חא
+    ÷1                       difference 1 of the siman between the Shulchan Arukh and the Rema: a row for each
+    אמ place | page | text   Igrot Moshe, by a page of Peninei Halacha that quotes him. So also חא
+    < text                   the difference among the Sephardi poskim; "<=" there is none
+    > text                   the difference among the Ashkenazi poskim; ">=" there is none
+
+    Rulings and differences that are not named stand as halachot of their own. -> {siman: [[seif, title, rows, difference s, difference a]]}, a row is [who, text, where, whose]"""
+    book = {w: notes(b, k) for w, (b, k, _) in WHO.items() if b and b != 'bi'}
+    unit = [x for k in range(20) for x in json.load(open(f'{D}bi/{k}.json'))]
+    got, used, n, h, doubt = collections.defaultdict(list), collections.defaultdict(set), None, None, 0
+
+    def text(t, most=300):
+        t = nice(t)
+        if not 8 <= len(t) <= most or re.search(r'  |[a-zA-Z—|]| [.,:?]|\.\.', t) or not t.endswith('.'):
+            err(n, 'row:', len(t), t[:90])
+        return t
+
+    def page(at):
+        return f'https://ph.yhb.org.il/{at}/' if re.fullmatch(r'(plus/)?\d\d-\d\d-\d\d', at) else at
+
+    def rows(line):
+        """The rows that a rule, a difference or a ruling of the siman gives, with its seif and its title"""
+        m = re.fullmatch(r'(·|÷|יי|חא)(\d+)(?: (.+))?', line)
+        kind, i, more = m[1], int(m[2]), m[3]
+        have = out[n].get('r' if kind == '·' else 'd', []) if kind in '·÷' else rulings.get(n, [])
+        if not 1 <= i <= len(have) or kind in WHO and have[i - 1][1] != WHO[kind][1]:
+            err(n, 'there is no', line[:60])
+            return 1, '', []
+        x = have[i - 1]
+        if kind == '·':
+            rema = re.match('(ל?דברי הרמ״א|הרמ״א( מוסיף| כותב| מביא)?)( ש|[:,] )', x[0])
+            return x[1], '', [['rm', x[0][rema.end():]] if rema else ['sa', x[0]]]
+        used[n].add(('d' if kind == '÷' else 'p') + m[2])
+        if kind == '÷':
+            return x[1], x[0], [['sa', re.sub('^המחבר: ', '', x[2])], ['rm', re.sub('^הרמ״א: ', '', x[3])]]
+        return x[0], x[2], [[x[1], text(more) if more else x[3], x[4], x[5]]]
+
+    for no, line in enumerate(open(f'{HERE}/../biur/psak.txt'), 1):
+        line = line.strip()
+        if not line or line.startswith('# '):
+            continue
+        if m := re.fullmatch(r'#(\d+)', line):
+            n, h = int(m[1]), None
+            if n in got:
+                err(n, 'twice in psak.txt')
+            got[n] = []
+        elif m := re.fullmatch(r'(\d+) (.+)', line):
+            s, t = int(m[1]), nice(m[2])
+            if not 1 <= s <= len(SA[n]['s']) or len(t) > 48 or t.endswith('.'):
+                err(n, 'halacha:', line[:80])
+            h = [s, t, [], '', '']
+            got[n].append(h)
+        elif m := re.fullmatch(r'\*([·÷יח][יא]?\d+)(?: (.+))?', line):
+            s, t, R = rows(m[1])
+            t = nice(m[2]) if m[2] else t
+            if not t or len(t) > 48 or t.endswith('.'):
+                err(n, 'halacha:', line[:80])
+            h = [s, t, R, '', '']
+            got[n].append(h)
+        elif line in ('<=', '>='):
+            h[3 if line == '<=' else 4] = '='
+        elif m := re.fullmatch(r'([<>]) (.+)', line):
+            h[3 if m[1] == '<' else 4] = text(m[2])
+        elif re.fullmatch(r'[·÷]\d+|(יי|חא)\d+( .+)?', line):
+            h[2] += rows(line)[2]
+        elif m := re.fullmatch(r'(אמ|חא) ([^|]+) \| (\S+) \| (.+)', line):
+            url = page(m[3])
+            whose = SITES.get(url.split('/')[2].removeprefix('www.'), '')
+            if not whose:
+                err(n, 'source:', line[:90])
+            h[2].append([WHO[m[1]][1], text(m[4]), url, whose, nice(m[2])])
+        elif m := re.fullmatch(r'(שע|רמ) (.+)', line):
+            h[2].append([WHO[m[1]][1], text(m[2])])
+            if m[1] == 'רמ' and not said(n, h[0], 1):
+                err(n, f'the Rema is silent in seif {h[0]}:', line[:60])
+        elif m := re.fullmatch(r'בא(\d+)-(\d+) (.+)', line):
+            u, l = int(m[1]), int(m[2])
+            if u >= len(unit) or not 1 <= l <= len(unit[u]['s']) or not unit[u]['s'][l - 1]:
+                err(n, 'Ben Ish Chai:', line[:60])
+                continue
+            h[2].append(['bi', text(m[3]), f'#bic-{u}-{l}', f"{'שנה ראשונה' if unit[u]['y'] == 1 else 'שנה שנייה'}, {unit[u]['p']}"])
+            if '--doubt' in sys.argv and len(stems(m[3] + ' ' + h[1]) & stems(' '.join(unit[u]['s'][l - 1]))) < 2:
+                doubt += 1
+                print('?', n, h[1], '|', line[:140])
+        elif m := re.fullmatch(r'(כה|מב|בה|עה)(\d+) (.+)', line):
+            c, i, k = book[m[1]][n], int(m[2]), WHO[m[1]][1]
+            if not 1 <= i <= len(c):
+                err(n, 'note:', line[:60])
+                continue
+            s = c[i - 1][0]
+            lab = nice(' '.join(re.sub('[.:*]', '', c[i - 1][1]).split()[:4])) if k == 'bh' else c[i - 1][3] if len(c[i - 1]) > 3 else ''  # the letter that is printed, where it is another
+            h[2].append([k, text(m[3]), f'#{n}{f"-{s}" if s else ""}-{k}-{i}'] + [lab] * bool(lab))
+            if '--doubt' in sys.argv and (len(stems(m[3] + ' ' + h[1]) & stems(c[i - 1][1] + ' ' + c[i - 1][2])) < 2 or s and s != h[0]):
+                doubt += 1
+                print('?', n, h[0], h[1], '|', line[:120], '| seif', s)
+        else:
+            err(n, f'psak.txt line {no}:', line[:90])
+    hand = sum(map(len, got.values()))
+    for n in out:
+        for i, (t, s, x, y) in enumerate(out[n].get('d', []), 1):
+            if f'd{i}' not in used[n]:
+                got[n].append([s, t, [['sa', re.sub('^המחבר: ', '', x)], ['rm', re.sub('^הרמ״א: ', '', y)]], '', ''])
+        for i, (s, who, t, x, url, whose) in enumerate(rulings.get(n, []), 1):
+            if f'p{i}' not in used[n]:
+                got[n].append([s, t, [[who, x, url, whose]], '', ''])
+    for n, H in got.items():
+        for h in H:
+            h[2].sort(key=lambda r: RANK[r[0]])
+            side = [sum(1 for r in h[2] if next(w[2] for w in WHO.values() if w[1] == r[0]) == x) for x in 'sa']
+            if not h[2] or h[3] and side[0] < 2 or h[4] and side[1] < 2:
+                err(n, 'rows:', h[1], side)
+            for r in h[2]:  # the addresses that repeat are written short
+                if len(r) > 2:
+                    r[2] = r[2].replace('https://www.yalkut.info/', 'yy:').replace('https://ph.yhb.org.il/', 'ph:')
+                if len(r) > 3 and r[0] == 'yy':
+                    del r[3:]
+        H.sort(key=lambda h: h[0])
+    print({'halachot': sum(map(len, got.values())), 'written by hand': hand, 'simanim by hand': sum(1 for n in got if any(len(h[2]) > 2 or h[3] or h[4] for h in got[n])),
+           'rows': dict(collections.Counter(r[0] for H in got.values() for h in H for r in h[2])), 'differences among one side': sum(bool(h[3]) + bool(h[4]) for H in got.values() for h in H), **({'to look at': doubt} if doubt else {})})
+    return got
+
+
 def main():
     out, diffs, daily, seen = {}, [], [], collections.Counter()
     for f in sorted(glob.glob(HERE + '/../biur/kol/*.txt')):
@@ -161,13 +315,28 @@ def main():
         for k in ('r', 'd'):
             if not r[k]:
                 del r[k]
-    now, page = poskim()
-    for n, *row in now:
-        out[n].setdefault('p', []).append(row)
+    said_, page = poskim()
+    by = collections.defaultdict(list)
+    for n, *row in said_:
+        by[n].append(row)
+    now, H = [], psak(out, by)
+    # a letter of Ben Ish Chai that a ruling names is shown among those of its siman; a fourth number says that it came from here
+    M = {int(n): [x for x in L if len(x) < 4] for n, L in json.load(open(D + 'bi/map.json')).items()}
+    for n, s, (u, l) in ((n, h[0], map(int, r[2].split('-')[1:])) for n in H for h in H[n] for r in h[2] if r[0] == 'bi'):
+        if [u, l] not in [x[:2] for x in M.setdefault(n, [])]:
+            M[n].append([u, l, s, 1])
+    json.dump({n: sorted(L, key=lambda x: (not x[2], x[2], x[0], x[1])) for n, L in sorted(M.items()) if L}, open(D + 'bi/map.json', 'w'), separators=(',', ':'))
+    for n, H in sorted(H.items()):
+        out[n]['q'] = H
+        for s, t, R, *d in H:  # s, a: the poskim of this side differ among themselves
+            apart = ''.join(x for x, y in zip('sa', d) if y and y != '=')
+            now.append([n, s, t, ' '.join(dict.fromkeys(r[0] for r in R))] + [apart] * bool(apart))
     at = chazon()
     for k, x in (('y', page), ('c', at)):
         for n in x:
             out[n][k] = x[n]
+    for r in out.values():
+        r.pop('d', None)
     missing = [n for n in IX if n not in out]
     if missing and '--draft' not in sys.argv:
         err(0, 'missing', missing)
@@ -178,7 +347,7 @@ def main():
     for name, x in (('diffs', diffs), ('daily', daily), ('now', now), ('index', list(IX.values()))):
         open(f'{D}{name}.json', 'w').write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in x) + '\n]\n')
     print({'simanim': len(out), 'missing': len(missing), 'rules': sum(len(r.get('r', [])) for r in out.values()), 'differences': len(diffs), 'questions': len(daily),
-           'rulings': len(now), 'pages': len(page), 'chazon': len(at),
+           'rulings': len(said_), 'pages': len(page), 'chazon': len(at),
            'letters': sum(len(json.dumps(r, ensure_ascii=False)) for r in out.values()), 'bad': len(bad)})
     sys.exit(bool(bad))
 

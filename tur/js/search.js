@@ -96,8 +96,8 @@ async function fetchHit(b, n, k) {
   if (b === 'bi') { const x = (await getJ(`data/bi/${n / 5 | 0}.json`))[n % 5]; return {t: x.s[k].join(' '), at: `פרשת ${x.p}, אות ${hebG(k + 1)}`, to: `bic-${n}-${k + 1}`}; }
   const at = `סימן ${hebG(n)}`;
   if (b === 'sa' || b === 'rm') { const x = await rec('sa', n); return {t: x.s[k].filter(([kind]) => (kind === 1) === (b === 'rm')).map(s => s[1]).join(' ').replace(/\{\d+\}/g, ''), at: `${at}, סעיף ${hebG(k + 1)}`, to: `${n}-${k + 1}`}; }
-  if (b === 'biur') { const x = await rec('biur', n); return {t: [x.t, ...(x.r || []).map(r => r[0]), ...(x.d || []).map(d => `${d[0]}: ${d[2]} ${d[3]}`)].join(' '), at, to: `${n}-sa`}; }
-  if (b === 'now') { const p = (await rec('biur', n)).p[k]; return {t: `${p[2]}: ${p[3]}`, at: `${at}, סעיף ${hebG(p[0])}, ${POSKIM[p[1]][0]}`, to: `${n}-now-${k + 1}`}; }
+  if (b === 'biur') { const x = await rec('biur', n); return {t: [x.t, ...(x.r || []).map(r => r[0])].join(' '), at, to: `${n}-sa`}; }
+  if (b === 'now') { const [s, t, rows, ...d] = (await rec('biur', n)).q[k]; return {t: `${t}. ${rows.map(r => `${POSKIM[r[0]][0]}: ${r[1]}`).join(' ')} ${d.filter(x => x && x !== '=').join(' ')}`, at: `${at}, סעיף ${hebG(s)}`, to: `${n}-now-${k + 1}`}; }
   if (['tur', 'by', 'bach'].includes(b)) { const x = await rec('tur', n); return {t: x[b][k].map(r => r[0]).join(''), at, to: `${n}-${b}-${k + 1}`}; }
   const r = await rec(b, n), more = k - r.c.length, pre = r.p?.length || 0;
   if (more >= 0) return {t: more < pre ? r.p[more] : r.x[more - pre].join(' '), at: `${at}, ${more < pre ? 'הקדמה' : 'משנת סופרים'}`, to: `${n}-${more < pre ? 1 : (await rec('sa', n)).s.length}-${b}-${k + 1}`};

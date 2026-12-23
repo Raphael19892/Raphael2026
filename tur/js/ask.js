@@ -1,5 +1,5 @@
 // Questions about the siman, answered by Claude from the texts of the siman itself. Hidden where the page may not ask.
-import {$, POSKIM, esc, heb, hebG, info, rec} from './core.js';
+import {$, POSKIM, SIDES, esc, heb, hebG, info, rec} from './core.js';
 
 const IDEAS = ['להסביר את הסימן במילים פשוטות', 'מה ההבדל למעשה בין ספרדים לאשכנזים?', 'לתת דוגמה מהחיים לכל סעיף'];
 let refused = false; // the reader said no; Claude asks again only after the page is reloaded
@@ -19,13 +19,16 @@ async function sources(n, r, b, q) {
     return list.map(c => [score(c), c]).sort((a, c) => c[0] - a[0] || a[1].i - c[1].i).filter(([, c]) => len + c.l.length < max && (len += c.l.length)).map(([, c]) => c).sort((a, c) => a.i - c.i).map(c => c.l).join('\n');
   };
   const [mb, kh] = await Promise.all([pick('mb', 22000), pick('kh', 22000)]);
-  return `שולחן ערוך אורח חיים סימן ${heb(n)}, ${info(n).title}\n${cut(text, 40000)}\n\nמשנה ברורה (פוסק אשכנזי):\n${mb}\n\nכף החיים (פוסק ספרדי):\n${kh}${b?.p ? `\n\nפוסקי זמננו, בתמצית של האתר (ילקוט יוסף ספרדי, חזון איש אשכנזי):\n${b.p.map(([s, who, t, x]) => `סעיף ${heb(s)}, ${POSKIM[who][0]}, ${t}: ${x}`).join('\n')}` : ''}${b?.c ? `\n\nהיכן חזון איש דן בסימן, לפי המפתח של ספרו (נושאים בלבד, בלי הפסק שלו):\n${b.c.map(([s, t]) => `סימן ${heb(s)} בספר חזון איש: ${t}`).join('\n')}` : ''}`;
+  return `שולחן ערוך אורח חיים סימן ${heb(n)}, ${info(n).title}\n${cut(text, 40000)}\n\nמשנה ברורה (פוסק אשכנזי):\n${mb}\n\nכף החיים (פוסק ספרדי):\n${kh}${b?.q ? `\n\nמה פוסקים הפוסקים בכל הלכה, בתמצית של האתר:\n${b.q.map(brief).join('\n')}` : ''}${b?.c ? `\n\nהיכן חזון איש דן בסימן, לפי המפתח של ספרו (נושאים בלבד, בלי הפסק שלו):\n${b.c.map(([s, t]) => `סימן ${heb(s)} בספר חזון איש: ${t}`).join('\n')}` : ''}`;
 }
+
+// One halacha of the siman in lines: each posek with his side, and the differences among them.
+const brief = ([s, t, rows, ...d]) => `סעיף ${heb(s)}, ${t}:\n` + rows.map(([w, x]) => `- ${POSKIM[w][0]} (${SIDES[POSKIM[w][1]]}): ${x}\n`).join('') + d.map((x, i) => x && `- ההבדל בין ${Object.values(SIDES)[i]}: ${x === '=' ? 'אין' : x}\n`).join('');
 
 export async function ask(el, n, r, b) {
   const sample = await window.claude?.use?.('sample').catch(() => null);
   if (!sample || refused || !el.isConnected) return;
-  el.innerHTML = `<h2>לשאול את קלוד על הסימן</h2><p class="soft">התשובה נכתבת מתוך השולחן ערוך, המשנה ברורה${b?.p ? ', כף החיים ופוסקי זמננו' : ' וכף החיים'} שעל הסימן הזה, ואינה פסק הלכה.</p>
+  el.innerHTML = `<h2>לשאול את קלוד על הסימן</h2><p class="soft">התשובה נכתבת מתוך השולחן ערוך, המשנה ברורה${b?.q ? ', כף החיים ופוסקי זמננו' : ' וכף החיים'} שעל הסימן הזה, ואינה פסק הלכה.</p>
 <div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>
 <form><label for="q">שאלה על סימן ${hebG(n)}</label><textarea id="q" rows="2" maxlength="600"></textarea><button class="btn main">לשאול</button></form><div class="answer" aria-live="polite"></div>`;
   const f = $('form', el), q = $('#q', el), out = $('.answer', el), go = $('form .btn', el);
@@ -44,7 +47,7 @@ export async function ask(el, n, r, b) {
     const p = $('p', out);
     try {
       const src = await sources(n, r, b, text);
-      const a = await sample(`אתה עוזר ללומד הלכה. ענה בעברית פשוטה וקצרה על השאלה, רק מתוך המקורות שלפניך. ליד כל טענה כתוב בסוגריים את המקור: סעיף, משנה ברורה / כף החיים עם האות, או שם הפוסק מזמננו. הפרד בין מנהג הספרדים (המחבר, כף החיים, ילקוט יוסף) למנהג האשכנזים (הרמ״א, משנה ברורה, חזון איש) כשיש ביניהם הבדל. אם התשובה לא נמצאת במקורות, אמור זאת. אל תפסוק למעשה. כתוב טקסט רגיל, בלי סימני עיצוב.\n\nהשאלה: ${text}\n\nהמקורות:\n${src}`,
+      const a = await sample(`אתה עוזר ללומד הלכה. ענה בעברית פשוטה וקצרה על השאלה, רק מתוך המקורות שלפניך. ליד כל טענה כתוב בסוגריים את המקור: סעיף, משנה ברורה / כף החיים עם האות, או שם הפוסק מזמננו. הפרד בין פוסקי ספרד (המחבר, בן איש חי, כף החיים, ילקוט יוסף) לפוסקי אשכנז (הרמ״א, משנה ברורה, ערוך השולחן, חזון איש, אגרות משה) כשיש ביניהם הבדל, ואמור גם במה חלוקים פוסקים מאותו צד. אם התשובה לא נמצאת במקורות, אמור זאת. אל תפסוק למעשה. כתוב טקסט רגיל, בלי סימני עיצוב.\n\nהשאלה: ${text}\n\nהמקורות:\n${src}`,
         {signal: my.signal, cache: false, onText: ({text: t}) => { if (my === stop) p.textContent = t; }});
       if (my === stop) p.textContent = a.text;
     } catch (e) {

@@ -45,6 +45,9 @@ def pack(ids):
     return out
 
 
+WHO = dict(sa='שולחן ערוך', bi='בן איש חי', kh='כף החיים', yy='ילקוט יוסף', rm='הרמ״א', mb='משנה ברורה', bh='ביאור הלכה', ah='ערוך השולחן', ci='חזון איש', im='אגרות משה')
+
+
 def docs():
     """(book, siman, text) in the order the page counts them."""
     def load(sub, book=None):
@@ -58,10 +61,10 @@ def docs():
             for s in r['s']:
                 yield book, r['n'], ' '.join(t for k, t in s if (k == 1) == (book == 'rm'))
     for r in load('biur/'):
-        yield 'biur', r['n'], ' '.join([r['t']] + [t for t, *_ in r.get('r', [])] + [' '.join(map(str, d)) for d in r.get('d', [])])
+        yield 'biur', r['n'], ' '.join([r['t']] + [t for t, *_ in r.get('r', [])])
     for r in load('biur/'):
-        for _, who, title, text, *_ in r.get('p', []):
-            yield 'now', r['n'], ' '.join(({'yy': 'ילקוט יוסף', 'ci': 'חזון איש'}[who], title, text))
+        for _, title, rows, *apart in r.get('q', []):
+            yield 'now', r['n'], ' '.join([title] + [f'{WHO[who]} {text}' for who, text, *_ in rows] + apart)
     for b, sub in (('mb', 'mb/'), ('bh', 'mb/'), ('kh', 'kh/'), ('ma', 'ah/'), ('tz', 'ah/'), ('ah', 'ah/')):
         for r in load(sub, b if sub != 'kh/' else None):
             for c in r['c']:

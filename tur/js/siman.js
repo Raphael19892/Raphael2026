@@ -1,5 +1,5 @@
 // A siman of the Shulchan Arukh: explanation, the Mechaber's text, the Rema's cloth over it, and the commentaries beside it.
-import {$, $$, BOOKS, CHAZON, S, YALKUT, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, ruling, set, txt, wide} from './core.js';
+import {$, $$, BOOKS, CHAZON, S, YALKUT, calm, copy, copyDiff, esc, getJ, halacha, heb, hebG, icon, info, names, order, paras, place, rec, set, txt, wide} from './core.js';
 import {doneButton, memo, own, wire} from './mine.js';
 import {ask} from './ask.js';
 import {listen} from './listen.js';
@@ -40,9 +40,9 @@ function biur(b, n) {
   if (!b) return '';
   return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${txt(b.t)}</p>
 ${b.r?.length ? `<ul class="rules">${b.r.map(([t, ...at]) => `<li data-say="${esc(t)}">${txt(t)}${at.map(s => link(n, s)).join('')}</li>`).join('')}</ul>` : ''}
-${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
-<h2>פוסקי זמננו</h2>${b.p ? rulings(b.p, n) : ''}${(S.who === 'a' ? [places(b.c, n), pages(b.y, n)] : [pages(b.y, n), places(b.c, n)]).join('')}${none(b)}
-<p class="fine">${b.p ? `פוסקי זמננו מובאים בניסוח שלנו, לפי המקור שבקישור. ${HEALTH.test(JSON.stringify(b.p)) ? 'מה שכתוב בהם על בריאות הוא מידע כללי ולא ייעוץ רפואי. ' : ''}` : ''}${b.c ? 'המקומות בספר חזון איש רשומים לפי המפתח שבראשו. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+<h2>פוסקי זמננו</h2><p class="soft">מה פוסקים בכל הלכה בן איש חי, כף החיים וילקוט יוסף, ומולם משנה ברורה, ערוך השולחן, חזון איש ואגרות משה, ומה ההבדל ביניהם. <a href="#diffs-who">מי הם הפוסקים</a></p>
+${b.q ? halachot(b.q, n) : ''}${(S.who === 'a' ? [places(b.c, n), pages(b.y, n)] : [pages(b.y, n), places(b.c, n)]).join('')}${none(b)}
+<p class="fine">${b.q ? `דברי הפוסקים מובאים בניסוח שלנו, וליד כל אחד קישור למקום שבו הם כתובים. ${HEALTH.test(JSON.stringify(b.q)) ? 'מה שכתוב בהם על בריאות הוא מידע כללי ולא ייעוץ רפואי. ' : ''}` : ''}${b.c ? 'המקומות בספר חזון איש רשומים לפי המפתח שבראשו. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך, הרמ״א והפוסקים. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
 }
 // The siman on the site of Yalkut Yosef: its topic, its page, or a list of its pages.
 function pages(Y, n) {
@@ -58,21 +58,24 @@ function places(C, n) {
   if (C.length === 1) return `<div class="out at"><p>חזון איש, ${at(C[0])}</p>${book}</div>`;
   return `<details class="out at"${C.length < 5 ? ' open' : ''}><summary>סימן ${hebG(n)} בספר חזון איש: ${C.length} מקומות</summary><ul>${C.map(c => `<li>${at(c)}</li>`).join('')}</ul>${book}</details>`;
 }
-// Said openly where one of the two books has nothing on the siman that we know of. A ruling may still stand above: then it came from another place.
+// Said openly: which of the poskim have no ruling here yet, and where one of the two books of our time has nothing on the siman that we know of.
 function none(b) {
-  const has = who => b.p?.some(p => p[1] === who), t = [];
-  if (!b.y && !b.c && !b.p) t.push('לא מצאנו את הסימן הזה באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש.');
+  const has = new Set((b.q || []).flatMap(h => h[2].map(r => r[0]))), t = [];
+  const not = ['bi', 'kh', 'yy', 'mb', 'ah', 'ci', 'im'].filter(k => !has.has(k) && !(k === 'mb' && has.has('bh')));
+  if (not.length) t.push(`בסימן הזה עוד לא הבאנו פסק של ${names(not)}.`);
+  if (!b.y && !b.c && !has.has('yy') && !has.has('ci')) t.push('לא מצאנו את הסימן הזה באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש.');
   else {
-    if (!b.y) t.push(has('yy') ? 'לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר באתר.' : 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.');
-    if (!b.c) t.push(has('ci') ? 'הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור שרשום מתחתיו.' : 'במפתח של ספר חזון איש לא מצאנו את הסימן הזה.');
+    if (!b.y) t.push(has.has('yy') ? 'לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר באתר.' : 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.');
+    if (!b.c) t.push(has.has('ci') ? 'הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור שרשום לידו.' : 'במפתח של ספר חזון איש לא מצאנו את הסימן הזה.');
   }
   return t.map(x => `<p class="soft none">${x}</p>`).join('');
 }
-// By seif; on the same seif the reader's own side comes first. The number of a ruling is its place in the file.
-function rulings(P, n) {
-  const mine = {s: 'yy', a: 'ci'}[S.who], many = P.length > 6;
-  return P.map((p, i) => [p, i + 1]).sort(([p], [q]) => p[0] - q[0] || (q[1] === mine) - (p[1] === mine)).map(([p, i]) => ruling([n, ...p], i, many)).join('');
+// The halachot by seif. Where there are more than three, each is a title that opens, and the first is open. The number of a halacha is its place in the file.
+function halachot(Q, n) {
+  const fold = Q.length > 3;
+  return (fold ? `<button class="btn" id="all" aria-pressed="false">${openAll(Q.length)}</button>` : '') + Q.map((h, i) => halacha(h, n, i + 1, fold, !i)).join('');
 }
+const openAll = k => `לפתוח את כל ${k} ההלכות`;
 // A seif as text to paste elsewhere: the Mechaber, the Rema's glosses, the source.
 function plain(segs, n, s) {
   const parts = [];
@@ -98,6 +101,13 @@ ${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul
 <dialog id="notes" aria-labelledby="notes-h"><div class="nh"><button data-go="-1" aria-label="הסעיף הקודם">${icon('prev')}</button><h2 id="notes-h" tabindex="-1"></h2><button data-go="1" aria-label="הסעיף הבא">${icon('next')}</button><button class="x2" aria-label="סגירה">${icon('x')}</button></div><div class="books" role="tablist" aria-label="המפרשים"></div><div class="nb" role="tabpanel" tabindex="0"></div></dialog>`;
   wire(el, n);
   ask($('#ask', el), n, r, b);
+  const all = $('#all', el);
+  if (all) all.onclick = () => {
+    const on = all.getAttribute('aria-pressed') !== 'true';
+    $$('.hal', el).forEach(d => { d.open = on; });
+    all.setAttribute('aria-pressed', on);
+    all.textContent = on ? 'לסגור את ההלכות' : openAll(b.q.length);
+  };
   listen(el);
   cloth(el, at);
   const now = book === 'now', t = $(now ? '#now-' + i : '#s-' + at, el);
@@ -144,6 +154,7 @@ function notes(el, n, r, at, first, note) {
     body.scrollTop = 0;
     const e = note && $(`[data-i="${note}"]`, body);
     if (e) { e.classList.add('on'); body.scrollTop = e.offsetTop - body.offsetTop - 12; }
+    else if (note && book === 'bi') location.hash = `#bic-${note}`; // a letter that is not among those shown on this siman
   }
   const show = (seif, note) => {
     s = seif;
@@ -168,6 +179,9 @@ function notes(el, n, r, at, first, note) {
     if (m) { book = 'mb'; show(+m.closest('.seif').dataset.s, m.dataset.i); }
     if (a) show(+a.dataset.more);
     if (c) { const k = +c.dataset.copy; k ? copy(plain(r.s[k - 1], n, k)) : copyDiff(c); }
+    // the note a ruling rests on opens beside it, without leaving the place
+    const f = e.target.closest('.from'), to = f?.host === location.host && f.hash.match(/^#(?:\d+(?:-(\d+))?-([a-z]+)-(\d+)|bic-(\d+-\d+))$/);
+    if (to && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); book = to[2] || 'bi'; show(+to[1] || s, to[3] || to[4]); }
   };
 
   // Follow the reader on a wide screen: the seif at the top of the window, and near the end of the page a lower one,
@@ -221,7 +235,7 @@ async function benIshChai(n) {
     const x = units[i][u % 5];
     if (!s && by !== 0) h += `<h3>קטעים נוספים באותו נושא</h3>`;
     by = s;
-    h += `<div class="note"><p class="soft"><a href="#bic-${u}-${l}">${YEAR[x.y]}, ${esc(x.p)}, אות ${hebG(l)}</a></p>${x.s[l - 1].map(paras).join('')}</div>`;
+    h += `<div class="note" data-i="${u}-${l}"><p class="soft"><a href="#bic-${u}-${l}">${YEAR[x.y]}, ${esc(x.p)}, אות ${hebG(l)}</a></p>${x.s[l - 1].map(paras).join('')}</div>`;
   });
   return h;
 }

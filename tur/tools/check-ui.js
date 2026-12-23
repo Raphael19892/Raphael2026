@@ -66,7 +66,7 @@ const ls = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}')
 
 const T = {
   async 'every screen opens and fits'() {
-    const V = ['home', 'diffs', 'diffs-now', 'diffs-map', 'diffs-quiz', 'find', 'bic', 'bic-3-7', 'about', '1', '31-tur', '31-daf', '31-2-mb-7', '31-by-4', '314-now-2', '695', '551', '697-daf'];
+    const V = ['home', 'diffs', 'diffs-now', 'diffs-who', 'diffs-map', 'diffs-quiz', 'find', 'bic', 'bic-3-7', 'about', '1', '31-tur', '31-daf', '31-2-mb-7', '31-by-4', '314-now-2', '695', '551', '697-daf'];
     await Promise.all([360, 700, 1060, 1440].map(async w => {
       const p = await open('home', {w, h: 860});
       for (const v of V) {
@@ -146,8 +146,9 @@ const T = {
     await p.click('[data-copy="2"]'); await until(p, () => /הועתק/.test(document.querySelector('#msg').textContent));
     let t = await clip();
     ok('a seif', /^בחוה"מ/.test(t) && /\nהרמ״א: וי"א/.test(t) && !/[{}]/.test(t) && t.endsWith('שולחן ערוך אורח חיים, סימן ל״א סעיף ב׳'), JSON.stringify(t.slice(-60)));
-    await p.click('.diff .cp'); await p.waitForTimeout(100); t = await clip();
-    ok('a difference', /^תפילין בחול המועד\nספרדים: .+\nאשכנזים: .+\nשולחן ערוך אורח חיים, סימן ל״א סעיף ב׳$/.test(t), t);
+    const hol = await p.evaluate(() => [...document.querySelectorAll('.hal')].find(e => e.querySelector('h3').textContent === 'תפילין בחול המועד').id);
+    await p.evaluate(id => { document.getElementById(id).open = true; }, hol); await p.click(`#${hol} .cp`); await p.waitForTimeout(100); t = await clip();
+    ok('a halacha, side by side', /^תפילין בחול המועד\n\nפוסקי ספרד\nשולחן ערוך: .+ \(סעיף ב׳\)[^]*\n\nפוסקי אשכנז\nהרמ״א: [^]*\n\nשולחן ערוך אורח חיים, סימן ל״א סעיף ב׳\nבניסוח האתר שולחן ומפה/.test(t), t);
     await go(p, 'home'); await p.click('#share'); await p.waitForTimeout(100); t = await clip();
     ok('the question of the day', /\?\n\nהמחבר: .+\n\nהרמ״א: /.test(t) && /סעיף/.test(t));
     await go(p, 'diffs'); await p.click('.diff .cp'); await p.waitForTimeout(100);
@@ -260,7 +261,7 @@ const T = {
     ok('stops', await until(p, () => !document.querySelector('.saying') && document.querySelector('#hear').textContent === 'להקשיב') && await p.evaluate(() => calls.stop) === 1);
     await p.click('#hear'); await until(p, () => document.querySelector('.saying')); await go(p, '32');
     ok('stops on leaving', await p.evaluate(() => calls.stop) === 2);
-    await go(p, '451'); await p.waitForSelector('#hear:not([hidden])'); await p.click('#now-2 summary'); const before = await p.evaluate(() => calls.said.length); await p.click('#hear');
+    await go(p, '451'); await p.waitForSelector('#hear:not([hidden])'); await p.evaluate(() => [...document.querySelectorAll('.hal')].find(e => e.querySelector('h3').textContent === 'הכשרת מיקרוגל לפסח').querySelector('summary').click()); const before = await p.evaluate(() => calls.said.length); await p.click('#hear');
     ok('of many answers, only the open ones', await until(p, n => calls.said.length > n, before) && await p.evaluate(() => { const t = calls.said.at(-1)[0].map(l => l.text); return t.includes('הכשרת מיקרוגל לפסח') && !t.includes('הכשרת תנור אפייה לפסח'); }));
   },
   async 'choosing a siman'() {
@@ -290,7 +291,7 @@ const T = {
   },
   async 'search'() {
     const p = await open('find');
-    const P = await p.evaluate(async () => Object.fromEntries((await Promise.all([0, 1, 2, 3, 4, 5, 6].map(k => fetch(`data/biur/${k}.json`).then(r => r.json())))).flat().flatMap(b => (b.p || []).map((r, i) => [r[2], `#${b.n}-now-${i + 1}`])))), now = title => P[title];
+    const P = await p.evaluate(async () => Object.fromEntries((await Promise.all([0, 1, 2, 3, 4, 5, 6].map(k => fetch(`data/biur/${k}.json`).then(r => r.json())))).flat().flatMap(b => (b.q || []).map((r, i) => [r[1], `#${b.n}-now-${i + 1}`])))), now = title => P[title];
     await p.fill('#fq', 'תפילין בחול המועד');
     ok('finds, abbreviations too', await until(p, () => document.querySelectorAll('.hits li').length > 8) && await p.$eval('.count', e => +e.textContent.match(/[\d,]+/)[0].replace(',', '')) > 45, await text(p, '.count'));
     await p.fill('#fq', 'חול המועד'); await until(p, () => +document.querySelector('.count')?.textContent.replace(',', '').match(/\d+/)[0] > 400);
@@ -371,63 +372,102 @@ const T = {
     ok('large enough on a phone', await f() > 11 && await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${b.toFixed(1)} -> ${(await f()).toFixed(1)}px`);
   },
   async 'rulings of our own time'() {
-    const p = await open('314', {keep: {who: 'a'}}), who = q => q.$$eval('.ruling', a => a.map(e => e.id + ' ' + e.querySelector('b').textContent));
-    const order = await who(p), all = await p.evaluate(async () => (await fetch('data/now.json')).json());
-    ok('on the page of the siman, the reader\'s side first', order.join() === 'now-2 חזון איש, פסיקה אשכנזית,now-1 ילקוט יוסף, פסיקה ספרדית', order);
-    ok('each with its page', (await p.$$eval('.ruling .from', a => a.map(e => e.href))).every(h => /^https:\/\/(www\.yalkut\.info|ph\.yhb\.org\.il)\//.test(h)));
+    const p = await open('1', {keep: {who: 'a'}}), kol = await p.evaluate(async () => (await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async k => (await fetch(`data/biur/${k}.json`)).json()))).flat().map(b => ({q: [], ...b})));
+    const all = await p.evaluate(async () => (await fetch('data/now.json')).json()), Q = n => kol[n - 1].q, find = (n, t) => Q(n).findIndex(h => h[1] === t) + 1;
+    const SIDE = {sa: 's', bi: 's', kh: 's', yy: 's', rm: 'a', mb: 'a', bh: 'a', ah: 'a', ci: 'a', im: 'a'}, NAMES = {sa: 'שולחן ערוך', bi: 'בן איש חי', kh: 'כף החיים', yy: 'ילקוט יוסף', rm: 'הרמ״א', mb: 'משנה ברורה', bh: 'ביאור הלכה', ah: 'ערוך השולחן', ci: 'חזון איש', im: 'אגרות משה'};
+    // what the cards of a siman show -> [title, [[side, the poskim in it, what is said of the difference], ...]]
+    const cards = q => q.$$eval('.hal', a => a.map(e => [e.querySelector('h3').textContent, [...e.querySelectorAll('.bd')].map(b => [b.dataset.side, [...b.querySelectorAll('dt')].map(d => d.textContent).join(), b.querySelector('.vs')?.textContent || ''])]));
+    const want = (n, first) => Q(n).map(([, t, rows, ds, da]) => [t, (first === 'a' ? 'as' : 'sa').split('').map(x => [x, [...new Set(rows.filter(r => SIDE[r[0]] === x).map(r => NAMES[r[0]]))].join(), ({s: ds, a: da}[x] || '').replace(/^=$/, 'אין ביניהם הבדל.').replace(/^(?!$|אין ביניהם הבדל\.$)/, 'ההבדל ביניהם: ')]).filter(b => b[1])]);
+    ok('every posek with his side, the reader\'s side first, and the difference among them', JSON.stringify(await cards(p)) === JSON.stringify(want(1, 'a')), JSON.stringify((await cards(p))[0]));
+    ok('the halachot of a siman stand by seif', kol.every(b => b.q.every((h, i) => !i || h[0] >= b.q[i - 1][0])));
+    ok('all the poskim on a siman that was read', new Set(Q(1).flatMap(h => h[2].map(r => r[0]))).size >= 6, [...new Set(Q(1).flatMap(h => h[2].map(r => r[0])))]);
+    ok('the first open, the others titles', await p.$$eval('.hal', a => a.every((e, i) => e.open === !i)) && await p.$$eval('.hal>summary', a => a.every(e => e.offsetHeight >= 44)));
+    await p.click('#all'); ok('all of them at once', await p.$$eval('.hal', a => a.every(e => e.open)) && await text(p, '#all') === 'לסגור את ההלכות');
+    ok('each row says where it is written', await p.$$eval('.bd dd', a => a.every(d => { const x = d.querySelector('.from'); return x && x.textContent.length > 4 && /^(#\d+(-\d+)?(-[a-z]+-\d+)?|#bic-\d+-\d+|https:\/\/.+)$/.test(x.getAttribute('href')); })));
+    // the note opens beside the ruling, and the reader stays where he is
+    const y = () => p.evaluate(() => scrollY), src = b => p.$eval(`.from[href*="${b}"]`, a => { a.scrollIntoView({block: 'center'}); return a.hash.match(/\d+$/)[0]; });
+    const no = await src('-kh-'), before = await y(); await p.click('.from[href*="-kh-"]');
+    ok('a note of Kaf HaChaim opens from its row', await until(p, no => document.querySelector('#notes[open] .note.on')?.dataset.i === no && document.querySelector('#notes [aria-selected=true]').dataset.b === 'kh', no) && await p.evaluate(() => location.hash) === '#1');
+    await p.click('#notes .x2'); ok('and closing it leaves the reader in place', Math.abs(await y() - before) < 3, [before, await y()]);
+    const let_ = await src('#bic-'); await p.click('.from[href*="#bic-"]');
+    ok('and so a letter of Ben Ish Chai', await until(p, i => /בן איש חי/.test(document.querySelector('#notes-h').textContent) && document.querySelector('#notes .note.on')?.dataset.i.endsWith('-' + i), let_) && await p.evaluate(() => location.hash) === '#1');
+    await p.click('#notes .x2'); await p.click('#all'); ok('and closed again', await p.$$eval('.hal', a => a.every(e => !e.open)));
+    const w2 = await open('2', {w: 1280, h: 900}); await w2.click('#all');
+    ok('side by side on a wide screen', await w2.$$eval('.bds', a => a.filter(e => e.children.length === 2).every(e => { const [x, y] = [...e.children].map(c => c.getBoundingClientRect()); return Math.abs(x.top - y.top) < 2 && x.left > y.right; })) && await w2.$$eval('.bds', a => a.some(e => e.children.length === 2)));
+
+    const outside = await p.evaluate(async () => (await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async k => (await fetch(`data/biur/${k}.json`)).text()))).join().match(/https?:\/\/[^/"]+/g));
+    ok('outside only known sites', outside.every(h => /^https:\/\/(ph\.yhb\.org\.il|(www\.)?etzion\.org\.il|he\.wikipedia\.org|hebrewbooks\.org|www\.yalkut\.info|www\.hidabroot\.org|www\.kikar\.co\.il)$/.test(h)), [...new Set(outside)]);
+    await go(p, '314');
     const out = q => q.$$eval('.out:not(.at) a', a => a.map(e => decodeURI(e.href)));
     ok('one page of Yalkut Yosef on the siman', await text(p, '.out:not(.at)') === 'ילקוט יוסף: איסור בנין וסתירה בשבת' && (await out(p)).join() === 'https://www.yalkut.info/2014/04/09/סימן-שיד-איסור-בנין-וסתירה-בשבת/', await out(p));
-    ok('read aloud with the rest', await p.$$eval('.ruling [data-say]', a => a.length) === 4);
     await go(p, '313'); ok('or to its subject', await text(p, '.out:not(.at)') === 'הלכות שבת באתר ילקוט יוסף' && (await out(p)).join() === 'https://www.yalkut.info/category/הלכות-שבת/', await out(p));
     await go(p, '158'); ok('a few pages are open to see', await p.$eval('.out:not(.at)', e => e.open) && /סימן קנ״ח באתר ילקוט יוסף: 2 דפים/.test(await text(p, '.out:not(.at) summary')) && (await out(p)).length === 2);
     await go(p, '318'); const shut = !await p.$eval('.out:not(.at)', e => e.open); await p.click('.out:not(.at) summary');
     ok('many are folded until asked for', shut && await p.$eval('.out:not(.at) li a', e => e.offsetHeight >= 44) && (await out(p)).length > 9 && new Set(await out(p)).size === (await out(p)).length, (await out(p)).length);
-    const places = q => q.$$eval('.at li,.at p', a => a.map(e => e.textContent)), sides = q => q.$$eval('.biur .out', a => a.map(e => e.matches('.at') ? 'ci' : 'yy').join());
+    const places = q => q.$$eval('.at li,.at p', a => a.map(e => e.textContent)), sides = q => q.$$eval('.biur .out', a => a.map(e => e.matches('.at') ? 'ci' : 'yy').join()), none = async n => { await go(p, String(n)); return p.$$eval('.none', a => a.map(e => e.textContent)); };
     await go(p, '253'); const at = await places(p);
     ok('where the Chazon Ish deals with the siman, the reader\'s side first', at.length === 3 && at.every(t => /^סימן ל״[וזח]: [א-ת]/.test(t)) && await sides(p) === 'ci,yy' && await text(p, '.at summary') === 'סימן רנ״ג בספר חזון איש: 3 מקומות' && await p.$eval('.at a', a => a.href === 'https://hebrewbooks.org/14336' && a.offsetHeight >= 44), at);
-    await go(p, '380'); ok('one place is one line', (await places(p)).join() === 'חזון איש, סימן פ״א: ביטול רשות של מי ששכח לערב' && !await p.$('.at summary,.ruling'));
-    ok('and what was not found is said', await text(p, '.none') === 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.' && !await p.$('.out:not(.at)'));
-    await go(p, '416'); ok('of both books', /באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש/.test(await text(p, '.none')) && !await p.$('.out,.ruling'));
-    await go(p, '404'); ok('an answer from another page is said to be so', /^לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר/.test(await text(p, '.none')) && await p.$$eval('.ruling', e => e.length) === 1 && !await p.$('.out:not(.at)'));
-    await go(p, '90'); ok('and so for the other book', /^הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור/.test(await text(p, '.none')) && !await p.$('.at'));
-    await go(p, '314'); ok('and nothing is said where both were found', !await p.$('.none'));
+    ok('and what was not found is said', (await none(380)).at(-1) === 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.' && !await p.$('.out:not(.at)'), await none(380));
+    ok('one place is one line', (await places(p)).join() === 'חזון איש, סימן פ״א: ביטול רשות של מי ששכח לערב' && !await p.$('.at summary'));
+    ok('of both books', /באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש/.test((await none(416)).at(-1)) && !await p.$('.out'));
+    ok('an answer from another page is said to be so', (await none(404)).some(t => /^לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר/.test(t)) && !await p.$('.out:not(.at)'));
+    ok('and so for the other book', (await none(90)).some(t => /^הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור/.test(t)) && !await p.$('.at'));
+    // who of the seven has nothing on a siman yet is said there, and only of him
+    const SEVEN = ['bi', 'kh', 'yy', 'mb', 'ah', 'ci', 'im'];
+    for (const n of [1, 6, 314, 416]) {
+      const have = new Set(Q(n).flatMap(h => h[2].map(r => r[0]))), lack = SEVEN.filter(k => !have.has(k) && !(k === 'mb' && have.has('bh'))).map(k => NAMES[k]).join(', '), said = (await none(n)).filter(t => t.startsWith('בסימן הזה עוד לא הבאנו פסק של ')).join();
+      ok(`siman ${n}: who is not here yet`, said === (lack && `בסימן הזה עוד לא הבאנו פסק של ${lack}.`), [said, lack]);
+    }
     const fine = async n => { await go(p, n); return /מידע כללי ולא ייעוץ רפואי/.test(await text(p, '.biur .fine')); };
     ok('answers on health are said not to be medical advice, and only they', await fine('554') && await fine('442') && !await fine('423'));
-    const kol = await p.evaluate(async () => (await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async k => (await fetch(`data/biur/${k}.json`)).json()))).flat());
     ok('every siman has its line', kol.length === 697 && kol.every(b => (b.c || []).every(([s, t]) => s >= 1 && s <= 156 && t.length > 5)) && kol.filter(b => b.c).length > 190, kol.filter(b => b.c).length);
-    const s = await open('314', {keep: {who: 's'}}); ok('Sephardim: the other way round', /^now-1 ילקוט יוסף/.test((await who(s))[0]) && await sides(s) === 'yy,ci', await sides(s));
-    await go(s, '314-now-2');
-    ok('an address of its own', await s.$eval('#now-2', e => { const y = e.getBoundingClientRect().top; return e.classList.contains('on') && y > 40 && y < innerHeight - 100; }) && !await s.$('#notes[open]'));
-    const w = await open('314-now-2', {w: 1280, h: 860}); await w.waitForSelector('.nb .note');
-    ok('and no note of the commentary is marked by it', !await w.$('.note.on') && !!await w.$('#now-2.on'));
+
+    const s = await open('1', {keep: {who: 's'}}); ok('Sephardim: the other way round', JSON.stringify(await cards(s)) === JSON.stringify(want(1, 's')));
+    await go(s, '253'); ok('in the places too', await sides(s) === 'yy,ci', await sides(s));
+    await go(s, '1-now-3');
+    ok('an address of its own', await s.$eval('#now-3', e => { const y = e.getBoundingClientRect().top; return e.open && e.classList.contains('on') && y > 40 && y < innerHeight - 100; }) && !await s.$('#notes[open]'));
+    const w = await open('1-now-3', {w: 1280, h: 860}); await w.waitForSelector('.nb .note');
+    ok('and no note of the commentary is marked by it', !await w.$('.note.on') && !!await w.$('#now-3.on'));
+
     await go(s, 'diffs-now');
-    const n = () => s.$$eval('.all .ruling', a => a.length), chip = k => s.click(`[data-who="${k}"]`);
+    const n = () => s.$$eval('.all .hal', a => a.length), chip = k => s.click(`[data-who="${k}"]`), small = () => s.$$eval('.all .hal small', a => a.map(e => e.textContent));
     ok('the list', await n() === 40 && (await text(s, '.lead')).startsWith(all.length + ' '), await n());
-    const beside = () => s.$$eval('.all h3', a => a.every(h => { const y = r => (r.top + r.bottom) / 2; return Math.abs(y(h.querySelector('.cp').getBoundingClientRect()) - y(h.querySelector('span').getClientRects()[0])) < 16; }));
-    ok('the copy button stays beside a long title', await beside());
-    await chip('ci'); const ci = all.filter(r => r[2] === 'ci').length;
-    ok('one book', await n() === Math.min(ci, 40) && await s.$$eval('.all .ruling b', a => a.every(b => b.textContent.startsWith('חזון איש'))), ci);
-    await chip(''); await s.fill('.filt input', 'פיצה');
-    ok('by word', await n() === 1 && await s.$eval('.ruling .to', a => a.hash) === '#168-17');
-    await s.context().grantPermissions(['clipboard-read', 'clipboard-write']); await s.click('.ruling .cp'); await s.waitForTimeout(100);
+    ok('as many as in all the simanim', all.length === kol.reduce((c, b) => c + b.q.length, 0), all.length);
+    ok('a button for every posek who has a ruling', (await s.$$eval('[data-who]', a => a.map(e => e.dataset.who))).join() === ['', ...['bi', 'kh', 'yy', 'mb', 'bh', 'ah', 'ci', 'im'].filter(k => all.some(r => r[3].split(' ').includes(k)))].join());
+    await chip('ci'); const ci = all.filter(r => r[3].split(' ').includes('ci')).length;
+    ok('one posek', await n() === Math.min(ci, 40) && (await small()).every(t => t.includes('חזון איש')) && (await text(s, '[data-who=ci] span')) === String(ci), ci);
+    await chip(''); await s.selectOption('#apart', 's'); const ds = all.filter(r => r[4]?.includes('s')).length;
+    ok('only where the Sephardi poskim differ', ds > 0 && await n() === Math.min(ds, 40), [ds, await n()]);
+    await s.click('.all .hal summary'); await s.waitForSelector('.all .bd[data-side=s] .vs span'); ok('and the difference is there', (await s.$eval('.all .bd[data-side=s] .vs', e => e.textContent)).length > 25);
+    await s.selectOption('#apart', ''); await s.fill('.filt input', 'פיצה');
+    ok('by word', await n() === 1 && /^סימן קס״ח, סעיף י״ז/.test((await small())[0]), await small());
+    await s.click('.all .hal summary'); await s.waitForSelector('.all .bds');
+    await s.context().grantPermissions(['clipboard-read', 'clipboard-write']); await s.click('.hal .cp'); await s.waitForTimeout(100);
     const got = await s.evaluate(() => navigator.clipboard.readText());
-    ok('copied with its source, and as our own words', /^פיצה\nילקוט יוסף, פסיקה ספרדית: /.test(got) && /סימן קס״ח סעיף י״ז\nבניסוח האתר/.test(got) && /https:\/\/www\.yalkut\.info\//.test(got), got);
+    ok('copied with its source, and as our own words', /^פיצה\n\nפוסקי ספרד\n/.test(got) && /\nילקוט יוסף: /.test(got) && /סימן קס״ח סעיף י״ז\nבניסוח האתר/.test(got) && /https:\/\/www\.yalkut\.info\//.test(got), got);
+    ok('its place is a link', await s.$eval('.hal .to', a => a.hash) === '#168-17');
     await go(s, 'diffs'); ok('the word is kept in the other list', await s.inputValue('.filt input') === 'פיצה');
-    await s.fill('.filt input', ''); ok('and there too', await s.$$eval('.all .diff', a => a.length) === 40 && await beside());
+    const beside = () => s.$$eval('.all .diff h3', a => a.every(h => { const y = r => (r.top + r.bottom) / 2; return Math.abs(y(h.querySelector('.cp').getBoundingClientRect()) - y(h.querySelector('span').getClientRects()[0])) < 16; }));
+    await s.fill('.filt input', ''); ok('and the copy button stays beside a long title', await s.$$eval('.all .diff', a => a.length) === 40 && await beside());
+
     await go(s, 'find'); await s.fill('#fq', 'במבה'); await s.press('#fq', 'Enter');
-    await s.waitForSelector('.hits[data-b=now] li a'); await s.click('.hits[data-b=now] li a'); await ready(s, '203-now-1');
-    ok('found by search, and marked', await text(s, '#now-1 mark') === 'במבה', await s.evaluate(() => location.hash));
-    await go(s, '451-now-10'); ok('the tenth of a siman too, opened', await s.$eval('#now-10', e => e.classList.contains('on') && e.open && e.querySelector('p').offsetHeight > 0));
-    const shutNow = () => s.$$eval('.ruling', a => a.filter(e => e.matches('details:not([open])')).length), many = all.filter(r => r[0] === 451).length;
-    ok('where there are many, the others are titles', many > 6 && await shutNow() === many - 1 && await s.$$eval('.fold>summary', a => a.every(e => e.offsetHeight >= 44)), await shutNow());
-    await s.click('#now-2 summary');
-    ok('that open', await shutNow() === many - 2 && await s.$eval('#now-2 .from', a => a.offsetHeight >= 44 && a.href.startsWith('https://www.yalkut.info/')) && await s.$eval('#now-2 .to', a => /^#451-/.test(a.hash)));
-    await s.click('#now-2 .cp'); await s.waitForTimeout(100);
-    ok('and are copied like the rest', /^הכשרת מיקרוגל לפסח\nילקוט יוסף, פסיקה ספרדית: /.test(await s.evaluate(() => navigator.clipboard.readText())));
-    await go(s, '338'); ok('a few are open to see', !await s.$('.fold') && !!await s.$('#now-2 p'));
+    await s.waitForSelector('.hits[data-b=now] li a'); await s.click('.hits[data-b=now] li a'); const bamba = Q(203).findIndex(h => JSON.stringify(h).includes('במבה')) + 1; await ready(s, `203-now-${bamba}`);
+    ok('found by search, and marked', await text(s, `#now-${bamba} mark`) === 'במבה' && await s.$eval(`#now-${bamba}`, e => e.open !== false), await s.evaluate(() => location.hash));
+    const micro = find(451, 'הכשרת מיקרוגל לפסח'), many = Q(451).length; await go(s, `451-now-${many}`);
+    ok('the last of a siman too, opened', many > 9 && await s.$eval(`#now-${many}`, e => e.classList.contains('on') && e.open && e.querySelector('dd').offsetHeight > 0));
+    await s.click(`#now-${micro} summary`); await s.click(`#now-${micro} .cp`); await s.waitForTimeout(100);
+    ok('and copied like the rest', /^הכשרת מיקרוגל לפסח\n\nפוסקי ספרד\n[^]*ילקוט יוסף: /.test(await s.evaluate(() => navigator.clipboard.readText())));
+    const few = kol.find(b => b.q.length > 1 && b.q.length < 4).n; await go(s, String(few)); ok('a few are open to see', !await s.$('.hal.fold,#all') && !!await s.$('#now-2 dd'), few);
+
     const h = await open('home'), links = await h.$$eval('#modern .links a', a => a.map(e => e.hash));
     ok('four on the first page', links.length === 4 && new Set(links).size === 4 && links.every(x => /^#\d+-now-\d+$/.test(x)), links);
-    await h.click('#modern .links a'); ok('and they open', await until(h, () => document.querySelector('.ruling.on')));
+    ok('of the poskim of our own time, under their own titles', (await h.$$eval('#modern .links a', a => a.map(e => [e.hash, e.querySelector('span').firstChild.textContent]))).every(([x, t]) => { const [, n, i] = x.match(/^#(\d+)-now-(\d+)$/), q = Q(+n)[i - 1]; return q[1] === t && q[2].some(r => /yy|ci|im/.test(r[0])); }));
+    await h.click('#modern .links a'); ok('and they open', await until(h, () => document.querySelector('.hal.on')));
+
+    await go(h, 'diffs-who');
+    ok('who the poskim are', (await h.$$eval('.links b', a => a.map(e => e.textContent))).join() === Object.values(NAMES).filter(x => x !== 'ביאור הלכה').join(), await h.$$eval('.links b', a => a.map(e => e.textContent)));
+    await h.click('.acts a[href="#diffs-now-a"]'); await ready(h, 'diffs-now-a'); const da = all.filter(r => r[4]?.includes('a')).length;
+    ok('and from there to where they differ', await h.$$eval('.all .hal', a => a.length) === Math.min(da, 40) && await h.$eval('#apart', e => e.value) === 'a', da);
   },
   async 'a printed page that does not load'() {
     const p = await open('31-daf', {w: 1100}); p.quiet = true;
@@ -478,7 +518,7 @@ const T = {
     const p = await open('home'); await go(p, '31'); await go(p, '31-2'); await p.goBack(); await ready(p, '31');
     ok('back', /ל״א/.test(await text(p, 'h1')));
     for (const h of ['700', '0', 'xyz', '31-99', '31-1-zz-4', 'bic-999', '31-1-mb-9999']) { await p.evaluate(h => { location.hash = h; }, h); ok('#' + h, await until(p, h => document.body.dataset.ready === h, h) && await p.$$eval('#view h1', a => a.length) === 1); }
-    for (const h of ['31-99', '314-now-9']) { await go(p, '318-15'); await go(p, h); ok(`#${h} opens at the top`, await p.evaluate(() => scrollY) === 0); }
+    for (const h of ['31-99', '314-now-99']) { await go(p, '318-15'); await go(p, h); ok(`#${h} opens at the top`, await p.evaluate(() => scrollY) === 0); }
   },
 };
 (async () => {
