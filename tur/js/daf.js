@@ -213,11 +213,13 @@ function goTo() {
   still = scrollY;
 }
 const FONTS = [`500 23px ${FR}`, `700 16px ${FR}`, `900 50px ${FR}`, `400 16px ${FR}`, '400 20px "David Libre"', '600 13px Assistant'];
+// Lines are justified by measuring, so every font must be there first, with its spaces and punctuation, which lie in a file of their own.
+const load = f => document.fonts.load(f, 'אבג (.').catch(() => {}), rashi = () => S.rashi && load('400 16px "Noto Rashi Hebrew"');
 let fonts;
 export async function daf(el, n, follow) {
   onSiman = follow;
-  fonts ??= Promise.all(FONTS.map(f => document.fonts.load(f, 'אבג (.').catch(() => {})));
-  if (S.rashi) await document.fonts.load('400 16px "Noto Rashi Hebrew"', 'אבג').catch(() => {});
+  fonts ??= Promise.all(FONTS.map(load));
+  await rashi();
   busy = true;
   const vol = S.vol, L = vol === 'tur' ? await getJ(`data/${decade(n)}.json`) : [await shulchan(n)];
   await fonts;
@@ -242,7 +244,7 @@ function wire(el) {
     set({rashi: !S.rashi});
     e.target.setAttribute('aria-pressed', S.rashi);
     document.body.classList.toggle('rashi', S.rashi);
-    if (S.rashi) await document.fonts.load('400 16px "Noto Rashi Hebrew"', 'אבג').catch(() => {});
+    await rashi();
     resettle(draw);
   };
   $('.vol', el).onclick = e => { const b = e.target.closest('[data-vol]'); if (b && b.dataset.vol !== S.vol) { set({vol: b.dataset.vol}); R = []; onSiman(cur, true); } };

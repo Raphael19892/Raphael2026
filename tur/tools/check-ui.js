@@ -249,7 +249,9 @@ const T = {
     const a = await at(5); for (let i = 0; i < 3; i++) await p.click('#plus');
     ok('zoom keeps the place', Math.abs(await at(5) - a) < 200, [a, await at(5)].map(Math.round));
     for (let i = 0; i < 3; i++) await p.click('#minus');
-    await p.click('#rashi'); await until(p, () => document.body.classList.contains('rashi'));
+    // the font's file of spaces and punctuation comes late
+    await p.route('**/fonts/rashi-latin-400.woff2', async r => { await new Promise(f => setTimeout(f, 700)); await r.continue(); });
+    await p.click('#rashi'); await until(p, () => document.body.classList.contains('rashi')); await p.waitForTimeout(1200);
     ok('justified in Rashi letters', await until(p, () => [...document.querySelectorAll('.ln[data-w]')].every(e => !e.dataset.w || Math.abs(e.offsetWidth - e.dataset.w) <= 2)), await wrong()); await p.click('#rashi'); await p.waitForTimeout(200);
     const y = await at(8); await p.mouse.move(500, 500); await p.mouse.wheel(0, y - 60);
     ok('follows the scroll', await until(p, () => location.hash === '#8-daf') && /ח׳/.test(await text(p, '#open')), await p.evaluate(() => location.hash));
