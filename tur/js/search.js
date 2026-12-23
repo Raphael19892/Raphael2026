@@ -7,7 +7,7 @@ const PRE = 'ושהבלמכד', DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl
 const IDEAS = ['פיצה', 'נר חנוכה', 'ספק ברכות', 'תפילין בחול המועד', 'קפה נמס', 'קטניות בפסח', 'משיב הרוח'];
 
 const bare = w => w[0] + w.slice(1).replace(/[וי]/g, '');
-// The file a word is in: the same for all its spellings, with any prefix letters. key() in tools/search.py is the same rule.
+// The file a word is in: the same for all its spellings, with any prefix letters. keys() in tools/search.py is the same rule.
 function shard(w) {
   const x = w.replace(/[וי]/g, ''), k = x.replace(/^[שהבלמכד]+/, '') || x.slice(-1) || 'ו';
   let h = 0;

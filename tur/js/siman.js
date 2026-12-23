@@ -152,16 +152,18 @@ function notes(el, n, r, at, first, note) {
     return all.findIndex(e => e.getBoundingClientRect().bottom > y) + 1 || last;
   };
   const follow = () => {
+    if (!box.isConnected) return stop();
     const now = reading(), moved = now !== line && Date.now() > quiet;
     line = now;
     if (moved && now !== s && wide.matches && !BOOKS[book].whole) { s = now; draw(); }
   };
   addEventListener('scroll', follow, {passive: true});
-  const fit = () => { close(); if (wide.matches) { box.show(); draw(); } };
+  const fit = () => { if (!box.isConnected) return stop(); close(); if (wide.matches) { box.show(); draw(); } };
+  const stop = () => { removeEventListener('scroll', follow); wide.removeEventListener('change', fit); };
   wide.addEventListener('change', fit);
   if (wide.matches) { box.show(); draw(note); } else if (first) show(s, note);
   document.activeElement?.blur?.();
-  return {hold: () => { line = reading(); }, stop: () => { removeEventListener('scroll', follow); wide.removeEventListener('change', fit); }};
+  return {hold: () => { line = reading(); }, stop};
 }
 
 // One note, with the letter printed on it if it has one.
