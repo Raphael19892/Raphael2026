@@ -55,6 +55,9 @@ def docs():
                 yield book, r['n'], ' '.join(t for k, t in s if k == kind)
     for r in load('biur/'):
         yield 'biur', r['n'], ' '.join([r['t']] + [t for t, *_ in r.get('r', [])] + [' '.join(map(str, d)) for d in r.get('d', [])])
+    for r in load('biur/'):
+        for _, who, title, text, *_ in r.get('p', []):
+            yield 'now', r['n'], ' '.join(({'yy': 'ילקוט יוסף', 'ci': 'חזון איש'}[who], title, text))
     for b, sub in (('mb', 'mb/'), ('bh', 'mb/'), ('kh', 'kh/'), ('ma', 'ah/'), ('tz', 'ah/'), ('ah', 'ah/')):
         for r in load(sub, b if sub != 'kh/' else None):
             for c in r['c']:

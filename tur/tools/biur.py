@@ -1,4 +1,5 @@
-"""Explanations for every siman, from the plain text in biur/kol/ to data/biur/<hundred>.json, data/diffs.json, data/daily.json and the titles in data/index.json.
+"""Explanations for every siman, from the plain text in biur/ to data/biur/<hundred>.json, data/diffs.json, data/daily.json, data/now.json and the titles in data/index.json.
+In biur/kol/:
 
     #31 title
     summary, one or more lines
@@ -6,7 +7,8 @@
     = subject (seif) | Sephardim | Ashkenazim
     ? question (seif) | the Mechaber's words | the Rema's words | practice today      words quoted exactly
 
-Everything that can be compared with the Shulchan Arukh is compared.   python3 -I biur.py [--draft]"""
+Everything that can be compared with the Shulchan Arukh is compared.
+Rulings of our own time are in biur/poskim.txt, the pages of Yalkut Yosef by siman in biur/yalkut.txt.   python3 -I biur.py [--draft]"""
 import collections, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +49,34 @@ def cut(n, line):
     if not 1 <= s <= len(SA[n]['s']):
         err(n, f'seif {s} of {len(SA[n]["s"])}:', line[:60])
     return nice(m[1]), s
+
+
+def lines(name):
+    return [x.rstrip('\n') for x in open(f'{HERE}/../biur/{name}.txt') if x.strip() and x[0] != '#']
+
+
+def poskim():
+    """Rulings of our own time: [siman, seif, book, title, text, page, whose page], and the page of Yalkut Yosef for each siman, its own or its topic's."""
+    site, rows, page = 'https://www.yalkut.info/', [], {}
+    for line in lines('poskim'):
+        at, who, url, *more = line.split(' | ')
+        n, s = map(int, at.split(':'))
+        if who == 'יי':
+            more, url = ['ילקוט יוסף'] + more, f'{site}{url}/'
+        if len(more) != 3 or who not in ('יי', 'חא') or not url.startswith('https://') or not 1 <= s <= len(SA[n]['s']):
+            err(n, 'ruling:', line[:80])
+            continue
+        whose, title, text = map(nice, more)
+        for t, most in ((title, 44), (text, 300)):
+            if len(t) > most or re.search(r'  |[a-zA-Z—|]| [.,:?]|\.\.', t):
+                err(n, 'text:', len(t), t[:80])
+        rows.append([n, s, {'יי': 'yy', 'חא': 'ci'}[who], title, text, url, whose])
+    for line in lines('yalkut'):
+        at, path = line.split(' ')
+        a, _, b = at.partition('-')
+        for n in range(int(a), int(b or a) + 1):
+            page[n] = [f'{site}{path}/', int(not b)]
+    return rows, page
 
 
 def main():
@@ -106,6 +136,11 @@ def main():
         for k in ('r', 'd'):
             if not r[k]:
                 del r[k]
+    now, page = poskim()
+    for n, *row in now:
+        out[n].setdefault('p', []).append(row)
+    for n, x in page.items():
+        out[n]['y'] = x
     missing = [n for n in IX if n not in out]
     if missing and '--draft' not in sys.argv:
         err(0, 'missing', missing)
@@ -113,9 +148,10 @@ def main():
     for k in range(7):
         rows = [json.dumps(out[n], ensure_ascii=False, separators=(',', ':')) for n in range(k * 100 + 1, k * 100 + 101) if n in out]
         open(f'{D}biur/{k}.json', 'w').write('[\n' + ',\n'.join(rows) + '\n]\n')
-    for name, x in (('diffs', diffs), ('daily', daily), ('index', list(IX.values()))):
+    for name, x in (('diffs', diffs), ('daily', daily), ('now', now), ('index', list(IX.values()))):
         open(f'{D}{name}.json', 'w').write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in x) + '\n]\n')
     print({'simanim': len(out), 'missing': len(missing), 'rules': sum(len(r.get('r', [])) for r in out.values()), 'differences': len(diffs), 'questions': len(daily),
+           'rulings': len(now), 'pages': len(page),
            'letters': sum(len(json.dumps(r, ensure_ascii=False)) for r in out.values()), 'bad': len(bad)})
     sys.exit(bool(bad))
 

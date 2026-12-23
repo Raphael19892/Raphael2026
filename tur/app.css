@@ -163,6 +163,13 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .diff p[data-side=a]::after{content:"";position:absolute;inset:auto 8px 6px;height:12px;background:var(--ash);mask:var(--hem) center/auto 12px repeat-x}
 .diff b{display:block;font-size:15px}
 .diff [data-side=a] b{color:var(--ash)}
+.ruling{margin-top:10px;padding:10px 0 4px;border-top:1px solid var(--line)}
+.ruling h3{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;font-size:19px}
+.ruling p{font-size:calc(1.06rem*var(--k));line-height:1.55;text-wrap:pretty}
+.ruling b{display:flex;align-items:center;gap:8px;font-size:15px}
+.ruling.on{box-shadow:0 0 0 8px light-dark(#fff3cd,#3c3413);background:light-dark(#fff3cd,#3c3413)}
+.from,.out a{display:inline-flex;align-items:center;min-height:44px;font-size:16px}
+.out{margin-top:8px;border-top:1px solid var(--line)}.out a{font-weight:600}
 .fine{margin-top:16px;color:var(--soft);font-size:15px}
 details.biur summary{min-height:44px;display:flex;align-items:center;font:700 21px "Frank Ruhl Libre",serif;cursor:pointer}
 details.biur h3{margin:16px 0 2px;font-size:19px}
@@ -232,7 +239,7 @@ details.open .note{padding-bottom:18px}
 @media(max-width:899px){.chips.books-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:3px 16px}.books-row button{flex:none}}
 
 /* differences */
-.plain .diff{margin-top:20px}
+.plain .diff{margin-top:20px}.plain .ruling{margin-top:14px}.plain h2+.ruling{border-top:0;margin-top:0;padding-top:0}
 .filt{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.filt label{flex:1 1 13rem;font-weight:600}
 .filt select,.filt input{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;border:1px solid var(--soft);border-radius:4px;background:var(--linen);font-weight:400}
 .all>.btn{margin-top:24px;width:100%}

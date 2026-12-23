@@ -1,40 +1,47 @@
-// Where the two customs part: a list by topic, a map of the whole book, and a quiz.
-import {$, $$, IX, copyDiff, diff, esc, getJ, hebG, info} from './core.js';
+// Where the two customs part: a list by topic, the rulings of our own time, a map of the whole book, and a quiz.
+import {$, $$, IX, POSKIM, copyDiff, diff, esc, getJ, hebG, info, ruling} from './core.js';
 import {mine} from './mine.js';
 
-const TABS = [['', 'רשימה'], ['map', 'מפה'], ['quiz', 'חידון']];
-let topic = '', words = '';
+const TABS = [['', 'הבדלים'], ['now', 'פוסקי זמננו'], ['map', 'מפה'], ['quiz', 'חידון']];
+let topic = '', words = '', by = '';
 export async function diffs(el, a = []) {
   const tab = TABS.some(t => t[0] === a[0]) ? a[0] : '';
-  const f = {'': list, map, quiz}[tab], draw = await f.load();
+  const f = {'': list, now, map, quiz}[tab], draw = await f.load();
   if (!el.isConnected) return;
   el.innerHTML = `<div class="wrap1 plain${tab === 'map' ? ' broad' : ''}"><h1>ספרדים ואשכנזים</h1><nav class="seg" aria-label="איך להציג את ההבדלים">${TABS.map(([k, t]) => `<a href="#diffs${k && '-' + k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="body"></div></div>`;
   draw($('.body', el));
 }
 
-const list = {load: async () => {
-  const D = await getJ('data/diffs.json');
+// A list by topic, narrowed by topic and by words. card: how one is shown; text: what is searched in it; books: buttons for whose it is.
+const listing = ({file, lead, card, text, none, more, books}) => ({load: async () => {
+  const D = await getJ(file);
   return el => {
     const T = [...new Set(D.map(d => info(d[0]).topic))];
-    el.innerHTML = `<p class="lead">${D.length} מקומות שבהם הרמ״א נוהג אחרת מן המחבר. בכל אחד מהם יש קישור למקור.</p>
+    if (!T.includes(topic)) topic = '';
+    el.innerHTML = `<p class="lead">${lead(D)}</p>${books ? `<div class="chips" role="group" aria-label="של מי">${[['', 'הכול'], ...Object.entries(POSKIM).map(([k, [name, side]]) => [k, `<i class="side" data-side="${side}"></i>${name}`])].map(([k, t]) => `<button data-who="${k}" aria-pressed="${k === by}">${t} <span>${k ? D.filter(d => d[2] === k).length : D.length}</span></button>`).join('')}</div>` : ''}
 <div class="filt"><label>נושא<select><option value="">כל הנושאים</option>${T.map(t => `<option${t === topic ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label>מילה<input type="search" autocomplete="off" value="${esc(words)}"></label></div><div class="all" aria-live="polite"></div>`;
     const out = $('.all', el), sel = $('select', el), box = $('input', el);
     let most;
     const draw = () => {
-      const w = words.split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && w.every(x => (d.slice(2).join(' ') + ' ' + info(d[0]).title).includes(x)));
+      const w = words.split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || !by || d[2] === by) && w.every(x => (text(d) + ' ' + info(d[0]).title).includes(x)));
       let last = '';
-      out.innerHTML = L.slice(0, most).map(d => (info(d[0]).topic !== last ? `<h2>${esc(last = info(d[0]).topic)}</h2>` : '') + diff(d, true)).join('')
-        + (L.length > most ? `<button class="btn">עוד הבדלים (${L.length - most})</button>` : L.length ? '' : '<p>אין הבדל כזה ברשימה. נסו מילה אחרת או נושא אחר.</p>');
+      out.innerHTML = L.slice(0, most).map(d => (info(d[0]).topic !== last ? `<h2>${esc(last = info(d[0]).topic)}</h2>` : '') + card(d)).join('')
+        + (L.length > most ? `<button class="btn">${more} (${L.length - most})</button>` : L.length ? '' : `<p>${none} נסו מילה אחרת או נושא אחר.</p>`);
       const b = $('.btn', out);
-      if (b) b.onclick = () => { const i = most; most += 40; draw(); $$('.diff .to', out)[i]?.focus(); };
+      if (b) b.onclick = () => { const i = most; most += 40; draw(); $$('h3 .to', out)[i]?.focus(); };
     };
     out.onclick = e => { const b = e.target.closest('.cp'); if (b) copyDiff(b); };
     const fresh = () => { most = 40; draw(); };
     sel.onchange = () => { topic = sel.value; fresh(); };
     box.oninput = () => { words = box.value.trim(); fresh(); };
+    if (books) $('.chips', el).onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; by = b.dataset.who; $$('.chips button', el).forEach(x => x.setAttribute('aria-pressed', x === b)); fresh(); };
     fresh();
   };
-}};
+}});
+const list = listing({file: 'data/diffs.json', card: d => diff(d, true), text: d => d.slice(2).join(' '), more: 'עוד הבדלים', none: 'אין הבדל כזה ברשימה.',
+  lead: D => `${D.length} מקומות שבהם הרמ״א נוהג אחרת מן המחבר. בכל אחד מהם יש קישור למקור.`});
+const now = listing({file: 'data/now.json', card: d => ruling(d), text: d => `${POSKIM[d[2]][0]} ${d[3]} ${d[4]}`, more: 'עוד פסקים', none: 'אין פסק כזה ברשימה.', books: true,
+  lead: D => `${D.length} שאלות של היום, מפיצה וקפה נמס ועד טיסה ומדיח כלים. הניסוח שלנו, ובכל תשובה קישור לדף שעליו היא מבוססת. למעשה שואלים רב.`});
 
 const map = {load: async () => {
   const C = await getJ('data/cloth.json');

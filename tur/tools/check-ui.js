@@ -56,7 +56,7 @@ const ls = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}')
 
 const T = {
   async 'every screen opens and fits'() {
-    const V = ['home', 'diffs', 'diffs-map', 'diffs-quiz', 'find', 'bic', 'bic-3-7', 'about', '1', '31-tur', '31-daf', '31-2-mb-7', '31-by-4', '695', '551', '697-daf'];
+    const V = ['home', 'diffs', 'diffs-now', 'diffs-map', 'diffs-quiz', 'find', 'bic', 'bic-3-7', 'about', '1', '31-tur', '31-daf', '31-2-mb-7', '31-by-4', '314-now-2', '695', '551', '697-daf'];
     await Promise.all([360, 700, 1060, 1440].map(async w => {
       const p = await open('home', {w, h: 860});
       for (const v of V) {
@@ -261,6 +261,36 @@ const T = {
     const m = await open('113-daf', {w: 360, h: 700, keep: {vol: 'tur'}}), f = () => m.$eval('.wrap', e => 16 * e.offsetHeight / e.dataset.h), b = await f();
     await m.click('#plus'); await m.click('#plus');
     ok('large enough on a phone', await f() > 11 && await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${b.toFixed(1)} -> ${(await f()).toFixed(1)}px`);
+  },
+  async 'rulings of our own time'() {
+    const p = await open('314', {keep: {who: 'a'}}), who = q => q.$$eval('.ruling', a => a.map(e => e.id + ' ' + e.querySelector('b').textContent));
+    const order = await who(p), all = await p.evaluate(async () => (await fetch('data/now.json')).json());
+    ok('on the page of the siman, the reader\'s side first', order.join() === 'now-2 חזון איש,now-1 ילקוט יוסף', order);
+    ok('each with its page', (await p.$$eval('.ruling .from', a => a.map(e => e.href))).every(h => /^https:\/\/www\.(yalkut\.info|etzion\.org\.il)\//.test(h)));
+    ok('a way to the whole siman in Yalkut Yosef', /סימן שי״ד באתר ילקוט יוסף/.test(await text(p, '.out')) && /yalkut\.info\/2014/.test(await p.$eval('.out a', e => e.href)));
+    ok('read aloud with the rest', await p.$$eval('.ruling [data-say]', a => a.length) === 4);
+    await go(p, '313'); ok('or to its subject', /הלכות שבת באתר ילקוט יוסף/.test(await text(p, '.out')));
+    await go(p, '380'); ok('nothing where there is nothing', !await p.$('.out,.ruling'));
+    const s = await open('314', {keep: {who: 's'}}); ok('Sephardim: the other way round', (await who(s))[0] === 'now-1 ילקוט יוסף');
+    await go(s, '314-now-2');
+    ok('an address of its own', await s.$eval('#now-2', e => { const y = e.getBoundingClientRect().top; return e.classList.contains('on') && y > 40 && y < innerHeight - 100; }) && !await s.$('#notes[open]'));
+    await go(s, 'diffs-now');
+    const n = () => s.$$eval('.all .ruling', a => a.length), chip = k => s.click(`[data-who="${k}"]`);
+    ok('the list', await n() === 40 && (await text(s, '.lead')).startsWith(all.length + ' '), await n());
+    await chip('ci'); const ci = all.filter(r => r[2] === 'ci').length;
+    ok('one book', await n() === ci && await s.$$eval('.all .ruling b', a => a.every(b => b.textContent === 'חזון איש')), ci);
+    await chip(''); await s.fill('.filt input', 'פיצה');
+    ok('by word', await n() === 1 && await s.$eval('.ruling .to', a => a.hash) === '#168-17');
+    await s.context().grantPermissions(['clipboard-read', 'clipboard-write']); await s.click('.ruling .cp'); await s.waitForTimeout(100);
+    const got = await s.evaluate(() => navigator.clipboard.readText());
+    ok('copied with its source, and as our own words', /^פיצה\nילקוט יוסף: /.test(got) && /סימן קס״ח סעיף י״ז\nבניסוח האתר/.test(got) && /https:\/\/www\.yalkut\.info\//.test(got), got);
+    await go(s, 'diffs'); ok('the word is kept in the other list', await s.inputValue('.filt input') === 'פיצה');
+    await go(s, 'find'); await s.fill('#fq', 'במבה'); await s.press('#fq', 'Enter');
+    await s.waitForSelector('.hits[data-b=now] li a'); await s.click('.hits[data-b=now] li a'); await ready(s, '203-now-1');
+    ok('found by search, and marked', await text(s, '#now-1 mark') === 'במבה', await s.evaluate(() => location.hash));
+    const h = await open('home'), links = await h.$$eval('#modern .links a', a => a.map(e => e.hash));
+    ok('four on the first page', links.length === 4 && new Set(links).size === 4 && links.every(x => /^#\d+-now-\d$/.test(x)), links);
+    await h.click('#modern .links a'); ok('and they open', await until(h, () => document.querySelector('.ruling.on')));
   },
   async 'a bad connection'() {
     const p = await open('10'); p.quiet = true;

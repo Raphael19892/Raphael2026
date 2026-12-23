@@ -7,12 +7,12 @@ const view = $('#view'), WHO = {s: 'ספרדים', a: 'אשכנזים', b: 'שנ
 let now = {v: '', n: 0};
 
 // #31, #31-2 (seif), #31-2-mb-7 (note 7 of a commentary, seen from seif 2), #31-sa | -tur | -daf, #31-by-4 (paragraph),
-// #home, #diffs-map, #find, #bic-3-7, #about
+// #31-now-2 (a ruling of our time), #home, #diffs-map, #find, #bic-3-7, #about
 function parse() {
   const h = location.hash.slice(1), m = h.match(/^(\d{1,3})(?:-(\d{1,3}))?(?:-([a-z]+))?(?:-(\d{1,4}))?$/);
   if (m && info(+m[1])) {
     const [n, at, b, i] = [+m[1], +m[2] || 0, m[3], +m[4] || 0], part = ['tur', 'by', 'bach'].includes(b);
-    return {v: 'siman', n, tab: b === 'daf' ? 'daf' : part ? 'tur' : at || b ? 'sa' : S.tab, at, book: part || BOOKS[b] ? b : '', i};
+    return {v: 'siman', n, tab: b === 'daf' ? 'daf' : part ? 'tur' : at || b ? 'sa' : S.tab, at, book: part || BOOKS[b] || b === 'now' ? b : '', i};
   }
   const [v, ...a] = h.split('-');
   return ['diffs', 'find', 'bic', 'about'].includes(v) ? {v, a} : {v: 'home'};

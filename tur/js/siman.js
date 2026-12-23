@@ -1,5 +1,5 @@
 // A siman of the Shulchan Arukh: explanation, the Mechaber's text, the Rema's cloth over it, and the commentaries beside it.
-import {$, $$, BOOKS, S, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, set, txt, wide} from './core.js';
+import {$, $$, BOOKS, S, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, ruling, set, txt, wide} from './core.js';
 import {doneButton, memo, own, wire} from './mine.js';
 import {ask} from './ask.js';
 import {listen} from './listen.js';
@@ -34,10 +34,16 @@ function seif(segs, s, n, k) {
 const link = (n, s) => s ? ` <a class="to" href="#${n}-${s}">סעיף ${hebG(s)}</a>` : '';
 function biur(b, n) {
   if (!b) return '';
-  return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${esc(b.t)}</p>
-${b.r?.length ? `<ul class="rules">${b.r.map(([t, s]) => `<li data-say="${esc(t)}">${esc(t)}${link(n, s)}</li>`).join('')}</ul>` : ''}
+  return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${txt(b.t)}</p>
+${b.r?.length ? `<ul class="rules">${b.r.map(([t, s]) => `<li data-say="${esc(t)}">${txt(t)}${link(n, s)}</li>`).join('')}</ul>` : ''}
 ${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
-<p class="fine">הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+${b.p ? `<h2>פוסקי זמננו</h2>${rulings(b.p, n)}` : ''}${b.y ? `<p class="out"><a href="${esc(b.y[0])}">${b.y[1] ? `סימן ${hebG(n)}` : esc(b.y[0].split('/').at(-2).replace(/-/g, ' '))} באתר ילקוט יוסף</a></p>` : ''}
+<p class="fine">${b.p ? 'פוסקי זמננו מובאים בניסוח שלנו, לפי הדף שבקישור. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+}
+// By seif; on the same seif the reader's own side comes first. The number of a ruling is its place in the file.
+function rulings(P, n) {
+  const mine = {s: 'yy', a: 'ci'}[S.who];
+  return P.map((p, i) => [p, i + 1]).sort(([p], [q]) => p[0] - q[0] || (q[1] === mine) - (p[1] === mine)).map(([p, i]) => ruling([n, ...p], i)).join('');
 }
 // A seif as text to paste elsewhere: the Mechaber, the Rema's glosses, the source.
 function plain(segs, n, s) {
@@ -52,6 +58,8 @@ function plain(segs, n, s) {
 let clear = null;
 export async function siman(el, n, {at = 0, book = '', i = 0} = {}) {
   clear?.();
+  const ruled = book === 'now' ? $id => $('#now-' + i, $id) : null;
+  if (ruled) book = '';
   const [r, b, extra] = await Promise.all([rec('sa', n), rec('biur', n).catch(() => null), getJ('data/extra.json').catch(() => ({lessons: {}}))]);
   if (!el.isConnected || el.dataset.job !== String(n)) return;
   const L = extra.lessons[n] || [], hasRema = r.s.some(s => s.some(([k]) => k === 1));
@@ -67,10 +75,8 @@ ${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul
   listen(el);
   cloth(el);
   clear = notes(el, n, r, at, book, i);
-  if (at) {
-    const t = $('#s-' + at, el);
-    if (t) { t.classList.add('on'); t.scrollIntoView({block: 'start'}); }
-  } else scrollTo(0, 0);
+  const t = ruled ? ruled(el) : at ? $('#s-' + at, el) : null;
+  if (t) { t.classList.add('on'); t.scrollIntoView({block: 'start'}); } else if (!at) scrollTo(0, 0);
 }
 
 // Lifting the cloth leaves the Mechaber's table bare. Sephardim start with it folded at each gloss.

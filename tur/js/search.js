@@ -1,10 +1,10 @@
 // Search in all the books. Every word has its own index file (tools/search.py); a result's text is loaded when it is shown.
-import {$, $$, BOOKS, IX, S, esc, getJ, heb, hebG, highlight, info, rec, say, txt} from './core.js';
+import {$, $$, BOOKS, IX, POSKIM, S, esc, getJ, heb, hebG, highlight, info, rec, say, txt} from './core.js';
 
-const NAME = {sa: 'שולחן ערוך', rm: 'הגהות הרמ״א', biur: 'הביאור', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.name])), tur: 'טור', by: 'בית יוסף', bach: 'בית חדש'};
+const NAME = {sa: 'שולחן ערוך', rm: 'הגהות הרמ״א', biur: 'הביאור', now: 'פוסקי זמננו', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.name])), tur: 'טור', by: 'בית יוסף', bach: 'בית חדש'};
 const SIDE = {sa: 's', rm: 'a', by: 's', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.side]))};
 const PRE = 'ושהבלמכד', DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', FEW = 3, PAGE = 20;
-const IDEAS = ['נר חנוכה', 'ספק ברכות', 'תפילין בחול המועד', 'קטניות בפסח', 'משיב הרוח'];
+const IDEAS = ['פיצה', 'נר חנוכה', 'ספק ברכות', 'תפילין בחול המועד', 'קפה נמס', 'קטניות בפסח', 'משיב הרוח'];
 
 const clean = w => w.replace(/["'״׳]/g, '');
 const bare = w => w[0] + w.slice(1).replace(/[וי]/g, '');
@@ -77,6 +77,7 @@ async function fetchHit(b, n, k) {
   const at = `סימן ${hebG(n)}`;
   if (b === 'sa' || b === 'rm') { const x = await rec('sa', n); return {t: x.s[k].filter(([kind]) => kind === (b === 'rm' ? 1 : 0)).map(s => s[1]).join(' ').replace(/\{\d+\}/g, ''), at: `${at}, סעיף ${hebG(k + 1)}`, to: `${n}-${k + 1}`}; }
   if (b === 'biur') { const x = await rec('biur', n); return {t: [x.t, ...(x.r || []).map(r => r[0]), ...(x.d || []).map(d => `${d[0]}: ${d[2]} ${d[3]}`)].join(' '), at, to: `${n}-sa`}; }
+  if (b === 'now') { const p = (await rec('biur', n)).p[k]; return {t: `${p[2]}: ${p[3]}`, at: `${at}, סעיף ${hebG(p[0])}, ${POSKIM[p[1]][0]}`, to: `${n}-now-${k + 1}`}; }
   if (['tur', 'by', 'bach'].includes(b)) { const x = await rec('tur', n); return {t: x[b][k].map(r => r[0]).join(''), at, to: `${n}-${b}-${k + 1}`}; }
   const [s, q, t, no] = (await rec(b, n)).c[k];
   return {t: q + ' ' + t, at: s ? `${at}, סעיף ${hebG(s)}, אות ${hebG(no || k + 1)}` : `${at}, אות ${hebG(k + 1)}`, to: `${n}${s ? '-' + s : ''}-${b}-${k + 1}`};
@@ -115,7 +116,7 @@ async function search(el) {
   const word = clean(q), num = IX.filter(x => String(x.n) === word || heb(x.n) === word);
   if (!q) {
     highlight(null);
-    out.innerHTML = `<p class="soft">החיפוש עובר על השולחן ערוך והרמ״א, הטור, בית יוסף ובית חדש וכל המפרשים. מילה נמצאת גם עם אותיות השימוש שלפניה, וגם בכתיב מלא או חסר. ראשי תיבות נמצאים יחד עם המילים המלאות: יו״ט ויום טוב.</p><div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>`;
+    out.innerHTML = `<p class="soft">החיפוש עובר על השולחן ערוך והרמ״א, הטור, בית יוסף ובית חדש, כל המפרשים ופוסקי זמננו. מילה נמצאת גם עם אותיות השימוש שלפניה, וגם בכתיב מלא או חסר. ראשי תיבות נמצאים יחד עם המילים המלאות: יו״ט ויום טוב.</p><div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>`;
     out.onclick = e => { if (e.target.matches('.ideas .btn')) { $('#fq', el).value = e.target.textContent; $('form', el).requestSubmit(); } };
     return;
   }
@@ -128,7 +129,7 @@ async function search(el) {
     try { r = await lookup(T); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
     if (my !== run || !el.isConnected) return;
   }
-  const books = r ? ['biur', 'sa', 'rm', 'mb', 'kh', 'bh', 'bi', 'ma', 'tz', 'ah', 'tur', 'by', 'bach'].filter(b => r[b]) : [], sum = books.reduce((a, b) => a + r[b].length, 0);
+  const books = r ? ['biur', 'now', 'sa', 'rm', 'mb', 'kh', 'bh', 'bi', 'ma', 'tz', 'ah', 'tur', 'by', 'bach'].filter(b => r[b]) : [], sum = books.reduce((a, b) => a + r[b].length, 0);
   if (!books.includes(only)) only = '';
   const titles = `<section class="hits"><h2>סימנים</h2><ul class="links">${named.slice(0, 5).map(x => `<li><a href="#${x.n}"><b>${hebG(x.n)}</b><span>${txt(x.title || x.topic)}</span></a></li>`).join('')}</ul>${named.length > 5 ? `<details class="open"><summary>עוד ${named.length - 5} סימנים</summary><ul class="links">${named.slice(5, 60).map(x => `<li><a href="#${x.n}"><b>${hebG(x.n)}</b><span>${txt(x.title || x.topic)}</span></a></li>`).join('')}</ul></details>` : ''}</section>`;
   if (!sum) {

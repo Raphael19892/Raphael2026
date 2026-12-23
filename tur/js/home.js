@@ -1,10 +1,10 @@
 // The first page: one real difference a day, what to learn next, the season, the week's Ben Ish Chai.
-import {$, IX, S, copy, esc, getJ, hebG, icon, info, place, set} from './core.js';
+import {$, IX, POSKIM, S, copy, esc, getJ, hebG, icon, info, place, set} from './core.js';
 import {all, learned, mine, today} from './mine.js';
 import {hebText, hebYear, portion, season} from './luach.js';
 
 export async function home(el) {
-  const [daily, week] = await Promise.all([getJ('data/daily.json').catch(() => []), portion().catch(() => null)]);
+  const [daily, modern, week] = await Promise.all([getJ('data/daily.json').catch(() => []), getJ('data/now.json').catch(() => []), portion().catch(() => null)]);
   if (!el.isConnected) return;
   const sea = season(), d = question(daily, sea);
   el.className = 'home';
@@ -12,6 +12,7 @@ export async function home(el) {
 <section class="who"${S.asked ? ' hidden' : ''} aria-labelledby="who-h"><h2 id="who-h">איך נוהגים אצלכם?</h2><p>לפי זה ייפתח כל סימן: המחבר או הרמ״א תחילה, ולידו כף החיים או המשנה ברורה. אפשר לשנות בכל רגע, למעלה.</p>
 <div class="acts"><button class="btn" data-who="s"><i class="side" data-side="s"></i>ספרדים</button><button class="btn" data-who="a"><i class="side" data-side="a"></i>אשכנזים</button><button class="btn" data-who="b"><i class="side"></i>שניהם</button></div></section>
 <section id="next"></section>
+${modern.length ? `<section id="modern"><h2>שאלות של היום</h2><p>מה פוסקים ילקוט יוסף וחזון איש, בקצרה ועם מקור.</p><ul class="links">${asked(modern, sea).map(([x, i]) => `<li><a href="#${x[0]}-now-${i}"><b>${hebG(x[0])}</b><span>${esc(x[3])}<small>${POSKIM[x[2]][0]}</small></span></a></li>`).join('')}</ul><div class="acts"><a class="btn" href="#diffs-now">כל ${modern.length} השאלות</a></div></section>` : ''}
 ${sea ? `<section><h2>${esc(sea.what)}</h2><p>היום ${esc(hebText())}. ${sea.a === sea.b ? `סימן ${hebG(sea.a)}` : `סימנים ${hebG(sea.a)} עד ${hebG(sea.b)}`} הם מעניין הזמן.</p><ul class="links">${IX.slice(sea.a - 1, Math.min(sea.b, sea.a + 3)).map(row).join('')}</ul>${sea.b > sea.a + 3 ? `<details class="open"><summary>עוד ${sea.b - sea.a - 3} סימנים</summary><ul class="links">${IX.slice(sea.a + 3, sea.b).map(row).join('')}</ul></details>` : ''}</section>` : ''}
 ${week ? `<section><h2>בן איש חי, פרשת ${esc(week.name)}</h2><p>ההלכות שלימד רבי יוסף חיים בבגדאד בשבת הזאת.</p><ul class="links">${week.units.map(x => `<li><a href="#bic-${x.u}"><b>${x.y === 1 ? 'שנה ראשונה' : 'שנה שנייה'}</b><span>${esc(x.t.join(', ') || `${x.c} הלכות`)}</span></a></li>`).join('')}</ul></section>` : ''}
 <section id="kept"></section></div>
@@ -30,9 +31,16 @@ ${week ? `<section><h2>בן איש חי, פרשת ${esc(week.name)}</h2><p>הה�
     $('#who-h', el).focus();
   };
 }
+const dayNo = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+// Four modern questions a day, two of them of the season when it has any -> [[row, its place in the siman], ...]
+function asked(D, sea) {
+  const day = dayNo(), all = D.map(x => [x, D.filter(y => y[0] === x[0]).indexOf(x) + 1]), now = sea ? all.filter(([x]) => x[0] >= sea.a && x[0] <= sea.b) : [], rest = all.filter(x => !now.includes(x));
+  const turn = (L, c) => [...Array(Math.min(c, L.length))].map((_, k) => L[(day * c + k) * 7919 % L.length]);
+  return [...turn(now, 2), ...turn(rest, now.length > 1 ? 2 : 4 - now.length)];
+}
 // The question of the day: one with enough to read on both sides, of the season when it has a few of its own.
 function question(D, sea) {
-  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+  const day = dayNo();
   const full = D.filter(d => d.m.length > 29 && d.r.length > 29 && d.q.length < 63), now = sea ? full.filter(d => d.n >= sea.a && d.n <= sea.b) : [];
   const L = now.length > 2 && day % 2 ? now : full;
   return L[(now.length > 2 ? day >> 1 : day) % (L.length || 1)];
