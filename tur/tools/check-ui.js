@@ -1,7 +1,7 @@
-// What a reader does in the app, in a real browser, against a server on port 8123.
+// What a reader does in the app, in a real browser, against a server on port 8123, or PORT.
 // node check-ui.js [words of the test names]
 const {chromium} = require('playwright');
-const U = 'http://localhost:8123/', only = process.argv.slice(2).join(' ');
+const U = `http://localhost:${process.env.PORT || 8123}/`, only = process.argv.slice(2).join(' ');
 let bad = 0, browser;
 const say = [];
 const ok = (name, pass, more = '') => { if (!pass) bad++; say.push(`${pass ? 'ok  ' : 'FAIL'} ${name} ${more}`); };
@@ -388,6 +388,8 @@ const T = {
     await go(p, '380'); ok('one place is one line', (await places(p)).join() === 'חזון איש, סימן פ״א: ביטול רשות של מי ששכח לערב' && !await p.$('.at summary,.ruling'));
     ok('and what was not found is said', await text(p, '.none') === 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.' && !await p.$('.out:not(.at)'));
     await go(p, '416'); ok('of both books', /באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש/.test(await text(p, '.none')) && !await p.$('.out,.ruling'));
+    await go(p, '404'); ok('an answer from another page is said to be so', /^לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר/.test(await text(p, '.none')) && await p.$$eval('.ruling', e => e.length) === 1 && !await p.$('.out:not(.at)'));
+    await go(p, '90'); ok('and so for the other book', /^הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור/.test(await text(p, '.none')) && !await p.$('.at'));
     await go(p, '314'); ok('and nothing is said where both were found', !await p.$('.none'));
     const kol = await p.evaluate(async () => (await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async k => (await fetch(`data/biur/${k}.json`)).json()))).flat());
     ok('every siman has its line', kol.length === 697 && kol.every(b => (b.c || []).every(([s, t]) => s >= 1 && s <= 156 && t.length > 5)) && kol.filter(b => b.c).length > 190, kol.filter(b => b.c).length);

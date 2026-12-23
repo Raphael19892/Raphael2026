@@ -1,5 +1,5 @@
 // The printed page, every siman of both volumes: rendered letters == source letters, nothing outside the frame, no overlaps.
-// node check.js tur|sa [part parts [every]], against a server on port 8123.
+// node check.js tur|sa [part parts [every]], against a server on port 8123, or PORT.
 const {chromium} = require('playwright'), fs = require('fs'), D = __dirname + '/../data/';
 const [vol = 'tur', part = 0, parts = 1, every = 1] = process.argv.slice(2);
 (async () => {
@@ -11,7 +11,7 @@ const [vol = 'tur', part = 0, parts = 1, every = 1] = process.argv.slice(2);
     await p.addInitScript(v => localStorage.setItem('shulchan', JSON.stringify({vol: v, tab: 'daf'})), vol);
     p.on('pageerror', e => { bad++; console.log('ERR', e.message); });
     let n = q[0];
-    await p.goto(`http://localhost:8123/#${n}-daf`);
+    await p.goto(`http://localhost:${process.env.PORT || 8123}/#${n}-daf`);
     while ((n = q.shift()) !== undefined) {
       await p.evaluate(n => { location.hash = n + '-daf'; }, n);
       await p.waitForFunction(n => document.body.dataset.ready === n + '-daf', n, {timeout: 40000});

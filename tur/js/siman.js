@@ -56,8 +56,16 @@ function places(C, n) {
   if (C.length === 1) return `<div class="out at"><p>חזון איש, ${at(C[0])}</p>${book}</div>`;
   return `<details class="out at"${C.length < 5 ? ' open' : ''}><summary>סימן ${hebG(n)} בספר חזון איש: ${C.length} מקומות</summary><ul>${C.map(c => `<li>${at(c)}</li>`).join('')}</ul>${book}</details>`;
 }
-// Said openly where one of the two books has nothing on the siman that we know of.
-const none = b => b.y && b.c ? '' : `<p class="soft none">${b.c ? 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.' : b.y ? 'במפתח של ספר חזון איש לא מצאנו את הסימן הזה.' : 'לא מצאנו את הסימן הזה באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש.'}</p>`;
+// Said openly where one of the two books has nothing on the siman that we know of. A ruling may still stand above: then it came from another place.
+function none(b) {
+  const has = who => b.p?.some(p => p[1] === who), t = [];
+  if (!b.y && !b.c && !b.p) t.push('לא מצאנו את הסימן הזה באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש.');
+  else {
+    if (!b.y) t.push(has('yy') ? 'לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר באתר.' : 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.');
+    if (!b.c) t.push(has('ci') ? 'הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור שרשום מתחתיו.' : 'במפתח של ספר חזון איש לא מצאנו את הסימן הזה.');
+  }
+  return t.map(x => `<p class="soft none">${x}</p>`).join('');
+}
 // By seif; on the same seif the reader's own side comes first. The number of a ruling is its place in the file.
 function rulings(P, n) {
   const mine = {s: 'yy', a: 'ci'}[S.who], many = P.length > 6;
