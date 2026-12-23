@@ -34,13 +34,15 @@ function seif(segs, s, n, k) {
 }
 
 const link = (n, s) => s ? ` <a class="to" href="#${n}-${s}">סעיף ${hebG(s)}</a>` : '';
+// Rulings that touch on health get a line saying that they are not medical advice.
+const HEALTH = /תרופ|רופא|סוכרת|צליאק|יולדת|מניק|סכנ|חולה ב(צום|תשעה|יום)/;
 function biur(b, n) {
   if (!b) return '';
   return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${txt(b.t)}</p>
 ${b.r?.length ? `<ul class="rules">${b.r.map(([t, ...at]) => `<li data-say="${esc(t)}">${txt(t)}${at.map(s => link(n, s)).join('')}</li>`).join('')}</ul>` : ''}
 ${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
 <h2>פוסקי זמננו</h2>${b.p ? rulings(b.p, n) : ''}${(S.who === 'a' ? [places(b.c, n), pages(b.y, n)] : [pages(b.y, n), places(b.c, n)]).join('')}${none(b)}
-<p class="fine">${b.p ? 'פוסקי זמננו מובאים בניסוח שלנו, לפי המקור שבקישור. ' : ''}${b.c ? 'המקומות בספר חזון איש רשומים לפי המפתח שבראשו. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+<p class="fine">${b.p ? `פוסקי זמננו מובאים בניסוח שלנו, לפי המקור שבקישור. ${HEALTH.test(JSON.stringify(b.p)) ? 'מה שכתוב בהם על בריאות הוא מידע כללי ולא ייעוץ רפואי. ' : ''}` : ''}${b.c ? 'המקומות בספר חזון איש רשומים לפי המפתח שבראשו. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
 }
 // The siman on the site of Yalkut Yosef: its topic, its page, or a list of its pages.
 function pages(Y, n) {

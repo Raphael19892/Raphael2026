@@ -374,7 +374,7 @@ const T = {
     const p = await open('314', {keep: {who: 'a'}}), who = q => q.$$eval('.ruling', a => a.map(e => e.id + ' ' + e.querySelector('b').textContent));
     const order = await who(p), all = await p.evaluate(async () => (await fetch('data/now.json')).json());
     ok('on the page of the siman, the reader\'s side first', order.join() === 'now-2 חזון איש, פסיקה אשכנזית,now-1 ילקוט יוסף, פסיקה ספרדית', order);
-    ok('each with its page', (await p.$$eval('.ruling .from', a => a.map(e => e.href))).every(h => /^https:\/\/www\.(yalkut\.info|etzion\.org\.il)\//.test(h)));
+    ok('each with its page', (await p.$$eval('.ruling .from', a => a.map(e => e.href))).every(h => /^https:\/\/(www\.yalkut\.info|ph\.yhb\.org\.il)\//.test(h)));
     const out = q => q.$$eval('.out:not(.at) a', a => a.map(e => decodeURI(e.href)));
     ok('one page of Yalkut Yosef on the siman', await text(p, '.out:not(.at)') === 'ילקוט יוסף: איסור בנין וסתירה בשבת' && (await out(p)).join() === 'https://www.yalkut.info/2014/04/09/סימן-שיד-איסור-בנין-וסתירה-בשבת/', await out(p));
     ok('read aloud with the rest', await p.$$eval('.ruling [data-say]', a => a.length) === 4);
@@ -391,6 +391,8 @@ const T = {
     await go(p, '404'); ok('an answer from another page is said to be so', /^לסימן הזה אין דף משלו באתר ילקוט יוסף. מה שמובא כאן בשמו בא מדף אחר/.test(await text(p, '.none')) && await p.$$eval('.ruling', e => e.length) === 1 && !await p.$('.out:not(.at)'));
     await go(p, '90'); ok('and so for the other book', /^הסימן הזה אינו במפתח של ספר חזון איש. מה שמובא כאן בשמו בא מן המקור/.test(await text(p, '.none')) && !await p.$('.at'));
     await go(p, '314'); ok('and nothing is said where both were found', !await p.$('.none'));
+    const fine = async n => { await go(p, n); return /מידע כללי ולא ייעוץ רפואי/.test(await text(p, '.biur .fine')); };
+    ok('answers on health are said not to be medical advice, and only they', await fine('554') && await fine('442') && !await fine('423'));
     const kol = await p.evaluate(async () => (await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async k => (await fetch(`data/biur/${k}.json`)).json()))).flat());
     ok('every siman has its line', kol.length === 697 && kol.every(b => (b.c || []).every(([s, t]) => s >= 1 && s <= 156 && t.length > 5)) && kol.filter(b => b.c).length > 190, kol.filter(b => b.c).length);
     const s = await open('314', {keep: {who: 's'}}); ok('Sephardim: the other way round', /^now-1 ילקוט יוסף/.test((await who(s))[0]) && await sides(s) === 'yy,ci', await sides(s));

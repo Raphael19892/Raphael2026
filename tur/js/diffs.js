@@ -41,7 +41,7 @@ const listing = ({file, lead, card, text, none, more, books}) => ({load: async (
 const list = listing({file: 'data/diffs.json', card: d => diff(d, true), text: d => d.slice(2).join(' '), more: 'עוד הבדלים', none: 'אין הבדל כזה ברשימה.',
   lead: D => `${D.length} מקומות שבהם הרמ״א נוהג אחרת מן המחבר. בכל אחד מהם יש קישור למקור.`});
 const now = listing({file: 'data/now.json', card: d => ruling(d), text: d => `${POSKIM[d[2]][0]} ${d[3]} ${d[4]}`, more: 'עוד פסקים', none: 'אין פסק כזה ברשימה.', books: true,
-  lead: D => `${D.length} שאלות של היום, מפיצה וקפה נמס ועד טיסה ומדיח כלים. הניסוח שלנו, ובכל תשובה קישור לדף שעליו היא מבוססת. למעשה שואלים רב.`});
+  lead: D => `${D.length} שאלות של היום, מפיצה וקפה נמס ועד טיסה ומדיח כלים. הניסוח שלנו, ובכל תשובה קישור לדף שעליו היא מבוססת. למעשה שואלים רב, ובענייני בריאות גם רופא.`});
 
 const map = {load: async () => {
   const C = await getJ('data/cloth.json');

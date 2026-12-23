@@ -56,6 +56,11 @@ def lines(name):
     return [x.rstrip('\n') for x in open(f'{HERE}/../biur/{name}.txt') if x.strip() and x[0] != '#']
 
 
+# The sites whose pages were opened and read, and the name each is shown under.
+SITES = {'yalkut.info': 'ילקוט יוסף', 'hebrewbooks.org': 'ספר חזון איש', 'ph.yhb.org.il': 'פניני הלכה', 'etzion.org.il': 'ישיבת הר עציון',
+         'he.wikipedia.org': 'ויקיפדיה', 'hidabroot.org': 'הידברות', 'kikar.co.il': 'כיכר השבת'}
+
+
 def poskim():
     """Rulings of our own time: [siman, seif, book, title, text, page, whose page], and the pages of Yalkut Yosef for each siman, its own or its topic's: [address on the site, name of the page]."""
     site, rows, page = 'https://www.yalkut.info/', [], {}
@@ -68,6 +73,8 @@ def poskim():
             err(n, 'ruling:', line[:80])
             continue
         whose, title, text = map(nice, more)
+        if SITES.get(url.split('/')[2].removeprefix('www.'), '?') not in whose:
+            err(n, 'source:', whose, url[:80])
         for t, most in ((title, 44), (text, 300)):
             if len(t) > most or re.search(r'  |[a-zA-Z—|]| [.,:?]|\.\.', t):
                 err(n, 'text:', len(t), t[:80])
