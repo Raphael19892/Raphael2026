@@ -4,7 +4,6 @@ import {$, esc, hebG, icon, toast} from './core.js';
 
 const KEY = 'shulchan-mine', FIELDS = ['done', 'star', 'note'];
 let M = {}, store = null, live = false, kept = true;
-const queue = {};
 // Another tab may have written since: read again before every change. A browser that keeps nothing goes on from memory.
 const read = () => { if (kept) try { M = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); kept = true; } catch { kept = false; } };
@@ -33,22 +32,30 @@ export function change(n, patch) {
   push(n);
   tell();
 }
-function push(n) {
-  if (!live) return;
-  queue[n] = (queue[n] || Promise.resolve()).then(async () => {
+// One write at a time, and only the fields that were changed here: a note just written on another device stays.
+let queue = Promise.resolve();
+const fresh = {}; // fields the store took a moment ago; a picture of the store from before that does not undo them
+function push(n, tries = 0) {
+  queue = queue.then(async () => {
     read();
-    const {wait, ...x} = M[n] || {};
-    if (!wait) return;
-    const ref = store.doc('s' + n);
+    const w = waits(M[n]), patch = {};
+    if (!live || !w.length) return;
+    w.forEach(k => { patch[k] = M[n][k] || null; });
+    const doc = store.doc('s' + n);
     try {
-      await (Object.keys(x).length ? ref.set(x) : ref.delete());
+      await doc.update(patch).catch(e => { // refused when there is no such document yet
+        if (e.code !== 'invalid_argument') throw e;
+        return Object.values(patch).some(Boolean) && doc.set(patch);
+      });
       read();
-      const y = M[n] || {};
-      put(n, y, waits(y).filter(k => y[k] !== x[k]));
+      put(n, M[n] || {}, waits(M[n]).filter(k => (M[n][k] || null) !== patch[k]));
       save();
+      fresh[n] = w;
+      setTimeout(() => { if (fresh[n] === w) delete fresh[n]; }, 3000);
     } catch (e) {
-      if (['revoked', 'not_granted', 'invalid_argument'].includes(e.code)) live = false;
       if (e.code === 'quota_exceeded') toast('האחסון המשותף מלא. ההתקדמות נשמרת רק במכשיר הזה.');
+      else if (['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e.code)) live = false;
+      else if (tries < 3) setTimeout(() => push(n, tries + 1), 2000 * (tries + 1) + 1000 * Math.random());
     }
   });
 }
@@ -68,7 +75,7 @@ export async function connect() {
     for (const n of new Set([...Object.keys(M), ...Object.keys(far)])) {
       if (far[n]?.metadata.hasPendingWrites) continue;
       const w = waits(M[n]), x = {...far[n]?.data()};
-      w.forEach(k => { x[k] = M[n][k]; });
+      [...w, ...(fresh[n] || [])].forEach(k => { x[k] = M[n]?.[k]; });
       put(n, x, w);
     }
     if (JSON.stringify(M) !== was) { save(); tell(); }
@@ -88,7 +95,7 @@ export function wire(el, n) {
     const x = mine(n);
     done.setAttribute('aria-pressed', !!x.done); done.innerHTML = doneText(n);
     star.setAttribute('aria-pressed', !!x.star);
-    if (!typed && t.value !== (x.note || '')) t.value = x.note || '';
+    if (!typed && t.value.trim() !== (x.note || '')) t.value = x.note || '';
     pen.classList.toggle('has', !!t.value.trim());
   });
   done.onclick = () => { const v = !mine(n).done; change(n, {done: v ? today() : 0}); if (v) toast(`למדתם ${learned().length} מתוך 697 סימנים`); };

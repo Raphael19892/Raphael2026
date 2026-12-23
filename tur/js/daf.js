@@ -221,8 +221,8 @@ export async function daf(el, n, follow) {
   onSiman = follow;
   fonts ??= Promise.all(FONTS.map(load));
   await rashi();
-  busy = true;
-  const vol = S.vol, L = vol === 'tur' ? await getJ(`data/${decade(n)}.json`) : [await shulchan(n)];
+  busy = true; // until the siman that was asked for is on the page, or did not load
+  const vol = S.vol, L = await (vol === 'tur' ? getJ(`data/${decade(n)}.json`) : shulchan(n).then(r => [r])).catch(e => { if (el.dataset.job === String(n)) busy = false; throw e; });
   await fonts;
   if (!el.isConnected || el.dataset.job !== String(n) || vol !== S.vol) return;
   const same = $('#pages', el) && L === R && inRashi === S.rashi;

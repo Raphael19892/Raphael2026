@@ -99,7 +99,7 @@ function cloth(el, at) {
 // The commentary panel. On a wide screen it stays beside the text and follows the seif being read.
 function notes(el, n, r, at, first, note) {
   const box = $('#notes', el), tabs = $('.books', box), body = $('.nb', box), last = r.s.length;
-  let s = at || 1, book = first || (BOOKS[S.book] ? S.book : order()[0]), job = 0, from = null, line = 0, quiet = 0;
+  let s = at || 1, book = first || (BOOKS[S.book] ? S.book : order()[0]), job = 0, from = null, line = 0, quiet = 0, still = -1;
   const count = k => BOOKS[k].whole ? null : r.k[k][s - 1];
 
   async function draw(note) {
@@ -153,17 +153,20 @@ function notes(el, n, r, at, first, note) {
   };
   const follow = () => {
     if (!box.isConnected) return stop();
-    const now = reading(), moved = now !== line && Date.now() > quiet;
+    const now = reading(), moved = now !== line && scrollY !== still && Date.now() > quiet;
     line = now;
     if (moved && now !== s && wide.matches && !BOOKS[book].whole) { s = now; draw(); }
   };
   addEventListener('scroll', follow, {passive: true});
   const fit = () => { if (!box.isConnected) return stop(); close(); if (wide.matches) { box.show(); draw(); } };
-  const stop = () => { removeEventListener('scroll', follow); wide.removeEventListener('change', fit); };
+  // The page also grows by itself, as when the question box is added below; that is not the reader moving.
+  const grown = new ResizeObserver(() => { line = reading(); });
+  grown.observe(el);
+  const stop = () => { removeEventListener('scroll', follow); wide.removeEventListener('change', fit); grown.disconnect(); };
   wide.addEventListener('change', fit);
   if (wide.matches) { box.show(); draw(note); } else if (first) show(s, note);
   document.activeElement?.blur?.();
-  return {hold: () => { line = reading(); }, stop};
+  return {hold: () => { line = reading(); still = scrollY; }, stop};
 }
 
 // One note, with the letter printed on it if it has one.
