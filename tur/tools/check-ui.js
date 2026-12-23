@@ -136,7 +136,7 @@ const T = {
   async 'a linked note stays when the page grows'() {
     // the question box is added below the text a moment after the page has opened
     await Promise.all([['36-3-mb-14', 'ג׳'], ['31-2-mb-7', 'ב׳'], ['8-17-mb-44', 'י״ז'], ['12-3-mb-13', 'ג׳'], ['158-13-mb-46', 'י״ג']].map(async ([h, s]) => {
-      const p = await open(h, {w: 1280, h: 900, claude: true}); await p.waitForSelector('#ask form'); await p.waitForTimeout(200);
+      const p = await open(h, {w: 1280, h: 900, claude: true}); await p.waitForSelector('#ask form'); await until(p, () => document.querySelector('.note.on')); await p.waitForTimeout(200);
       await p.mouse.move(900, 400); await p.mouse.wheel(0, 3); await p.waitForTimeout(250);
       ok('#' + h, (await text(p, '#notes-h')).includes(s) && !!await p.$('.note.on'), await text(p, '#notes-h'));
     }));
@@ -309,6 +309,7 @@ const T = {
     const at = async (q, h) => { await count(q); return until(p, h => [...document.querySelectorAll('.hits[data-b=now] a')].some(a => a.hash === h), h); };
     ok('one for many', await at('תרופה ביום טוב', now('תרופות ביום טוב'))); ok('many for one', await at('מעוברות ביום כיפור', now('מעוברת ביום הכיפורים')));
     ok('the words of today', await at('יולדת כיפור', now('יולדת ביום הכיפורים')) && await at('פלאפון בבית הכנסת', now('טלפון בבית הכנסת')) && await at('אישה לולב', now('נשים וברכה על הלולב')));
+    ok('and an answer that has another form of the word', await at('גוי מדליק אור', now('גוי שהדליק אור')) && await at('זבל', now('פח אשפה ליד מי שמברך')) && await at('צעצוע', now('לגו, בובות וצעצועים בשבת')));
     const part = await count('ברכה על פיצה'); ok('when no place has all the words, the nearest', /בלי ״ברכה״/.test(part) && await until(p, () => /פיצה/.test(document.querySelector('.hits mark')?.textContent)), part);
     await count('קמיצה'); await p.click('.chips [data-b=sa]');
     ok('small glosses are searched', await until(p, () => [...document.querySelectorAll('.hits a')].some(a => a.hash === '#179-6')));
