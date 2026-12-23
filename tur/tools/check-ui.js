@@ -79,6 +79,13 @@ const T = {
       }
     }));
   },
+  async 'the explanation'() {
+    const p = await open('263');
+    const li = await p.$$eval('.rules li', a => a.map(e => [e.dataset.say, e.textContent, [...e.querySelectorAll('a')].map(x => x.hash).join(' ')]));
+    ok('a rule on several seifim links to each', li.some(([, t, h]) => t.endsWith(' סעיף ו׳ סעיף ז׳') && h === '#263-6 #263-7'), li.length);
+    const all = (await Promise.all([0, 1, 2, 3, 4, 5, 6].map(k => p.evaluate(k => fetch(`data/biur/${k}.json`).then(r => r.json()), k)))).flat();
+    ok('no number of a seif inside the words', all.length === 697 && !all.some(b => /\(\d/.test([b.t, ...(b.r || []).map(r => r[0])].join(' '))), all.length);
+  },
   async 'cloth'() {
     const p = await open('31', {keep: {who: 'b'}});
     const state = () => p.$$eval('.cloth', a => a.map(d => d.open)), lift = () => text(p, '#lift');
@@ -108,6 +115,7 @@ const T = {
   },
   async 'commentaries on a wide screen'() {
     const p = await open('55', {w: 1240, h: 900, keep: {who: 'a'}});
+    ok('the panel is there and has not taken the focus', await p.evaluate(() => document.querySelector('#notes').open && !document.activeElement.closest('#notes')));
     const top = () => p.$eval('#notes', e => Math.round(e.getBoundingClientRect().top));
     ok('beside the text from the top', await top() === 57, await top());
     await p.evaluate(() => document.querySelector('#s-7').scrollIntoView());
@@ -221,7 +229,9 @@ const T = {
     await p.evaluate(() => { window.refuse = 'rate_limited'; }); await p.click('.ideas .btn');
     ok('too many', await until(p, () => /כמה דקות/.test(document.querySelector('.answer p').textContent)));
     await p.evaluate(() => { window.refuse = 'not_granted'; }); await p.click('.ideas .btn');
-    ok('refused: it goes away', await until(p, () => !document.querySelector('#ask').children.length));
+    ok('refused: a line says so', await until(p, () => /בלי רשות/.test(document.querySelector('#ask').textContent)) && !await p.$('#ask form'));
+    await p.evaluate(() => { location.hash = '#32'; }); await ready(p, '32'); await p.waitForTimeout(300);
+    ok('and the next siman does not offer it', !await p.$('#ask form'));
     const long = await open('36', {claude: true}); await long.waitForSelector('#ask form'); await long.fill('#q', 'מה צורת האות אלף?'); await long.click('#ask form .btn'); await until(long, () => calls.ask.length);
     const [mb, kh] = (await long.evaluate(() => calls.ask[0])).split('כף החיים (פוסק ספרדי):');
     ok('long notes are shortened, not left out', kh.split('סעיף').length > 5 && kh.length > 9000 && mb.length > 9000 && /משנת סופרים: /.test(mb), [mb.length, kh.length]);

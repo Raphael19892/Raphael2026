@@ -2,6 +2,7 @@
 import {$, POSKIM, esc, heb, hebG, info, rec} from './core.js';
 
 const IDEAS = ['להסביר את הסימן במילים פשוטות', 'מה ההבדל למעשה בין ספרדים לאשכנזים?', 'לתת דוגמה מהחיים לכל סעיף'];
+let refused = false; // the reader said no; Claude asks again only after the page is reloaded
 const plain = s => s.replace(/\{\d+\}/g, '');
 
 async function sources(n, r, b, q) {
@@ -23,7 +24,7 @@ async function sources(n, r, b, q) {
 
 export async function ask(el, n, r, b) {
   const sample = await window.claude?.use?.('sample').catch(() => null);
-  if (!sample || !el.isConnected) return;
+  if (!sample || refused || !el.isConnected) return;
   el.innerHTML = `<h2>לשאול את קלוד על הסימן</h2><p class="soft">התשובה נכתבת מתוך השולחן ערוך, המשנה ברורה${b?.p ? ', כף החיים ופוסקי זמננו' : ' וכף החיים'} שעל הסימן הזה, ואינה פסק הלכה.</p>
 <div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>
 <form><label for="q">שאלה על סימן ${hebG(n)}</label><textarea id="q" rows="2" maxlength="600"></textarea><button class="btn main">לשאול</button></form><div class="answer" aria-live="polite"></div>`;
@@ -48,7 +49,7 @@ export async function ask(el, n, r, b) {
       if (my === stop) p.textContent = a.text;
     } catch (e) {
       if (my !== stop || e.name === 'AbortError') return;
-      if (e.code === 'not_granted') { el.innerHTML = ''; return; }
+      if (e.code === 'not_granted') { refused = true; el.innerHTML = '<p class="soft" role="status">בלי רשות להשתמש בקלוד אין כאן תשובות. אפשר לתת אותה אחרי טעינה מחדש של הדף.</p>'; return; }
       p.textContent = e.code === 'rate_limited' ? 'נשאלו הרבה שאלות בזמן קצר. נסו שוב בעוד כמה דקות.' : 'לא התקבלה תשובה. נסו לשאול שוב.';
     }
   };

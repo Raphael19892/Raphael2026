@@ -37,7 +37,7 @@ const link = (n, s) => s ? ` <a class="to" href="#${n}-${s}">סעיף ${hebG(s)}
 function biur(b, n) {
   if (!b) return '';
   return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${txt(b.t)}</p>
-${b.r?.length ? `<ul class="rules">${b.r.map(([t, s]) => `<li data-say="${esc(t)}">${txt(t)}${link(n, s)}</li>`).join('')}</ul>` : ''}
+${b.r?.length ? `<ul class="rules">${b.r.map(([t, ...at]) => `<li data-say="${esc(t)}">${txt(t)}${at.map(s => link(n, s)).join('')}</li>`).join('')}</ul>` : ''}
 ${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
 ${b.p ? `<h2>פוסקי זמננו</h2>${rulings(b.p, n)}` : ''}${b.y ? `<p class="out"><a href="${esc(b.y[0])}">${b.y[1] ? `סימן ${hebG(n)}` : esc(b.y[0].split('/').at(-2).replace(/-/g, ' '))} באתר ילקוט יוסף</a></p>` : ''}
 <p class="fine">${b.p ? 'פוסקי זמננו מובאים בניסוח שלנו, לפי הדף שבקישור. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
@@ -121,7 +121,7 @@ function notes(el, n, r, at, first, note) {
   }
   const show = (seif, note) => {
     s = seif;
-    if (!box.open) { from = document.activeElement; wide.matches ? box.show() : box.showModal(); }
+    if (!box.open) { from = document.activeElement; wide.matches ? box.open = true : box.showModal(); }
     draw(note);
   };
   const close = () => { if (box.open) box.close(); };
@@ -158,13 +158,13 @@ function notes(el, n, r, at, first, note) {
     if (moved && now !== s && wide.matches && !BOOKS[book].whole) { s = now; draw(); }
   };
   addEventListener('scroll', follow, {passive: true});
-  const fit = () => { if (!box.isConnected) return stop(); close(); if (wide.matches) { box.show(); draw(); } };
+  const fit = () => { if (!box.isConnected) return stop(); close(); if (wide.matches) { box.open = true; draw(); } };
   // The page also grows by itself, as when the question box is added below; that is not the reader moving.
   const grown = new ResizeObserver(() => { line = reading(); });
   grown.observe(el);
   const stop = () => { removeEventListener('scroll', follow); wide.removeEventListener('change', fit); grown.disconnect(); };
   wide.addEventListener('change', fit);
-  if (wide.matches) { box.show(); draw(note); } else if (first) show(s, note);
+  if (wide.matches) { box.open = true; draw(note); } else if (first) show(s, note); // show() would take the keyboard focus
   document.activeElement?.blur?.();
   return {hold: () => { line = reading(); still = scrollY; }, stop};
 }

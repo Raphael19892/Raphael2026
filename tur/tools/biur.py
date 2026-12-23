@@ -40,15 +40,15 @@ def said(n, s, kind):
 
 
 def cut(n, line):
-    """'text (3)' -> text, 3"""
-    m = re.fullmatch(r'(.*?)\s*\((\d+)\)', line.strip())
+    """'text (3)' -> text, 3; a rule may name several seifim: 'text (3) (5)' -> text, 3, 5"""
+    m = re.fullmatch(r'(.*?)((?:\s*\(\d+\))+)', line.strip())
     if not m:
         err(n, 'no seif:', line[:60])
         return nice(line), 0
-    s = int(m[2])
-    if not 1 <= s <= len(SA[n]['s']):
-        err(n, f'seif {s} of {len(SA[n]["s"])}:', line[:60])
-    return nice(m[1]), s
+    at = [int(x) for x in re.findall(r'\d+', m[2])]
+    if at != sorted(set(at)) or not 1 <= at[0] <= at[-1] <= len(SA[n]['s']):
+        err(n, f'seif {at} of {len(SA[n]["s"])}:', line[:60])
+    return nice(m[1]), *at
 
 
 def lines(name):
@@ -126,7 +126,7 @@ def main():
         if not 40 <= len(r['t']) <= 620:
             err(n, 'summary', len(r['t']))
         for t in [r['t']] + [x[0] for x in r['r']] + [y for x in r['d'] for y in (x[0], x[2], x[3])]:
-            if re.search(r'  |[a-zA-Z]|[—|]| [.,:?]|\.\.', t) or t.count('״') % 2 and re.search(r'(^|\s)״', t) and not re.search('[א-ת]״[א-ת]', t):
+            if re.search(r'  |[a-zA-Z]|\(\d+\)|[—|]| [.,:?]|\.\.', t) or t.count('״') % 2 and re.search(r'(^|\s)״', t) and not re.search('[א-ת]״[א-ת]', t):
                 err(n, 'text:', t[:90])
         for t in [x[0] for x in r['r']]:
             if len(t) > 260:
