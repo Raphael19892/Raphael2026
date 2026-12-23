@@ -41,10 +41,13 @@ def tidy(s):
 
 
 def write(name, recs, per=10):
+    """recs: the records of one book, or {book: records} for books that share a file."""
     os.makedirs(f'{OUT}/{name}', exist_ok=True)
-    for k in range(math.ceil(len(recs) / per)):
-        rows = ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in recs[k * per:(k + 1) * per])
-        open(f'{OUT}/{name}/{k}.json', 'w').write('[\n' + rows + '\n]\n')
+    rows = lambda x, k: '[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in x[k * per:(k + 1) * per]) + '\n]'
+    one = isinstance(recs, list)
+    for k in range(math.ceil(len(recs if one else next(iter(recs.values()))) / per)):
+        s = rows(recs, k) if one else '{' + ',\n'.join(f'"{b}":{rows(x, k)}' for b, x in recs.items()) + '}'
+        open(f'{OUT}/{name}/{k}.json', 'w').write(s + '\n')
 
 
 # ---------------------------------------------------------------- Shulchan Arukh
@@ -515,8 +518,10 @@ def main():
     count = [len(r['s']) for r in sa]
     books = {'mb': mishnah_berurah(where), 'bh': biur_halacha(), 'kh': kaf_hachaim(count),
              'ma': simple('ma', 'Magen Avraham', where), 'tz': simple('taz', 'Turei Zahav', where), 'ah': arukh_hashulchan()}
-    for k, recs in books.items():
-        write(k, recs)
+    # one version of the site may hold 512 files at most, so the shorter books share files
+    write('kh', books['kh'])
+    write('mb', {k: books[k] for k in ('mb', 'bh')})
+    write('ah', {k: books[k] for k in ('ah', 'ma', 'tz')})
     cloth = []
     for i, r in enumerate(sa):
         # how many notes each book has on each seif, and how much of the siman is the Rema's
@@ -529,7 +534,7 @@ def main():
     write('bi', units, 5)
     json.dump(index, open(OUT + '/bi/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     json.dump(table, open(OUT + '/bi/map.json', 'w'), separators=(',', ':'))
-    for d in ('sa', 'mb', 'bh', 'kh', 'ma', 'tz', 'ah', 'bi'):
+    for d in ('sa', 'mb', 'kh', 'ah', 'bi'):
         fs = [os.path.getsize(f'{OUT}/{d}/{f}') for f in os.listdir(f'{OUT}/{d}')]
         print(d, len(fs), 'files', round(sum(fs) / 1e6, 1), 'MB, largest', round(max(fs) / 1e3), 'KB')
 

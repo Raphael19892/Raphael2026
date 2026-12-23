@@ -5,7 +5,7 @@ Run: python3 -I search.py"""
 import collections, json, os, re, shutil, sys
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
-SHARDS = 128
+SHARDS = 64
 WORD = re.compile(r'''[א-ת][א-ת"'״׳]*''')
 QUOTES = str.maketrans('', '', '"\'״׳')
 DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -43,19 +43,20 @@ def pack(ids):
 
 def docs():
     """(book, siman, text) in the order the page counts them."""
-    def load(sub):
+    def load(sub, book=None):
         for k in range(70):
             p = f'{OUT}/{sub}{k}.json'
             if os.path.exists(p):
-                yield from json.load(open(p))
+                x = json.load(open(p))
+                yield from x[book] if book else x
     for kind, book in ((0, 'sa'), (1, 'rm')):
         for r in load('sa/'):
             for s in r['s']:
                 yield book, r['n'], ' '.join(t for k, t in s if k == kind)
     for r in load('biur/'):
         yield 'biur', r['n'], ' '.join([r['t']] + [t for t, *_ in r.get('r', [])] + [' '.join(map(str, d)) for d in r.get('d', [])])
-    for b in ('mb', 'bh', 'kh', 'ma', 'tz', 'ah'):
-        for r in load(b + '/'):
+    for b, sub in (('mb', 'mb/'), ('bh', 'mb/'), ('kh', 'kh/'), ('ma', 'ah/'), ('tz', 'ah/'), ('ah', 'ah/')):
+        for r in load(sub, b if sub != 'kh/' else None):
             for c in r['c']:
                 yield b, r['n'], c[1] + ' ' + c[2]
     for u, x in enumerate(x for k in range(20) for x in json.load(open(f'{OUT}/bi/{k}.json'))):

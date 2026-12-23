@@ -12,7 +12,7 @@ function shard(w) {
   while (w.length > 2 && PRE.includes(w[0])) w = w.slice(1);
   let h = 0;
   for (const c of bare(w)) h = (h * 31 + c.charCodeAt(0)) % 1000003;
-  return h % 128;
+  return h % 64;
 }
 // q is found in w when w is q with prefix letters before it; longer words may also differ by vav and yod.
 function same(q, w) {

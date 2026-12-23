@@ -1,4 +1,4 @@
-"""Explanations for every siman, from the plain text in biur/kol/ to data/biur/<k>.json, data/diffs.json, data/daily.json and the titles in data/index.json.
+"""Explanations for every siman, from the plain text in biur/kol/ to data/biur/<hundred>.json, data/diffs.json, data/daily.json and the titles in data/index.json.
 
     #31 title
     summary, one or more lines
@@ -110,8 +110,8 @@ def main():
     if missing and '--draft' not in sys.argv:
         err(0, 'missing', missing)
     os.makedirs(D + 'biur', exist_ok=True)
-    for k in range(70):
-        rows = [json.dumps(out[n], ensure_ascii=False, separators=(',', ':')) for n in range(k * 10 + 1, k * 10 + 11) if n in out]
+    for k in range(7):
+        rows = [json.dumps(out[n], ensure_ascii=False, separators=(',', ':')) for n in range(k * 100 + 1, k * 100 + 101) if n in out]
         open(f'{D}biur/{k}.json', 'w').write('[\n' + ',\n'.join(rows) + '\n]\n')
     for name, x in (('diffs', diffs), ('daily', daily), ('index', list(IX.values()))):
         open(f'{D}{name}.json', 'w').write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in x) + '\n]\n')

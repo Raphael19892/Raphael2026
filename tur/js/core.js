@@ -12,8 +12,13 @@ export function getJ(u) {
   }).catch(e => { delete cache[u]; throw e; });
 }
 export const decade = n => (n - 1) / 10 | 0;
-// A siman's record in one of the books; the Tur's files lie directly in data/.
-export const rec = async (book, n) => (await getJ(`data/${book === 'tur' ? '' : book + '/'}${decade(n)}.json`)).find(x => x.n === n);
+// A siman's record in one of the books. A file holds ten simanim, a hundred of the explanations; the Tur's files lie directly in data/.
+// Some books share a file, because one version of the site may hold 512 files at most.
+const SHARED = {bh: 'mb', ma: 'ah', tz: 'ah'};
+export async function rec(book, n) {
+  const x = await getJ(book === 'biur' ? `data/biur/${(n - 1) / 100 | 0}.json` : `data/${book === 'tur' ? '' : (SHARED[book] || book) + '/'}${decade(n)}.json`);
+  return (x[book] || x).find(r => r.n === n);
+}
 
 const ONES = ' אבגדהוזחט', TENS = ' יכלמנסעפצ', HUND = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש'];
 export function heb(n) {

@@ -10,8 +10,9 @@ let = lambda s: re.sub('[^א-ת]', '', re.sub(r'<[^>]+>', '', s))
 
 def book(k):
     out = {}
-    for f in sorted(glob.glob(f'{D}/{k}/[0-9]*.json'), key=lambda f: int(os.path.basename(f)[:-5])):
-        for r in json.load(open(f)):
+    for f in sorted(glob.glob(f'{D}/{dict(bh="mb", ma="ah", tz="ah").get(k, k)}/[0-9]*.json'), key=lambda f: int(os.path.basename(f)[:-5])):
+        x = json.load(open(f))
+        for r in x if isinstance(x, list) else x[k]:
             assert (r['n'] - 1) // 10 == int(os.path.basename(f)[:-5]), (k, r['n'], f)
             out[r['n']] = r
     return out
