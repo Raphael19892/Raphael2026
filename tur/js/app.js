@@ -1,5 +1,6 @@
 // The shell: address, top bar, siman picker, settings.
 import {$, $$, BOOKS, IX, S, esc, hebG, heb, info, leave, loadIndex, say, set} from './core.js';
+import {hush} from './listen.js';
 import {connect, mine} from './mine.js';
 
 const view = $('#view'), WHO = {s: 'ספרדים', a: 'אשכנזים', b: 'שני המנהגים'};
@@ -59,7 +60,7 @@ function shell(r) {
   $('#tabs [data-v=siman]').href = '#' + (r.n || S.last || 1);
   const o = $('#open'); o.hidden = r.v !== 'siman';
   if (r.n) { o.textContent = 'סימן ' + hebG(r.n); o.setAttribute('aria-label', `סימן ${hebG(r.n)}, לבחירת סימן אחר`); }
-  document.title = (r.n ? `סימן ${hebG(r.n)}, ` : '') + 'שולחן ומפה: טור ושולחן ערוך אורח חיים';
+  document.title = r.n ? `סימן ${hebG(r.n)}, שולחן ומפה` : 'שולחן ומפה, אורח חיים';
   const w = $('#who'); w.dataset.side = S.who; $('span', w).textContent = WHO[S.who]; w.setAttribute('aria-label', `המנהג שלי: ${WHO[S.who]}. להחלפה ולהגדרות`);
 }
 
@@ -71,13 +72,16 @@ function picker() {
   document.body.append(d);
   const q = $('input', d), list = $('.list', d), clean = s => s.replace(/["'׳״]/g, '');
   const draw = () => {
-    const t = clean(q.value.trim()), hits = !t ? IX : IX.filter(x => String(x.n) === t || heb(x.n) === t || (t.length > 1 && clean(x.title + ' ' + x.topic).includes(t)));
+    // the siman whose number was typed comes first, then those with the words in the title
+    const t = clean(q.value.trim()), num = x => String(x.n) === t || heb(x.n) === t, word = RegExp(`(^|[ ־(])[ושהבלמכד]{0,2}${t.replace(/[^א-ת0-9 ]/g, '.')}`);
+    const hits = !t ? IX : [...IX.filter(num), ...(t.length > 1 ? IX.filter(x => !num(x) && word.test(clean(x.title + ' ' + x.topic))) : [])];
     let topic = '';
     list.innerHTML = hits.map(x => `${x.topic !== topic ? `${topic ? '</ul>' : ''}<h2>${esc(topic = x.topic)}</h2><ul>` : ''}<li><a href="#${x.n}"${x.n === now.n ? ' aria-current="true"' : ''}><b>${hebG(x.n)}</b><span>${esc(x.title || x.topic)}</span>${mine(x.n).done ? '<svg class="icon" role="img" aria-label="נלמד"><use href="#i-done"/></svg>' : ''}</a></li>`).join('') + '</ul>' || '';
     if (!hits.length) list.innerHTML = '<p class="soft">אין סימן כזה. אפשר לכתוב מספר עד 697, אותיות או מילה מהכותרת.</p>';
   };
   q.oninput = draw;
-  q.onkeydown = e => { if (e.key === 'Enter') { const a = $('a', list); if (a) a.click(); } };
+  // without preventDefault the same key press would go on to the button behind and open the list again
+  q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const a = $('a', list); if (a) a.click(); } };
   d.onclick = e => { if (e.target === d || e.target.closest('.x2') || e.target.closest('a')) d.close(); };
   $('#open').onclick = () => { q.value = ''; draw(); d.showModal(); const c = $('[aria-current]', list); if (c) c.scrollIntoView({block: 'center'}); };
 }
@@ -106,7 +110,7 @@ export function look() {
 }
 
 look();
-addEventListener('hashchange', e => { leave(); route(e); });
+addEventListener('hashchange', e => { hush(); leave(); route(e); });
 document.addEventListener('who', () => { shell(now); });
 // The text is measured and scrolled to, so the fonts come first, unless they are slow.
 const fonts = Promise.all(['500 20px "Frank Ruhl Libre"', '400 20px "Frank Ruhl Libre"', '700 20px "Frank Ruhl Libre"', '900 20px "Frank Ruhl Libre"', '400 20px "David Libre"', '400 17px Assistant', '600 17px Assistant'].map(f => document.fonts.load(f, 'א').catch(() => {})));

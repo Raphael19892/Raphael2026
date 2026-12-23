@@ -256,7 +256,7 @@ addEventListener('scroll', () => {
   requestAnimationFrame(() => {
     tick = false;
     const w = $('#pages .wrap');
-    if (!w || busy || Math.abs(scrollY - still) < 3) return;
+    if (!w || busy || !R.length || Math.abs(scrollY - still) < 3) return;
     still = -1;
     const t = top() + 8 + 100 * w.offsetHeight / w.dataset.h; let n = R[0].n;
     for (const e of $$('.sh')) { if (e.getBoundingClientRect().top > t) break; n = +e.id.slice(1); }

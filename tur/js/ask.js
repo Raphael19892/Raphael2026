@@ -28,10 +28,15 @@ export async function ask(el, n, r, b) {
 <div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>
 <form><label for="q">שאלה על סימן ${hebG(n)}</label><textarea id="q" rows="2" maxlength="600"></textarea><button class="btn main">לשאול</button></form><div class="answer" aria-live="polite"></div>`;
   const f = $('form', el), q = $('#q', el), out = $('.answer', el), go = $('form .btn', el);
+  // a question half written is kept if the page reloads
+  const KEY = 'shulchan-ask-' + n, keep = t => { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch {} };
+  try { q.value = sessionStorage.getItem(KEY) || ''; } catch {}
+  q.oninput = () => keep(q.value);
   let stop = null;
   const run = async text => {
     if (!text.trim()) { q.focus(); return; }
     stop?.abort();
+    keep('');
     const my = stop = new AbortController();
     go.textContent = 'לשאול שוב';
     out.innerHTML = `<h3>${esc(text)}</h3><p>קורא את הסימן…</p>`;

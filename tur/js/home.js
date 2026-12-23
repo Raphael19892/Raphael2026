@@ -1,12 +1,12 @@
 // The first page: one real difference a day, what to learn next, the season, the week's Ben Ish Chai.
-import {$, IX, S, esc, getJ, hebG, info, set} from './core.js';
-import {all, learned, mine} from './mine.js';
-import {hebText, portion, season} from './luach.js';
+import {$, IX, S, copy, esc, getJ, hebG, icon, info, place, set} from './core.js';
+import {all, learned, mine, today} from './mine.js';
+import {hebText, hebYear, portion, season} from './luach.js';
 
 export async function home(el) {
   const [daily, week] = await Promise.all([getJ('data/daily.json').catch(() => []), portion().catch(() => null)]);
   if (!el.isConnected) return;
-  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), d = daily[day % (daily.length || 1)], sea = season();
+  const sea = season(), d = question(daily, sea);
   el.className = 'home';
   el.innerHTML = `${d ? hero(d) : ''}<div class="wrap1 cols">
 <section class="who"${S.asked ? ' hidden' : ''} aria-labelledby="who-h"><h2 id="who-h">איך נוהגים אצלכם?</h2><p>לפי זה ייפתח כל סימן: המחבר או הרמ״א תחילה, ולידו כף החיים או המשנה ברורה. אפשר לשנות בכל רגע, למעלה.</p>
@@ -19,6 +19,8 @@ ${week ? `<section><h2>בן איש חי, פרשת ${esc(week.name)}</h2><p>הה�
   const own = () => { if (el.isConnected) { next($('#next', el)); kept($('#kept', el)); } else document.removeEventListener('mine', own); };
   document.addEventListener('mine', own);
   own();
+  const cp = $('#share', el);
+  if (cp) cp.onclick = () => copy(`${d.q}\n\nהמחבר: ${d.m}\n\nהרמ״א: ${d.r}\n\n${d.now}\n${place(d.n, d.s)}`);
   $('.who', el).onclick = e => {
     const b = e.target.closest('[data-who]');
     if (!b) return;
@@ -28,18 +30,37 @@ ${week ? `<section><h2>בן איש חי, פרשת ${esc(week.name)}</h2><p>הה�
     $('#who-h', el).focus();
   };
 }
+// The question of the day: one with enough to read on both sides, of the season when it has a few of its own.
+function question(D, sea) {
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+  const full = D.filter(d => d.m.length > 29 && d.r.length > 29 && d.q.length < 63), now = sea ? full.filter(d => d.n >= sea.a && d.n <= sea.b) : [];
+  const L = now.length > 2 && day % 2 ? now : full;
+  return L[(now.length > 2 ? day >> 1 : day) % (L.length || 1)];
+}
 const row = x => `<li><a href="#${x.n}"><b>${hebG(x.n)}</b><span>${esc(x.title || x.topic)}</span></a></li>`;
 
 function hero(d) {
   return `<section class="hero" aria-labelledby="hero-h"><div class="board"><h1 id="hero-h">${esc(d.q)}</h1>
 <blockquote class="mech"><p>${esc(d.m)}</p><footer>רבי יוסף קארו, <span>שולחן ערוך, צפת</span></footer></blockquote></div>
 <div class="drape"><blockquote><p>${esc(d.r)}</p><footer>רבי משה איסרליש, <span>המפה, קרקוב</span></footer></blockquote></div>
-<div class="now"><p>${esc(d.now)}</p><a class="btn main" href="#${d.n}-${d.s}">לסימן ${hebG(d.n)}, סעיף ${hebG(d.s)}</a><a class="btn" href="#diffs">עוד הבדלים</a></div></section>`;
+<div class="now"><p>${esc(d.now)}</p><div class="acts"><a class="btn main" href="#${d.n}-${d.s}">לסימן ${hebG(d.n)}, סעיף ${hebG(d.s)}</a><a class="btn" href="#diffs">עוד הבדלים</a><button class="btn" id="share">${icon('share')}להעתיק לשיתוף</button></div></div></section>`;
 }
 function next(el) {
   const done = learned(), n = S.last || 1, after = done.length ? IX.find(x => x.n >= Math.max(...done.map(d => d.n)) && !mine(x.n).done) : null;
   el.innerHTML = `<h2>${done.length || S.last ? 'להמשיך ללמוד' : 'להתחיל ללמוד'}</h2><ul class="links">${row(info(n))}${after && after.n !== n ? row(after) : ''}</ul>
-<p class="prog"><i style="inline-size:${done.length / 6.97}%"></i></p><p class="soft">${done.length ? `למדתם ${done.length} מתוך 697 סימנים.` : 'בסוף כל סימן אפשר לסמן שלמדתם אותו, והספירה תופיע כאן.'}</p>`;
+<p class="prog"><i style="inline-size:${done.length / 6.97}%"></i></p><p class="soft">${done.length ? pace(done) : 'בסוף כל סימן אפשר לסמן שלמדתם אותו, והספירה תופיע כאן.'}</p>`;
+}
+// How many simanim are learned, days in a row, and where this pace leads.
+function pace(done) {
+  const DAY = 864e5, now = Date.parse(today()), days = {};
+  done.forEach(x => { days[x.done] = (days[x.done] || 0) + 1; });
+  const has = t => days[new Date(t).toISOString().slice(0, 10)];
+  let row = 0, t = has(now) ? now : now - DAY;
+  while (has(t)) { row++; t -= DAY; }
+  const first = Math.min(...done.map(x => Date.parse(x.done)).filter(Boolean)), span = Math.min(30, Math.round((now - first) / DAY) + 1);
+  const late = done.filter(x => now - Date.parse(x.done) < span * DAY).length, left = IX.length - done.length;
+  const end = span > 6 && late > 2 && left ? new Date(now + left * span / late * DAY) : null;
+  return `למדתם ${done.length === 1 ? 'סימן אחד' : done.length + ' סימנים'} מתוך ${IX.length}.${row > 1 ? ` ${row} ימים ברצף.` : ''}${!left ? ' סיימתם את כל אורח חיים!' : end && left * span / late < 7300 ? ` בקצב הזה תסיימו ב${hebYear(end)}.` : ''}`;
 }
 function kept(el) {
   const list = all().filter(x => x.star || x.note).sort((a, b) => a.n - b.n);

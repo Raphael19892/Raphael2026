@@ -8,6 +8,9 @@ export function hebDate(d = new Date()) {
 }
 export const hebText = (d = new Date()) => new Intl.DateTimeFormat('he-u-ca-hebrew', {day: 'numeric', month: 'long'}).formatToParts(d).map(x => x.type === 'day' ? hebG(+x.value) : x.value).join('');
 
+// a month and a year: סיוון תשפ״ח
+export const hebYear = d => new Intl.DateTimeFormat('he-u-ca-hebrew', {month: 'long'}).format(d) + ' ' + hebG(+new Intl.DateTimeFormat('en-u-ca-hebrew', {year: 'numeric'}).format(d).match(/\d+/)[0] - 5000);
+
 // [month, from day, to day, first siman, last siman, what for]
 const SEASON = [
   ['Tishri', 1, 2, 582, 601, 'ראש השנה'], ['Tishri', 3, 10, 602, 624, 'עשרת ימי תשובה ויום הכיפורים'], ['Tishri', 11, 14, 625, 658, 'בניית הסוכה וארבעת המינים'],

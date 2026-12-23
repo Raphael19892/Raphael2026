@@ -35,6 +35,7 @@
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{overflow-anchor:none;scroll-padding-top:72px}
 body{margin:0;background:var(--wall);color:var(--ink);font:400 17px/1.55 Assistant,Arial,sans-serif;overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 h1,h2,h3,p,ul,ol,dl,dd,figure,blockquote{margin:0;padding:0}ul,ol{list-style:none}
@@ -100,6 +101,8 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .cloth:not([open]){padding:0}
 .cloth:not([open]) summary{float:none;width:auto;height:52px;margin:0;padding:7px 16px;background:none;font:700 calc(1rem*var(--k))/1.4 "David Libre",serif;color:var(--ash)}
 .lifted .r{display:none}
+.tools{display:flex;align-items:center;justify-content:space-between}
+.cp{display:grid;place-items:center;width:44px;height:44px;margin-inline-start:auto;border-radius:4px;color:var(--soft)}.cp .icon{width:20px;height:20px}.cp:hover{color:var(--ink)}
 .more{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--sef);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .seif:target .no a,.seif.on .no a{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:6px}
 .nav{display:flex;gap:8px;margin-top:30px}.nav .btn{flex:1}
@@ -135,8 +138,9 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
   #tabs a[aria-current]{box-shadow:inset 0 -3px var(--sef)}
   .study{display:grid;grid-template-columns:minmax(0,1fr) clamp(370px,34vw,500px);max-width:1360px;margin:0 auto}
   .study .wrap1{padding:28px 32px 60px}
-  #notes{position:sticky;top:57px;z-index:1;height:calc(100vh - 57px);width:auto;box-shadow:none;border-inline-start:1px solid var(--line)}
+  #notes{position:sticky;top:57px;z-index:1;align-self:start;margin:0;height:calc(100vh - 57px);width:auto;box-shadow:none;border-inline-start:1px solid var(--line)}
   #notes .x2,.more{display:none}
+  .seif{position:relative}.tools{position:absolute;inset-inline-end:-34px;top:4px}.tools .cp{width:32px}
 }
 #msg{position:fixed;z-index:30;inset:auto 0 calc(80px + env(safe-area-inset-bottom));width:fit-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 18px;background:#14212a;color:#fff;border-radius:4px;text-align:center}
 #msg:empty{display:none}#msg button{min-height:44px;margin-inline-start:14px;font-weight:700;text-decoration:underline}
@@ -145,12 +149,14 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .biur{margin-top:22px;padding:18px 0 20px;border-block:1px solid var(--line)}
 .biur h2,.lessons h2,#ask h2{font-size:23px;margin:20px 0 8px}
 .biur h2:first-child{margin-top:0}
+.hh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.hh h2{margin:0}.hh [aria-pressed=true]{background:var(--linen);color:var(--ink);border-color:var(--ink)}
+.saying{outline:3px solid light-dark(#d98a00,#ffc65c);outline-offset:4px}
 .sum{font-size:calc(1.16rem*var(--k));line-height:1.65;text-wrap:pretty}
 .rules{margin-top:12px}
 .rules li{padding:9px 0;border-top:1px solid var(--line);font-size:calc(1.06rem*var(--k));line-height:1.55}
 .to{display:inline-block;padding:6px 2px;margin:-6px 0;font-size:16px;font-weight:600;white-space:nowrap}
 .diff{margin-top:12px}
-.diff h3{font-size:19px;margin-bottom:6px}
+.diff h3{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;font-size:19px;margin-bottom:4px}
 .diff p{padding:10px 14px;font-size:calc(1.06rem*var(--k));line-height:1.55}
 .diff p[data-side=s]{background:var(--wood);color:#fff}
 .diff p[data-side=a]{position:relative;margin:0 14px;padding-bottom:24px;background:var(--linen);box-shadow:0 2px 5px #14212a26}
@@ -226,7 +232,7 @@ details.open .note{padding-bottom:18px}
 @media(max-width:899px){.chips.books-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:3px 16px}.books-row button{flex:none}}
 
 /* differences */
-.plain .diff{margin-top:20px}.plain .diff h3{display:flex;flex-wrap:wrap;column-gap:12px;align-items:baseline}
+.plain .diff{margin-top:20px}
 .filt{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.filt label{flex:1 1 13rem;font-weight:600}
 .filt select,.filt input{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;border:1px solid var(--soft);border-radius:4px;background:var(--linen);font-weight:400}
 .all>.btn{margin-top:24px;width:100%}
@@ -263,7 +269,7 @@ details.open .note{padding-bottom:18px}
 .drape::after{content:"";position:absolute;inset:auto 12px 12px;height:36px;background:var(--ash);mask:var(--band) center/auto 36px repeat-x}
 .drape p{font:400 clamp(21px,5.6vw,29px)/1.55 "David Libre",serif}.drape footer{color:var(--ash)}
 .now{padding:26px 20px 30px;max-width:68rem;margin:0 auto}.now p{font-size:19px;line-height:1.5;margin-bottom:16px;text-wrap:pretty}
-.now .btn{margin:0 0 8px 8px;background:none;border-color:#fff;color:#fff}.now .btn.main{background:#fff;color:#0f3c58}
+.now .btn{background:none;border-color:#fff;color:#fff}.now .btn.main{background:#fff;color:#0f3c58}.now .icon{width:20px;height:20px}
 .cols section{margin-top:34px}.cols h2{font-size:27px;margin-bottom:6px}.cols section:empty{display:none}
 .cols section>p{text-wrap:pretty}.cols .links{margin-top:10px}.cols .acts{margin-top:14px}
 .who .btn{flex:1;min-height:52px}

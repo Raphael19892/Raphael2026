@@ -74,6 +74,30 @@ export function toast(text) {
   clearTimeout(timer);
   timer = setTimeout(() => { if ($('#msg').textContent === text) say(''); }, 2600);
 }
+// Copying is refused by some browsers; an old way is tried before giving up.
+export async function copy(text) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); } catch {
+    const a = document.createElement('textarea'), was = document.activeElement;
+    a.value = text; a.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(a); a.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    a.remove(); was?.focus?.({preventScroll: true});
+  }
+  toast(ok ? 'הועתק, עם המקור' : 'הדפדפן לא הרשה להעתיק. סמנו את הטקסט והעתיקו אותו.');
+}
+export const place = (n, s) => `שולחן ערוך אורח חיים, סימן ${hebG(n)}${s ? ` סעיף ${hebG(s)}` : ''}`;
+export const icon = i => `<svg class="icon" aria-hidden="true"><use href="#i-${i}"/></svg>`;
+// One difference between the customs: on the page of its siman (read aloud there), and in the list of all of them.
+export const diff = ([n, s, t, x, y], where) => {
+  const say = where ? '' : ' data-say';
+  return `<div class="diff"><h3${where ? '' : ` data-say="${esc(t)}"`}><span>${esc(t)}</span> <a class="to" href="#${n}-${s}">${where ? `סימן ${hebG(n)}, ` : ''}סעיף ${hebG(s)}</a><button class="cp" aria-label="העתקת ההבדל: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button></h3>
+<p data-side="s"${say}><b>ספרדים</b> <span>${esc(x)}</span></p><p data-side="a"${say}><b>אשכנזים</b> <span>${esc(y)}</span></p></div>`;
+};
+export function copyDiff(b) {
+  const d = b.closest('.diff'), [, n, s] = $('.to', d).hash.match(/(\d+)-(\d+)/);
+  copy(`${$('h3 span', d).textContent}\n${$$('p', d).map(p => `${$('b', p).textContent}: ${$('span', p).textContent}`).join('\n')}\n${place(+n, +s)}`);
+}
 export const wide = matchMedia('(min-width:1060px)');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
 export const go = hash => { if (location.hash === '#' + hash) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };

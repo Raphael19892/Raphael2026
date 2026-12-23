@@ -1,6 +1,6 @@
 // What the reader keeps for each siman: learned, bookmark, note. {n: {done: date, star: 1, note: text}}
 // Kept in this browser, and in the reader's private store when the page is given one.
-import {$, esc, hebG, toast} from './core.js';
+import {$, esc, hebG, icon, toast} from './core.js';
 
 const KEY = 'shulchan-mine';
 let M = {}, store = null, live = false;
@@ -61,7 +61,6 @@ export async function connect() {
   }, () => { live = false; });
 }
 
-const icon = i => `<svg class="icon" aria-hidden="true"><use href="#i-${i}"/></svg>`;
 export const own = n => `<div class="own"><button id="star" aria-pressed="${!!mine(n).star}" aria-label="סימנייה" title="סימנייה">${icon('mark')}</button><button id="pen" aria-expanded="false" aria-controls="memo" aria-label="הערה שלי" title="הערה שלי"${mine(n).note ? ' class="has"' : ''}>${icon('note')}</button></div>`;
 export const memo = n => `<div id="memo"${mine(n).note ? '' : ' hidden'}><label for="memo-t">ההערה שלי לסימן ${hebG(n)}</label><textarea id="memo-t" rows="3">${esc(mine(n).note || '')}</textarea></div>`;
 const doneText = n => icon('done') + (mine(n).done ? 'למדתי את הסימן' : 'לסמן שלמדתי את הסימן');

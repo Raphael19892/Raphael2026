@@ -1,9 +1,8 @@
 // A siman of the Shulchan Arukh: explanation, the Mechaber's text, the Rema's cloth over it, and the commentaries beside it.
-import {$, $$, BOOKS, S, calm, esc, getJ, heb, hebG, info, order, paras, rec, set, txt, wide} from './core.js';
+import {$, $$, BOOKS, S, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, set, txt, wide} from './core.js';
 import {doneButton, memo, own, wire} from './mine.js';
 import {ask} from './ask.js';
-
-const icon = i => `<svg class="icon" aria-hidden="true"><use href="#i-${i}"/></svg>`;
+import {listen} from './listen.js';
 
 // Everything above the text, the same in the three ways of reading a siman.
 export function head(n, tab, seifim, tools = '') {
@@ -29,18 +28,25 @@ function seif(segs, s, n, k) {
   flush();
   const c = Object.values(k).reduce((a, v) => a + v[s - 1], 0);
   return `<section class="seif" id="s-${s}" data-s="${s}"><h3 class="no"><a href="#${n}-${s}" aria-label="סעיף ${heb(s)}">${heb(s)}</a></h3>${out}
-${c ? `<button class="more" data-more="${s}">מפרשים לסעיף ${hebG(s)}</button>` : ''}</section>`;
+<div class="tools">${c ? `<button class="more" data-more="${s}">מפרשים לסעיף ${hebG(s)}</button>` : ''}<button class="cp" data-copy="${s}" aria-label="העתקת סעיף ${hebG(s)}" title="העתקה עם המקור">${icon('share')}</button></div></section>`;
 }
 
 const link = (n, s) => s ? ` <a class="to" href="#${n}-${s}">סעיף ${hebG(s)}</a>` : '';
 function biur(b, n) {
   if (!b) return '';
-  const side = {s: b.d?.length && S.who !== 'a', a: b.d?.length && S.who !== 's'};
-  return `<section class="biur" aria-labelledby="biur-h"><h2 id="biur-h">ביאור הסימן</h2><p class="sum">${esc(b.t)}</p>
-${b.r?.length ? `<ul class="rules">${b.r.map(([t, s]) => `<li>${esc(t)}${link(n, s)}</li>`).join('')}</ul>` : ''}
-${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => `<div class="diff"><h3>${esc(t)}${link(n, s)}</h3>
-<p data-side="s"${side.s ? '' : ' class="dim"'}><b>ספרדים</b> ${esc(x)}</p><p data-side="a"${side.a ? '' : ' class="dim"'}><b>אשכנזים</b> ${esc(y)}</p></div>`).join('')}` : ''}
+  return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${esc(b.t)}</p>
+${b.r?.length ? `<ul class="rules">${b.r.map(([t, s]) => `<li data-say="${esc(t)}">${esc(t)}${link(n, s)}</li>`).join('')}</ul>` : ''}
+${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
 <p class="fine">הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+}
+// A seif as text to paste elsewhere: the Mechaber, the Rema's glosses, the source.
+function plain(segs, n, s) {
+  const parts = [];
+  for (const [k, t] of segs) {
+    const x = t.replace(/\{\d+\}/g, '').trim(), last = parts.at(-1);
+    if (last && last.rema === (k === 1)) last.t += ' ' + x; else parts.push({rema: k === 1, t: x});
+  }
+  return parts.map(p => p.rema ? 'הרמ״א: ' + p.t.replace(/^הגה:? /, '') : p.t).join('\n') + '\n' + place(n, s);
 }
 
 let clear = null;
@@ -58,6 +64,7 @@ ${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul
 <dialog id="notes" aria-labelledby="notes-h"><div class="nh"><button data-go="-1" aria-label="הסעיף הקודם">${icon('prev')}</button><h2 id="notes-h" tabindex="-1"></h2><button data-go="1" aria-label="הסעיף הבא">${icon('next')}</button><button class="x2" aria-label="סגירה">${icon('x')}</button></div><div class="books" role="tablist" aria-label="המפרשים"></div><div class="nb" role="tabpanel" tabindex="0"></div></dialog>`;
   wire(el, n);
   ask($('#ask', el), n, r, b);
+  listen(el);
   cloth(el);
   clear = notes(el, n, r, at, book, i);
   if (at) {
@@ -123,9 +130,10 @@ function notes(el, n, r, at, first, note) {
   box.onclick = e => { if (e.target === box && !wide.matches) close(); };
   box.onclose = () => { from?.focus?.({preventScroll: true}); };
   el.onclick = e => {
-    const m = e.target.closest('.m'), a = e.target.closest('[data-more]');
+    const m = e.target.closest('.m'), a = e.target.closest('[data-more]'), c = e.target.closest('.cp');
     if (m) { book = 'mb'; show(+m.closest('.seif').dataset.s, m.dataset.i); }
     if (a) show(+a.dataset.more);
+    if (c) { const k = +c.dataset.copy; k ? copy(plain(r.s[k - 1], n, k)) : copyDiff(c); }
   };
 
   // follow the reader on a wide screen

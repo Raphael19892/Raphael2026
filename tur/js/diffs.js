@@ -1,5 +1,5 @@
 // Where the two customs part: a list by topic, a map of the whole book, and a quiz.
-import {$, $$, IX, esc, getJ, hebG, info} from './core.js';
+import {$, $$, IX, copyDiff, diff, esc, getJ, hebG, info} from './core.js';
 import {mine} from './mine.js';
 
 const TABS = [['', 'רשימה'], ['map', 'מפה'], ['quiz', 'חידון']];
@@ -23,11 +23,12 @@ const list = {load: async () => {
     const draw = () => {
       const w = words.split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && w.every(x => (d.slice(2).join(' ') + ' ' + info(d[0]).title).includes(x)));
       let last = '';
-      out.innerHTML = L.slice(0, most).map(([n, s, t, x, y]) => `${info(n).topic !== last ? `<h2>${esc(last = info(n).topic)}</h2>` : ''}<div class="diff"><h3>${esc(t)} <a class="to" href="#${n}-${s}">סימן ${hebG(n)}, סעיף ${hebG(s)}</a></h3><p data-side="s"><b>ספרדים</b> ${esc(x)}</p><p data-side="a"><b>אשכנזים</b> ${esc(y)}</p></div>`).join('')
+      out.innerHTML = L.slice(0, most).map(d => (info(d[0]).topic !== last ? `<h2>${esc(last = info(d[0]).topic)}</h2>` : '') + diff(d, true)).join('')
         + (L.length > most ? `<button class="btn">עוד הבדלים (${L.length - most})</button>` : L.length ? '' : '<p>אין הבדל כזה ברשימה. נסו מילה אחרת או נושא אחר.</p>');
       const b = $('.btn', out);
       if (b) b.onclick = () => { const i = most; most += 40; draw(); $$('.diff .to', out)[i]?.focus(); };
     };
+    out.onclick = e => { const b = e.target.closest('.cp'); if (b) copyDiff(b); };
     const fresh = () => { most = 40; draw(); };
     sel.onchange = () => { topic = sel.value; fresh(); };
     box.oninput = () => { words = box.value.trim(); fresh(); };
