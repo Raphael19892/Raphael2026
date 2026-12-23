@@ -1,6 +1,6 @@
 """Build the word index behind the search page: data/find/<shard>.json, data/find/docs.json.
 A document is one note, seif or paragraph; prefaces and appendices follow the notes of their siman. Words that differ
-only by prefix letters or by matres lectionis share a shard, so that a query needs one file per word.
+only by prefix letters, by matres lectionis or by a plural ending share a shard, so that a query needs few files.
 Run: python3 -I search.py"""
 import collections, json, os, re, shutil, sys
 
@@ -9,6 +9,7 @@ SHARDS = 64
 WORD = re.compile(r'''[א-ת][א-ת"'״׳]*''')
 QUOTES = str.maketrans('', '', '"\'״׳')
 DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+MIDDLE = str.maketrans('ךםןףץ', 'כמנפצ')
 COMMON = .06   # a word found in more than this share of the documents does not narrow a search
 
 
@@ -17,10 +18,12 @@ def words(text):
 
 
 def keys(w):
-    """Vav and yod off, then prefix letters off; of a word that has nothing else, its last letter. shard() in js/search.js is
-    the same rule. The one word it would miss is a double vav or yod after prefixes (the letter vav), so that has two keys."""
+    """Vav and yod off, then prefix letters off; of a word that has nothing else, its last letter. Then the ending of a feminine
+    or a plural off. shard() in js/search.js is the same rule. The one word it would miss is a double vav or yod after
+    prefixes (the letter vav), so that has two keys."""
     x = re.sub('[וי]', '', w)
-    k = x.lstrip('שהבלמכד') or x[-1:] or 'ו'
+    k = re.sub('(.)[הםת]$', r'\1', x.lstrip('שהבלמכד') or x[-1:] or 'ו')
+    k = k[:-1] + k[-1].translate(MIDDLE)
     return {k, 'ו'} if re.fullmatch('[ושהבלמכד]*[וי]{2}', w) else {k}
 
 

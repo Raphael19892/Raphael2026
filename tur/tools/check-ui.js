@@ -290,6 +290,7 @@ const T = {
   },
   async 'search'() {
     const p = await open('find');
+    const P = await p.evaluate(async () => Object.fromEntries((await Promise.all([0, 1, 2, 3, 4, 5, 6].map(k => fetch(`data/biur/${k}.json`).then(r => r.json())))).flat().flatMap(b => (b.p || []).map((r, i) => [r[2], `#${b.n}-now-${i + 1}`])))), now = title => P[title];
     await p.fill('#fq', 'תפילין בחול המועד');
     ok('finds, abbreviations too', await until(p, () => document.querySelectorAll('.hits li').length > 8) && await p.$eval('.count', e => +e.textContent.match(/[\d,]+/)[0].replace(',', '')) > 45, await text(p, '.count'));
     await p.fill('#fq', 'חול המועד'); await until(p, () => +document.querySelector('.count')?.textContent.replace(',', '').match(/\d+/)[0] > 400);
@@ -305,6 +306,10 @@ const T = {
     const count = async q => { await p.fill('#fq', q); await p.keyboard.press('Enter'); await until(p, q => sessionStorage.getItem('shulchan-q') === q && document.querySelector('.count,.res > p:only-child') && !/מחפש/.test(document.querySelector('.res').textContent), q); await p.waitForTimeout(150); return (await p.$('.count')) ? text(p, '.count') : ''; };
     for (const L of [['בישול', 'בשול'], ['כיסוי', 'כסוי'], ['שיעור', 'שעור'], ['דיבור', 'דבור']]) for (const q of L) { await count(q); await p.click('.chips [data-b=kh]'); ok(`${q} finds ${L}`, await until(p, L => { const m = [...document.querySelectorAll('.hits mark')].map(e => e.textContent); return L.every(w => m.some(x => x.endsWith(w))) || (document.querySelector('.hits .btn')?.click(), false); }, L)); }
     ok('a word that is everywhere is named', /^תוצאה אחת\. ״שבת״: נמצא כמעט בכל סימן/.test(await count('פיצה שבת')), await count('פיצה שבת'));
+    const at = async (q, h) => { await count(q); return until(p, h => [...document.querySelectorAll('.hits[data-b=now] a')].some(a => a.hash === h), h); };
+    ok('one for many', await at('תרופה ביום טוב', now('תרופות ביום טוב'))); ok('many for one', await at('מעוברות ביום כיפור', now('מעוברת ביום הכיפורים')));
+    ok('the words of today', await at('יולדת כיפור', now('יולדת ביום הכיפורים')) && await at('פלאפון בבית הכנסת', now('טלפון בבית הכנסת')) && await at('אישה לולב', now('נשים וברכה על הלולב')));
+    const part = await count('ברכה על פיצה'); ok('when no place has all the words, the nearest', /בלי ״ברכה״/.test(part) && await until(p, () => /פיצה/.test(document.querySelector('.hits mark')?.textContent)), part);
     await count('קמיצה'); await p.click('.chips [data-b=sa]');
     ok('small glosses are searched', await until(p, () => [...document.querySelectorAll('.hits a')].some(a => a.hash === '#179-6')));
     await count('חטוטרת'); await p.click('.chips [data-b=mb]'); await p.waitForSelector('.hits[data-b=mb] li a');

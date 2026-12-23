@@ -6,16 +6,17 @@ const SIDE = {sa: 's', rm: 'a', by: 's', ...Object.fromEntries(Object.entries(BO
 const PRE = 'ושהבלמכד', DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', FEW = 3, PAGE = 20;
 const IDEAS = ['פיצה', 'נר חנוכה', 'ספק ברכות', 'תפילין בחול המועד', 'קפה נמס', 'קטניות בפסח', 'משיב הרוח'];
 
-const bare = w => w[0] + w.slice(1).replace(/[וי]/g, '');
-// The file a word is in: the same for all its spellings, with any prefix letters. keys() in tools/search.py is the same rule.
+const bare = w => w[0] + w.slice(1).replace(/[וי]/g, ''), MID = {ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ'}, END = Object.fromEntries(Object.entries(MID).map(([a, b]) => [b, a]));
+// The file a word is in: the same for all its spellings, with any prefix letters, one or many. keys() in tools/search.py is the same rule.
 function shard(w) {
-  const x = w.replace(/[וי]/g, ''), k = x.replace(/^[שהבלמכד]+/, '') || x.slice(-1) || 'ו';
+  const x = w.replace(/[וי]/g, ''), k = (x.replace(/^[שהבלמכד]+/, '') || x.slice(-1) || 'ו').replace(/(.)[הםת]$/, '$1').replace(/[ךםןףץ]$/, c => MID[c]);
   let h = 0;
   for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 1000003;
   return h % 64;
 }
-// q is found in w when w is q with prefix letters before it; in longer words one vav or yod may be missing or added.
+// q is found in w when w is q with prefix letters before it; in longer words one vav or yod may be missing or added. After = only as written.
 function same(q, w) {
+  if (q[0] === '=') return w.endsWith(q.slice(1)) && [...w.slice(0, 1 - q.length)].every(c => PRE.includes(c));
   const b = bare(q);
   for (let t = w; t.length >= q.length - 2 && t.length > 1; t = t.slice(1)) {
     if (t === q || (Math.max(t.length, q.length) > 4 && Math.abs(t.length - q.length) < 2 && bare(t) === b)) return true;
@@ -33,27 +34,39 @@ function unpack(s, add) {
 }
 // Phrases that the books mostly print as an abbreviation: either one finds both.
 const SHORT = [['יום טוב', 'יוט'], ['חול המועד', 'חוהמ חוה'], ['ראש חודש', 'רח'], ['קריאת שמע', 'קש'], ['ברכת המזון', 'בהמז ברהמז'], ['בית הכנסת', 'בהכנ ביהכנ בהכ'], ['בית כנסת', 'בהכנ ביהכנ בהכ'],
-  ['ספר תורה', 'סת'], ['שליח ציבור', 'שץ'], ['יום הכיפורים', 'יוהכ יהכ יוהכפ'], ['יום כיפור', 'יוהכ יהכ יוהכפ'], ['רשות הרבים', 'רהר'], ['רשות היחיד', 'רהי'], ['תשעה באב', 'טב'], ['מוצאי שבת', 'מוצש'],
+  ['ספר תורה', 'סת'], ['שליח ציבור', 'שץ'], ['יום הכיפורים', 'יוהכ יהכ יוהכפ כיפורים'], ['יום כיפור', 'יוהכ יהכ יוהכפ כיפורים'], ['רשות הרבים', 'רהר'], ['רשות היחיד', 'רהי'], ['תשעה באב', 'טב'], ['מוצאי שבת', 'מוצש'],
   ['בית המקדש', 'בהמק ביהמק'], ['נטילת ידיים', 'נטי'], ['בורא פרי הגפן', 'בפהג'], ['בורא פרי העץ', 'בפהע'], ['בורא פרי האדמה', 'בפהא'], ['בין השמשות', 'ביהש'], ['בעל הבית', 'בעהב'], ['תלמיד חכם', 'תח']]
   .map(([long, short]) => [long.split(' '), short.split(' ')]);
+// Words of today: each finds the others of its line.
+const ALSO = ['אישה אשה נשים', 'ילד ילדים ילדה', 'נר נרות', 'פרי פירות', 'דג דגים', 'שן שיניים', 'נעל נעליים נעלי', 'מכונית רכב אוטו', 'טלפון פלאפון סלולרי', 'אופניים קורקינט', 'אודם שפתון ליפסטיק', 'כדור כדורים גלולה גלולות', 'מעוברת מעוברות היריון הריון',
+  'מניקה מניקות הנקה', 'צילום מצלמה מצלמות לצלם', 'סבון שמפו', 'כיפור כיפורים כפורים', 'מסטיק גומי', 'עיתון עיתונים עתון', 'סיגריה סיגריות עישון לעשן', 'מיקרוגל מיקרו', 'קורונה מגפה'].map(l => l.split(' '));
+const ALONE = /^(חול|ידי|של?ו?ש|ארבע|חמש|שבע|תשע|עשר)$/;
+// One for many and many for one, as they are written today: ילד, ילדים.
+function other(w) {
+  const cut = n => w.slice(0, -n), tail = c => c.slice(0, -1) + (END[c.at(-1)] || c.at(-1)), n = w.length;
+  const all = ALONE.test(w) || w.endsWith('יים') ? [] : n > 4 && w.endsWith('ים') ? [tail(cut(2)), cut(2) + 'ה'] : n > 4 && w.endsWith('ות') ? [cut(2) + 'ה', cut(2) + 'ת']
+    : n > 3 && w.endsWith('ה') ? [cut(1) + 'ות', cut(1) + 'ים'] : n > 4 && w.endsWith('ת') ? [cut(1) + 'ות'] : n > 2 && !/[הת]$/.test(w) ? [cut(1) + (MID[w.at(-1)] || w.at(-1)) + 'ים'] : [];
+  return all.filter(x => !ALONE.test(x));
+}
 // The words asked for -> [[ways to say the first thing, each a list of words], ...]
 function terms(ws) {
   const out = [];
   for (let i = 0; i < ws.length; i++) {
     const p = SHORT.find(([long]) => long.every((w, j) => ws[i + j] && same(w, ws[i + j]))), a = p || SHORT.find(([, short]) => short.some(x => same(x, ws[i])));
-    out.push(a ? [a[0], ...a[1].map(x => [x])] : [[ws[i]]]);
+    const also = p ? [] : [...new Set([...ALSO.filter(l => l.some(x => same('=' + x, ws[i]))).flat(), ...other(ws[i])])].filter(x => x !== ws[i]).map(x => ['=' + x]);
+    out.push([...(a ? [a[0], ...a[1].map(x => [x])] : [[ws[i]]]), ...also]);
     if (p) i += p[0].length - 1;
   }
   return out;
 }
-// -> {found: {book: [[siman, place], ...]} for the documents that hold every term, common: [terms that were passed over]}
+// -> {found: {book: [[siman, place], ...]} for the documents that hold every term, common: [terms that were passed over],
+// without: [terms that leave nothing together with the rarer ones]}
 async function lookup(T) {
-  const W = [...new Set(T.flat(2))], [docs, ...files] = await Promise.all(['data/find/docs.json', ...W.map(w => `data/find/${shard(w)}.json`)].map(getJ));
-  const total = Object.values(docs).flat().reduce((a, b) => a + b, 0), seen = new Uint8Array(total);
+  const W = [...new Set(T.flat(2))], [docs, ...files] = await Promise.all(['data/find/docs.json', ...W.map(w => `data/find/${shard(w.replace('=', ''))}.json`)].map(getJ));
+  const total = Object.values(docs).flat().reduce((a, b) => a + b, 0);
   // the places of a word in all its forms; null when it is too common to narrow the search
-  const places = q => { const F = files[W.indexOf(q)], forms = Object.keys(F).filter(w => same(q, w)); return forms.some(w => F[w] === 0) ? null : forms.map(w => F[w]); };
-  const common = [];
-  let need = 0;
+  const places = q => { const F = files[W.indexOf(q)], forms = Object.keys(F).filter(w => same(q, w)); return q[0] !== '=' && forms.some(w => F[w] === 0) ? null : forms.map(w => F[w]).filter(Boolean); };
+  const common = [], without = [], got = [];
   for (const ways of T) {
     const sets = ways.map(words => words.map(places).filter(Boolean));
     if (sets.some(s => !s.length)) { common.push(ways[0].join(' ')); continue; }
@@ -62,14 +75,19 @@ async function lookup(T) {
       const n = new Uint8Array(total);
       s.forEach((forms, i) => forms.forEach(f => unpack(f, id => { if (n[id] === i && ++n[id] === s.length) here[id] = 1; })));
     }
-    here.forEach((b, id) => { seen[id] += b; });
-    need++;
+    got.push([ways[0].join(' '), here, here.reduce((a, b) => a + b, 0)]);
   }
-  if (!need) return {found: null, common};
+  if (!got.length) return {found: null, common, without};
+  let seen = null;
+  for (const [name, here] of got.sort((a, b) => a[2] - b[2])) {
+    const both = here.map((b, id) => seen ? b & seen[id] : b);
+    if (both.includes(1)) seen = both; else without.push(name);
+  }
+  if (!seen) return {found: {}, common, without};
   const out = {};
   let id = 0;
-  for (const b in docs) docs[b].forEach((c, n) => { for (let k = 0; k < c; k++, id++) if (seen[id] === need) (out[b] ??= []).push([n, k]); });
-  return {found: out, common};
+  for (const b in docs) docs[b].forEach((c, n) => { for (let k = 0; k < c; k++, id++) if (seen[id]) (out[b] ??= []).push([n, k]); });
+  return {found: out, common, without};
 }
 
 // The text of a result, its place in words and its address.
@@ -120,17 +138,17 @@ async function search(el) {
   const word = clean(q), num = IX.filter(x => String(x.n) === word || heb(x.n) === word);
   if (!q) {
     highlight(null);
-    out.innerHTML = `<p class="soft">החיפוש עובר על השולחן ערוך והרמ״א, הטור, בית יוסף ובית חדש, כל המפרשים ופוסקי זמננו. מילה נמצאת גם עם אותיות השימוש שלפניה, וגם בכתיב מלא או חסר. ראשי תיבות נמצאים יחד עם המילים המלאות: יו״ט ויום טוב.</p><div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>`;
+    out.innerHTML = `<p class="soft">החיפוש עובר על השולחן ערוך והרמ״א, הטור, בית יוסף ובית חדש, כל המפרשים ופוסקי זמננו. מילה נמצאת ביחיד וברבים, עם אותיות השימוש שלפניה, ובכתיב מלא או חסר. ראשי תיבות נמצאים יחד עם המילים המלאות: יו״ט ויום טוב.</p><div class="ideas">${IDEAS.map(t => `<button class="btn">${t}</button>`).join('')}</div>`;
     out.onclick = e => { if (e.target.matches('.ideas .btn')) { $('#fq', el).value = e.target.textContent; $('form', el).requestSubmit(); } };
     return;
   }
   const T = terms(ws), all = T.flat(2), hit = w => all.some(x => same(x, w));
   highlight(ws.length ? hit : null);
-  const named = [...num, ...(ws.length ? IX.filter(x => { const t = (x.title + ' ' + x.topic).match(/[א-ת][א-ת"'״׳]*/g)?.map(clean) || []; return !num.includes(x) && ws.every(w => t.some(v => same(w, v))); }) : [])];
-  let r = {}, common = [];
+  const named = [...num, ...(ws.length ? IX.filter(x => { const t = (x.title + ' ' + x.topic).match(/[א-ת][א-ת"'״׳]*/g)?.map(clean) || []; return !num.includes(x) && T.every(ways => ways.some(words => words.every(w => t.some(v => same(w, v))))); }) : [])];
+  let r = {}, common = [], without = [];
   if (ws.length) {
     const slow = setTimeout(() => { if (my === run) out.innerHTML = '<p class="soft">מחפש…</p>'; }, 300);
-    try { ({found: r, common} = await lookup(T)); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
+    try { ({found: r, common, without} = await lookup(T)); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
     if (my !== run || !el.isConnected) return;
   }
   const books = r ? ['biur', 'now', 'sa', 'rm', 'mb', 'kh', 'bh', 'bi', 'ma', 'tz', 'ah', 'tur', 'by', 'bach'].filter(b => r[b]) : [], sum = books.reduce((a, b) => a + r[b].length, 0);
@@ -140,7 +158,7 @@ async function search(el) {
     out.innerHTML = (named.length ? titles : '') + (r ? (named.length ? '' : `<p>לא נמצא ״${esc(q)}״. נסו מילה אחת, או כתיב אחר.</p>`) : '<p>המילים האלה נמצאות כמעט בכל סימן. הוסיפו מילה.</p>');
     return;
   }
-  out.innerHTML = `<p class="soft count">${sum === 1 ? 'תוצאה אחת' : sum.toLocaleString('he') + ' תוצאות'}${T.length - common.length > 1 && sum > 1 ? ', שבהן כל המילים יחד' : ''}${common.length ? `. ${common.map(w => `״${esc(w)}״`).join(', ')}: נמצא כמעט בכל סימן, ולכן לא נבדק` : ''}</p>
+  out.innerHTML = `<p class="soft count">${sum === 1 ? 'תוצאה אחת' : sum.toLocaleString('he') + ' תוצאות'}${without.length ? `. אין מקום עם כל המילים יחד. התוצאות הן בלי ${without.map(w => `״${esc(w)}״`).join(', ')}` : T.length - common.length > 1 && sum > 1 ? ', שבהן כל המילים יחד' : ''}${common.length ? `. ${common.map(w => `״${esc(w)}״`).join(', ')}: נמצא כמעט בכל סימן, ולכן לא נבדק` : ''}</p>
 <div class="chips books-row" role="group" aria-label="באיזה ספר">${[['', 'הכול', sum], ...books.map(b => [b, NAME[b], r[b].length])].map(([b, t, c]) => `<button data-b="${b}" aria-pressed="${b === only}">${SIDE[b] ? `<i class="side" data-side="${SIDE[b]}"></i>` : ''}${t} <span>${c.toLocaleString('he')}</span></button>`).join('')}</div>
 ${named.length && !only ? titles : ''}${(only ? [only] : books).map(b => `<section class="hits" data-b="${b}"><h2>${NAME[b]}</h2><ul></ul></section>`).join('')}`;
   out.onclick = e => {
