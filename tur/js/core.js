@@ -20,7 +20,7 @@ export async function rec(book, n) {
   return (x[book] || x).find(r => r.n === n);
 }
 
-const ONES = ' אבגדהוזחט', TENS = ' יכלמנסעפצ', HUND = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש'];
+const ONES = ' אבגדהוזחט', TENS = ' יכלמנסעפצ', HUND = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
 export function heb(n) {
   const r = n % 100;
   return HUND[n / 100 | 0] + (r === 15 ? 'טו' : r === 16 ? 'טז' : (TENS[r / 10 | 0] + ONES[r % 10]).trim());
@@ -62,6 +62,8 @@ export function txt(s) {
   }
   return out + esc(s.slice(i));
 }
+// Words are compared without quote marks: ט"ו, ט״ו and טו are one.
+export const clean = s => s.replace(/["'״׳]/g, '');
 export const paras = s => s.split('\n').map(p => `<p>${txt(p)}</p>`).join('');
 
 export function say(text, retry) {
@@ -99,7 +101,7 @@ export const diff = ([n, s, t, x, y], where) => {
   return `<div class="diff"><h3${where ? '' : ` data-say="${esc(t)}"`}><span>${txt(t)}</span> <a class="to" href="#${n}-${s}">${where ? `סימן ${hebG(n)}, ` : ''}סעיף ${hebG(s)}</a><button class="cp" aria-label="העתקת ההבדל: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button></h3>
 <p data-side="s"${say}><b>ספרדים</b> <span>${txt(x)}</span></p><p data-side="a"${say}><b>אשכנזים</b> <span>${txt(y)}</span></p></div>`;
 };
-// A ruling of our own time, in the words of this site, with the page it was checked on. i: its place in the siman, for the address #31-now-2.
+// A ruling of our own time, in the words of this site, with the page it rests on. i: its place in the siman, for the address #31-now-2.
 export const POSKIM = {yy: ['ילקוט יוסף', 's', 'פסיקה ספרדית'], ci: ['חזון איש', 'a', 'פסיקה אשכנזית']};
 export const ruling = ([n, s, who, t, x, url, whose], i) => {
   const say = i ? ' data-say' : '';

@@ -19,7 +19,7 @@ function font(k, st, sz) {
 }
 const TAG = ['', '<b>', '<em>', '<small>'], END = ['', '</b>', '</em>', '</small>'];
 
-let D, TK;
+let D, TK, inRashi;
 // Measured words of a whole text, run on without paragraph breaks as in print.
 // The centre opens with the siman heading and a large opening word.
 function toks(paras, k) {
@@ -158,13 +158,14 @@ async function shulchan(n) {
   const list = (x, key, tag) => [...(x.p || []).map(p => [[p, 0]]), ...x.c.map(([s, q, t, no], i) => {
     const first = seen[key + s] ? '' : `[סעיף ${heb(s)}] `; seen[key + s] = 1;
     return [[tag ? first : '', 1], [tag ? '' : `(${heb(no || i + 1)}) `, 0], [q ? q + ' ' : '', 1], [t, 0]].filter(r => r[0]);
-  }), ...(x.x || []).map(p => [[p, 0]])];
+  }), ...(x.x || []).map(([h, t]) => [[h && h + ': ', 1], [t, 0]].filter(r => r[0]))];
   return {n, h: info(n).h, lead, tur, by: list(mb, 'mb'), bach: list(kh, 'kh'), ex: list(bh, 'bh', 1)};
 }
 
 let R = [], zoom = 1, cur = 0, still = -1, busy = false, onSiman = () => {};
 const top = () => { const b = $('#bar'), t = $('#dt'); return b.offsetHeight + (t ? t.offsetHeight : 0); };
 function draw() {
+  inRashi = S.rashi;
   const v = VOL[S.vol], P = paginate(R);
   $('#pages').innerHTML = P.map(({out, sim, by, bach}, i) => {
     const flip = i % 2 === 1, a = sim[0], z = sim[sim.length - 1], side = (t, right) => `<div class="hd" style="${right ? 'right' : 'left'}:${M}px;top:48px;font-size:23px">${t}</div>`;
@@ -224,35 +225,46 @@ export async function daf(el, n, follow) {
   const vol = S.vol, L = vol === 'tur' ? await getJ(`data/${decade(n)}.json`) : [await shulchan(n)];
   await fonts;
   if (!el.isConnected || el.dataset.job !== String(n) || vol !== S.vol) return;
-  const same = $('#pages', el) && L === R;
+  const same = $('#pages', el) && L === R && inRashi === S.rashi;
   cur = n; R = L; busy = false;
   if (!same) {
     el.className = 'desk';
     el.innerHTML = `<div class="wrap1">${head(n, 'daf')}</div><div id="dt" role="toolbar" aria-label="תצוגת הדף"><span class="vol">${Object.entries(VOL).map(([k, v]) => `<button data-vol="${k}" aria-pressed="${k === vol}">${v.name}</button>`).join('')}</span>
 <button id="rashi" aria-pressed="${S.rashi}" title="המפרשים בכתב רש״י">רש״י</button><button id="minus" aria-label="הקטנה">−</button><button id="plus" aria-label="הגדלה">+</button></div>
-<div id="pages" tabindex="0" role="region" aria-label="דפי הסימן"></div><div class="wrap1">${foot(n)}<p class="src">העימוד נעשה מחדש ואינו צילום של דפוס.</p></div>`;
+<div id="pages" tabindex="0" role="region" aria-label="דפי הסימן"></div><div class="wrap1">${foot(L[0].n, L.at(-1).n)}<p class="src">העימוד נעשה מחדש ואינו צילום של דפוס.</p></div>`;
     wire(el);
     draw();
-  } else $('.head', el).outerHTML = head(n, 'daf').split('<nav')[0];
+  } else title();
+  ways();
   goTo();
 }
+// Ten simanim of the Tur lie on one page. The heading, and the links to the other ways of reading, are of the one being read.
+const ways = () => $$('.desk .seg a').forEach(a => { a.hash = a.hash.replace(/[0-9]+/, cur); });
+function title() {
+  const h = $('.desk .head'), was = h.offsetHeight;
+  if ($('h1', h).textContent === 'סימן ' + hebG(cur)) return;
+  h.outerHTML = head(cur, 'daf').split('<nav')[0];
+  const more = $('.desk .head').offsetHeight - was;
+  if (more && scrollY) { scrollBy(0, more); still = scrollY; }
+}
+// The side texts change letters, from the button here or from the settings; the lines are measured again.
+async function letters() {
+  $('#rashi')?.setAttribute('aria-pressed', S.rashi);
+  await rashi();
+  if ($('#pages') && !busy && inRashi !== S.rashi) resettle(draw);
+}
+document.addEventListener('look', letters);
 function wire(el) {
   const zoomBy = f => keep(() => { zoom = Math.min(5, Math.max(.5, zoom * f)); size(); }), step = () => innerWidth <= 640 ? 1.5 : 1.25;
   $('#plus', el).onclick = () => zoomBy(step());
   $('#minus', el).onclick = () => zoomBy(1 / step());
-  $('#rashi', el).onclick = async e => {
-    set({rashi: !S.rashi});
-    e.target.setAttribute('aria-pressed', S.rashi);
-    document.body.classList.toggle('rashi', S.rashi);
-    await rashi();
-    resettle(draw);
-  };
+  $('#rashi', el).onclick = () => { set({rashi: !S.rashi}); document.body.classList.toggle('rashi', S.rashi); letters(); };
   $('.vol', el).onclick = e => { const b = e.target.closest('[data-vol]'); if (b && b.dataset.vol !== S.vol) { set({vol: b.dataset.vol}); R = []; onSiman(cur, true); } };
 }
 let across = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== across && $('#pages')) { across = innerWidth; keep(() => size()); } });
 // follow the reader: the last heading above the top of the screen is the current siman
-let tick = false;
+let tick = false, rest;
 addEventListener('scroll', () => {
   if (tick) return; tick = true;
   requestAnimationFrame(() => {
@@ -262,6 +274,7 @@ addEventListener('scroll', () => {
     still = -1;
     const t = top() + 8 + 100 * w.offsetHeight / w.dataset.h; let n = R[0].n;
     for (const e of $$('.sh')) { if (e.getBoundingClientRect().top > t) break; n = +e.id.slice(1); }
-    if (n !== cur) { cur = n; onSiman(n); }
+    if (n !== cur) { cur = n; onSiman(n); ways(); }
+    clearTimeout(rest); rest = setTimeout(() => { if ($('#pages') && !busy) title(); }, 300); // not while the page moves
   });
 }, {passive: true});

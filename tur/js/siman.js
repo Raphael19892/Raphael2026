@@ -11,9 +11,11 @@ export function head(n, tab, seifim, tools = '') {
 <p class="meta">${esc(x.topic)}${seifim ? (seifim === 1 ? ', סעיף אחד' : `, ${seifim} סעיפים`) : ''}</p></header>
 <nav class="seg" aria-label="איך לקרוא את הסימן">${tabs.map(([k, t]) => `<a href="#${n}-${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 }
-export const foot = n => `<nav class="nav" aria-label="סימנים סמוכים">${n > 1 ? `<a class="btn" href="#${n - 1}">סימן ${hebG(n - 1)}</a>` : ''}${n < 697 ? `<a class="btn main" href="#${n + 1}">סימן ${hebG(n + 1)}</a>` : ''}</nav>`;
+// The simanim before and after the ones on the page, a to z.
+export const foot = (a, z = a) => `<nav class="nav" aria-label="סימנים סמוכים">${a > 1 ? `<a class="btn" href="#${a - 1}">סימן ${hebG(a - 1)}</a>` : ''}${z < 697 ? `<a class="btn main" href="#${z + 1}">סימן ${hebG(z + 1)}</a>` : ''}</nav>`;
 
-const marks = s => txt(s).replace(/\{(\d+)\}/g, (_, i) => `<button class="m" data-i="${i}" aria-label="משנה ברורה ${heb(+i)}">${heb(+i)}</button>`);
+// The letters of the Mishnah Berurah, each kept on the line of the word it stands before.
+const marks = s => txt(s).replace(/(?:\{\d+\})+(?:<mark>[^<]*<\/mark>|[^\s{<])*/g, w => `<span class="w">${w.replace(/\{(\d+)\}/g, (_, i) => `<button class="m" data-i="${i}" aria-label="משנה ברורה ${heb(+i)}">${heb(+i)}</button>`)}</span>`);
 const letters = s => s.replace(/[^א-ת]/g, '').length;
 
 function seif(segs, s, n, k) {
@@ -55,11 +57,9 @@ function plain(segs, n, s) {
   return parts.map(p => p.rema ? 'הרמ״א: ' + p.t.replace(/^הגה:? /, '') : p.t).join('\n') + '\n' + place(n, s);
 }
 
-let clear = null;
+let panel = null;
 export async function siman(el, n, {at = 0, book = '', i = 0} = {}) {
-  clear?.();
-  const ruled = book === 'now' ? $id => $('#now-' + i, $id) : null;
-  if (ruled) book = '';
+  panel?.stop();
   const [r, b, extra] = await Promise.all([rec('sa', n), rec('biur', n).catch(() => null), getJ('data/extra.json').catch(() => ({lessons: {}}))]);
   if (!el.isConnected || el.dataset.job !== String(n)) return;
   const L = extra.lessons[n] || [], hasRema = r.s.some(s => s.some(([k]) => k === 1));
@@ -73,14 +73,16 @@ ${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul
   wire(el, n);
   ask($('#ask', el), n, r, b);
   listen(el);
-  cloth(el);
-  clear = notes(el, n, r, at, book, i);
-  const t = ruled ? ruled(el) : at ? $('#s-' + at, el) : null;
-  if (t) { t.classList.add('on'); t.scrollIntoView({block: 'start'}); } else if (!at) scrollTo(0, 0);
+  cloth(el, at);
+  const now = book === 'now', t = $(now ? '#now-' + i : '#s-' + at, el);
+  panel = notes(el, n, r, at, now ? '' : book, now ? 0 : i);
+  if (t) { t.classList.add('on'); t.scrollIntoView({block: 'start'}); } else scrollTo(0, 0);
+  panel.hold();
 }
 
-// Lifting the cloth leaves the Mechaber's table bare. Sephardim start with it folded at each gloss.
-function cloth(el) {
+// Lifting the cloth leaves the Mechaber's table bare. Sephardim start with it folded at each gloss,
+// unless the words they searched for lie in the glosses of the seif they came to.
+function cloth(el, at) {
   const all = $$('.cloth', el), text = $('#text', el), b = $('#lift', el);
   if (!b) return;
   const lay = on => {
@@ -91,13 +93,13 @@ function cloth(el) {
   };
   b.title = 'הסתרה או הצגה של הגהות הרמ״א';
   b.onclick = () => lay(b.getAttribute('aria-pressed') === 'true');
-  if (S.who === 's') lay(false);
+  if (S.who === 's' && !$(`#s-${at} :is(.cloth,.r) mark`, el)) lay(false);
 }
 
 // The commentary panel. On a wide screen it stays beside the text and follows the seif being read.
 function notes(el, n, r, at, first, note) {
   const box = $('#notes', el), tabs = $('.books', box), body = $('.nb', box), last = r.s.length;
-  let s = at || 1, book = first || (BOOKS[S.book] ? S.book : order()[0]), job = 0, from = null;
+  let s = at || 1, book = first || (BOOKS[S.book] ? S.book : order()[0]), job = 0, from = null, line = 0, quiet = 0;
   const count = k => BOOKS[k].whole ? null : r.k[k][s - 1];
 
   async function draw(note) {
@@ -131,7 +133,7 @@ function notes(el, n, r, at, first, note) {
     const o = order(), i = (o.indexOf(book) + d + o.length) % o.length;
     book = o[i]; set({book}); draw(); $('[aria-selected=true]', tabs).focus();
   };
-  $$('[data-go]', box).forEach(b => { b.onclick = () => { s += +b.dataset.go; draw(); if (wide.matches) $('#s-' + s, el).scrollIntoView({behavior: calm.matches ? 'auto' : 'smooth'}); }; });
+  $$('[data-go]', box).forEach(b => { b.onclick = () => { s += +b.dataset.go; draw(); if (wide.matches) { quiet = Date.now() + 900; $('#s-' + s, el).scrollIntoView({behavior: calm.matches ? 'auto' : 'smooth'}); } }; });
   $('.x2', box).onclick = close;
   box.onclick = e => { if (e.target === box && !wide.matches) close(); };
   box.onclose = () => { from?.focus?.({preventScroll: true}); };
@@ -142,29 +144,38 @@ function notes(el, n, r, at, first, note) {
     if (c) { const k = +c.dataset.copy; k ? copy(plain(r.s[k - 1], n, k)) : copyDiff(c); }
   };
 
-  // follow the reader on a wide screen
-  const seen = new IntersectionObserver(es => {
-    if (!wide.matches) return;
-    const e = es.filter(x => x.isIntersecting)[0];
-    if (e && +e.target.dataset.s !== s && !BOOKS[book].whole) { s = +e.target.dataset.s; draw(); }
-  }, {rootMargin: '-25% 0px -65% 0px'});
-  $$('.seif', el).forEach(e => seen.observe(e));
+  // Follow the reader on a wide screen: the seif at the top of the window, and near the end of the page a lower one,
+  // because the last ones never reach the top. A jump to a seif (an address, a button) holds until another one comes there.
+  const all = $$('.seif', el);
+  const reading = () => {
+    const left = document.documentElement.scrollHeight - innerHeight - scrollY, y = 110 + Math.max(0, 1 - left / 500) * (innerHeight * .7 - 110);
+    return all.findIndex(e => e.getBoundingClientRect().bottom > y) + 1 || last;
+  };
+  const follow = () => {
+    const now = reading(), moved = now !== line && Date.now() > quiet;
+    line = now;
+    if (moved && now !== s && wide.matches && !BOOKS[book].whole) { s = now; draw(); }
+  };
+  addEventListener('scroll', follow, {passive: true});
   const fit = () => { close(); if (wide.matches) { box.show(); draw(); } };
   wide.addEventListener('change', fit);
   if (wide.matches) { box.show(); draw(note); } else if (first) show(s, note);
   document.activeElement?.blur?.();
-  return () => { seen.disconnect(); wide.removeEventListener('change', fit); };
+  return {hold: () => { line = reading(); }, stop: () => { removeEventListener('scroll', follow); wide.removeEventListener('change', fit); }};
 }
 
-const block = (lab, q, t, i) => `<div class="note" data-i="${i}">${paras((q ? '\u0001' + q + '\u0002 ' : '') + t).replace('\u0001', '<b>').replace('\u0002', '.</b>').replace('<p>', `<p><span class="lab">${lab}</span> `)}</div>`;
+// One note, with the letter printed on it if it has one.
+const block = (lab, q, t, i) => `<div class="note" data-i="${i}">${paras((q ? '\u0001' + q + '\u0002 ' : '') + t).replace('\u0001', '<b>').replace('\u0002', '.</b>').replace('<p>', lab ? `<p><span class="lab">${lab}</span> ` : '<p>')}</div>`;
 
 async function content(book, n, s, r) {
   if (book === 'bi') return benIshChai(n);
   const x = await rec(book, n);
   if (book === 'ah') return x.c.map(([, , t], i) => block(heb(i + 1), '', t, i + 1)).join('');
-  let h = s === 1 && x.p ? `<div class="note">${x.p.map(p => `<p>${txt(p)}</p>`).join('')}</div>` : '';
+  // a preface and an essay at the end are numbered after the notes
+  const P = x.p || [], c = x.c.length;
+  let h = s === 1 && x.p ? `<div class="note">${P.map((p, i) => `<p data-i="${c + i + 1}">${txt(p)}</p>`).join('')}</div>` : '';
   x.c.forEach(([a, q, t, no], i) => { if (a === s && (q || t)) h += block(heb(no || i + 1), q, t, i + 1); });
-  if (x.x && s === r.s.length) h += `<h3>משנת סופרים</h3><div class="note">${x.x.map(p => `<p>${txt(p)}</p>`).join('')}</div>`;
+  if (x.x && s === r.s.length) h += `<h3>משנת סופרים</h3>` + x.x.map(([q, t], i) => block('', q, t, c + P.length + i + 1)).join('');
   if (book === 'kh' && x.ky && h) h = `<p class="soft">בסימן זה מובא גם קול יעקב, ספרו של בעל כף החיים על הלכות סת״ם.</p>` + h;
   return h;
 }

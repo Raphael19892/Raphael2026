@@ -12,10 +12,10 @@ async function sources(n, r, b, q) {
   const pick = async (book, max) => {
     const x = await rec(book, n).catch(() => null);
     if (!x) return '';
-    const list = x.c.map(([s, h, t], i) => ({i, s, l: `סעיף ${heb(s)}, אות ${heb(i + 1)}: ${h} – ${t}`}));
+    const list = [...x.c.map(([s, h, t, no], i) => `סעיף ${heb(s)}, אות ${heb(no || i + 1)}: ${h} – ${t}`), ...(x.p || []).map(t => 'הקדמה: ' + t), ...(x.x || []).map(([h, t]) => `משנת סופרים${h && ', ' + h}: ${t}`)].map((l, i) => ({i, l: cut(l, 7000)}));
     const score = c => words.filter(w => c.l.includes(w)).length;
     let len = 0;
-    return list.map(c => [score(c), c]).sort((a, c) => c[0] - a[0] || a[1].i - c[1].i).filter(([, c]) => (len += c.l.length) < max).map(([, c]) => c).sort((a, c) => a.i - c.i).map(c => c.l).join('\n');
+    return list.map(c => [score(c), c]).sort((a, c) => c[0] - a[0] || a[1].i - c[1].i).filter(([, c]) => len + c.l.length < max && (len += c.l.length)).map(([, c]) => c).sort((a, c) => a.i - c.i).map(c => c.l).join('\n');
   };
   const [mb, kh] = await Promise.all([pick('mb', 22000), pick('kh', 22000)]);
   return `שולחן ערוך אורח חיים סימן ${heb(n)}, ${info(n).title}\n${cut(text, 40000)}\n\nמשנה ברורה (פוסק אשכנזי):\n${mb}\n\nכף החיים (פוסק ספרדי):\n${kh}${b?.p ? `\n\nפוסקי זמננו, בתמצית של האתר (ילקוט יוסף ספרדי, חזון איש אשכנזי):\n${b.p.map(([s, who, t, x]) => `סעיף ${heb(s)}, ${POSKIM[who][0]}, ${t}: ${x}`).join('\n')}` : ''}`;

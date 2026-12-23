@@ -1,6 +1,6 @@
 """Build the word index behind the search page: data/find/<shard>.json, data/find/docs.json.
-A document is one note, seif or paragraph. Words that differ only by prefix letters or by matres lectionis share a shard,
-so that a query needs one file per word.
+A document is one note, seif or paragraph; prefaces and appendices follow the notes of their siman. Words that differ
+only by prefix letters or by matres lectionis share a shard, so that a query needs one file per word.
 Run: python3 -I search.py"""
 import collections, json, os, re, shutil, sys
 
@@ -16,11 +16,12 @@ def words(text):
     return {w for w in (m.translate(QUOTES) for m in WORD.findall(re.sub(r'\{\d+\}', '', text))) if len(w) > 1}
 
 
-def key(w):
-    """Prefix letters off, then inner vav and yod off."""
-    while len(w) > 2 and w[0] in 'ושהבלמכד':
-        w = w[1:]
-    return w[0] + re.sub('[וי]', '', w[1:])
+def keys(w):
+    """Vav and yod off, then prefix letters off; of a word that has nothing else, its last letter. shard() in js/search.js is
+    the same rule. The one word it would miss is a double vav or yod after prefixes (the letter vav), so that has two keys."""
+    x = re.sub('[וי]', '', w)
+    k = x.lstrip('שהבלמכד') or x[-1:] or 'ו'
+    return {k, 'ו'} if re.fullmatch('[ושהבלמכד]*[וי]{2}', w) else {k}
 
 
 def shard(k):
@@ -49,10 +50,10 @@ def docs():
             if os.path.exists(p):
                 x = json.load(open(p))
                 yield from x[book] if book else x
-    for kind, book in ((0, 'sa'), (1, 'rm')):
+    for book in ('sa', 'rm'):
         for r in load('sa/'):
             for s in r['s']:
-                yield book, r['n'], ' '.join(t for k, t in s if k == kind)
+                yield book, r['n'], ' '.join(t for k, t in s if (k == 1) == (book == 'rm'))
     for r in load('biur/'):
         yield 'biur', r['n'], ' '.join([r['t']] + [t for t, *_ in r.get('r', [])] + [' '.join(map(str, d)) for d in r.get('d', [])])
     for r in load('biur/'):
@@ -62,6 +63,8 @@ def docs():
         for r in load(sub, b if sub != 'kh/' else None):
             for c in r['c']:
                 yield b, r['n'], c[1] + ' ' + c[2]
+            for t in r.get('p', []) + [' '.join(x) for x in r.get('x', [])]:
+                yield b, r['n'], t
     for u, x in enumerate(x for k in range(20) for x in json.load(open(f'{OUT}/bi/{k}.json'))):
         for s in x['s']:
             yield 'bi', u, ' '.join(s)
@@ -80,7 +83,8 @@ def main():
         n += 1
     files = collections.defaultdict(dict)
     for w, ids in index.items():
-        files[shard(key(w))][w] = 0 if len(ids) > n * COMMON else pack(ids)
+        for k in {shard(k) for k in keys(w)}:
+            files[k][w] = 0 if len(ids) > n * COMMON else pack(ids)
     shutil.rmtree(OUT + '/find', ignore_errors=True)
     os.mkdir(OUT + '/find')
     size = 0

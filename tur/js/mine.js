@@ -2,36 +2,50 @@
 // Kept in this browser, and in the reader's private store when the page is given one.
 import {$, esc, hebG, icon, toast} from './core.js';
 
-const KEY = 'shulchan-mine';
-let M = {}, store = null, live = false;
+const KEY = 'shulchan-mine', FIELDS = ['done', 'star', 'note'];
+let M = {}, store = null, live = false, kept = true;
 const queue = {};
-try { M = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-const local = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch {} };
+// Another tab may have written since: read again before every change. A browser that keeps nothing goes on from memory.
+const read = () => { if (kept) try { M = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); kept = true; } catch { kept = false; } };
+let tell = () => {};
+export const watch = f => { tell = f; }; // the one page that is open is told of every change
+read();
+addEventListener('storage', e => { if (e.key === KEY || !e.key) { read(); tell(); } });
 export const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 
 export const mine = n => M[n] || {};
 export const all = () => Object.entries(M).map(([n, x]) => ({n: +n, ...x}));
 export const learned = () => all().filter(x => x.done);
 
-// `wait` marks a change the private store has not confirmed yet.
+// `wait` names the fields that the private store has not confirmed yet.
+const waits = x => Array.isArray(x?.wait) ? x.wait : x?.wait ? FIELDS : [];
+const put = (n, x, wait) => {
+  const y = {};
+  FIELDS.forEach(k => { if (x[k]) y[k] = x[k]; });
+  if (wait.length) y.wait = wait;
+  if (Object.keys(y).length) M[n] = y; else delete M[n];
+};
 export function change(n, patch) {
-  const x = {...M[n], ...patch, wait: 1};
-  for (const k in x) if (!x[k]) delete x[k];
-  M[n] = x;
-  local();
+  read();
+  put(n, {...M[n], ...patch}, [...new Set([...waits(M[n]), ...Object.keys(patch)])]);
+  save();
   push(n);
-  document.dispatchEvent(new CustomEvent('mine', {detail: n}));
+  tell();
 }
 function push(n) {
   if (!live) return;
   queue[n] = (queue[n] || Promise.resolve()).then(async () => {
+    read();
     const {wait, ...x} = M[n] || {};
     if (!wait) return;
-    const now = JSON.stringify(x), ref = store.doc('s' + n);
+    const ref = store.doc('s' + n);
     try {
       await (Object.keys(x).length ? ref.set(x) : ref.delete());
-      const {wait: _, ...y} = M[n];
-      if (JSON.stringify(y) === now) { Object.keys(y).length ? M[n] = y : delete M[n]; local(); }
+      read();
+      const y = M[n] || {};
+      put(n, y, waits(y).filter(k => y[k] !== x[k]));
+      save();
     } catch (e) {
       if (['revoked', 'not_granted', 'invalid_argument'].includes(e.code)) live = false;
       if (e.code === 'quota_exceeded') toast('האחסון המשותף מלא. ההתקדמות נשמרת רק במכשיר הזה.');
@@ -46,18 +60,19 @@ export async function connect() {
   if (!id) return;
   store = db.collection('data/users/' + id);
   store.onSnapshot(snap => {
-    let moved = false;
-    for (const {type, doc} of snap.docChanges()) {
-      const n = +doc.id.slice(1);
-      if (!n || doc.metadata.hasPendingWrites || M[n]?.wait) continue;
-      if (type === 'removed') delete M[n]; else M[n] = {...doc.data()};
-      moved = true;
+    if (snap.metadata.fromCache) return; // may be older than what is here
+    read();
+    const was = JSON.stringify(M), far = {};
+    for (const d of snap.docs) if (/^s\d+$/.test(d.id)) far[d.id.slice(1)] = d;
+    // The store is right about everything but what was changed here and has not reached it.
+    for (const n of new Set([...Object.keys(M), ...Object.keys(far)])) {
+      if (far[n]?.metadata.hasPendingWrites) continue;
+      const w = waits(M[n]), x = {...far[n]?.data()};
+      w.forEach(k => { x[k] = M[n][k]; });
+      put(n, x, w);
     }
-    if (!snap.metadata.fromCache && !live) {
-      live = true;
-      Object.keys(M).forEach(n => { if (M[n].wait) push(n); });
-    }
-    if (moved) { local(); document.dispatchEvent(new CustomEvent('mine', {detail: 0})); }
+    if (JSON.stringify(M) !== was) { save(); tell(); }
+    if (!live) { live = true; Object.keys(M).forEach(n => { if (M[n].wait) push(n); }); }
   }, () => { live = false; });
 }
 
@@ -67,11 +82,20 @@ const doneText = n => icon('done') + (mine(n).done ? 'למדתי את הסימן
 export const doneButton = n => `<button class="btn" id="done" aria-pressed="${!!mine(n).done}">${doneText(n)}</button>`;
 export function wire(el, n) {
   const done = $('#done', el), star = $('#star', el), pen = $('#pen', el), memo = $('#memo', el), t = $('textarea', memo);
-  done.onclick = () => { const v = !mine(n).done; change(n, {done: v ? today() : 0}); done.setAttribute('aria-pressed', v); done.innerHTML = doneText(n); if (v) toast(`למדתם ${learned().length} מתוך 697 סימנים`); };
-  star.onclick = () => { const v = !mine(n).star; change(n, {star: v ? 1 : 0}); star.setAttribute('aria-pressed', v); toast(v ? 'נשמר בסימניות, בדף הבית' : 'הסימנייה הוסרה'); };
+  let timer, typed = false;
+  // Also when the change came from another tab or device. What is being typed stays, and nothing on the page moves.
+  watch(() => {
+    const x = mine(n);
+    done.setAttribute('aria-pressed', !!x.done); done.innerHTML = doneText(n);
+    star.setAttribute('aria-pressed', !!x.star);
+    if (!typed && t.value !== (x.note || '')) t.value = x.note || '';
+    pen.classList.toggle('has', !!t.value.trim());
+  });
+  done.onclick = () => { const v = !mine(n).done; change(n, {done: v ? today() : 0}); if (v) toast(`למדתם ${learned().length} מתוך 697 סימנים`); };
+  star.onclick = () => { const v = !mine(n).star; change(n, {star: v ? 1 : 0}); toast(v ? 'נשמר בסימניות, בדף הבית' : 'הסימנייה הוסרה'); };
   pen.setAttribute('aria-expanded', !memo.hidden);
   pen.onclick = () => { memo.hidden = !memo.hidden; pen.setAttribute('aria-expanded', !memo.hidden); if (!memo.hidden) t.focus(); };
-  let timer;
-  t.oninput = () => { pen.classList.toggle('has', !!t.value.trim()); clearTimeout(timer); timer = setTimeout(() => change(n, {note: t.value.trim()}), 400); };
-  t.onblur = () => { clearTimeout(timer); if (t.value.trim() !== (mine(n).note || '')) change(n, {note: t.value.trim()}); };
+  const keep = () => { clearTimeout(timer); if (typed) { typed = false; change(n, {note: t.value.trim()}); } };
+  t.oninput = () => { typed = true; pen.classList.toggle('has', !!t.value.trim()); clearTimeout(timer); timer = setTimeout(keep, 400); };
+  t.onblur = keep;
 }

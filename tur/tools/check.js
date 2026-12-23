@@ -26,7 +26,7 @@ const [vol = 'tur', part = 0, parts = 1, every = 1] = process.argv.slice(2);
           sa.s.forEach((s, i) => { if (i) want += heb(i + 1).length; s.forEach(([, t]) => { want += len(t.replace(/\{(\d+)\}/g, (_, d) => `(${heb(+d)})`)); }); });
           [[mb], [kh], [bh, 1]].forEach(([x, tag]) => {
             const seen = {};
-            (x.p || []).concat(x.x || []).forEach(t => { want += len(t); });
+            (x.p || []).concat((x.x || []).map(([h, t]) => (h && h + ':') + t)).forEach(t => { want += len(t); });
             x.c.forEach(([s, q, t, no], i) => { want += len(q + t) + (tag ? (seen[s] ? 0 : len(`[סעיף${heb(s)}]`)) : len(`(${heb(no || i + 1)})`)); seen[s] = 1; });
           });
         }

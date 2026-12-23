@@ -5,7 +5,7 @@
 One JSON file per ten simanim and book, one record per line:
   sa/<k>.json   {n, t: heading, s: [[[kind, text], ...], ...], k: {book: [notes on each seif]}}
                 kind 0 Mechaber, 1 Rema, 2 neutral gloss; "{7}" marks the word that Mishnah Berurah note 7 is on
-  mb bh kh ma tz/<k>.json   {n, c: [[seif, quote, text, number?], ...], p?: [preface], x?: [appendix]}
+  mb bh kh ma tz/<k>.json   {n, c: [[seif, quote, text, number?], ...], p?: [preface], x?: [[heading, text], ...]: an essay}
                               seif from 1; the note's number is its place in the list unless given
   ah/<k>.json   {n, c: [[0, '', text], ...]}   Arukh HaShulchan has its own division into paragraphs
   cloth.json    [siman, seifim, percent of its text that is the Rema's, letters]
@@ -253,7 +253,11 @@ def mb_wiki(page, n):
         m = re.match(r"^((?:וכו['׳]|וגו['׳]|['\":׳״\s])*)\s*[-–—]+\s*(.*)$", t, re.S)
         if m:
             q, t = (q + ' ' + m[1]).strip(), m[2]
-        items.append((num(lab), q.strip(' :'), t.strip(' :-–—') if t[:1] in ':-–—' else t))
+        # the next note may stand in the same piece of text, its letter written without the template
+        m = re.search(r'\n\(([א-ת]{1,4})\)\s*([^\n]{1,60}?)\s+[-–—]\s+(.*)$', t, re.S)
+        rest = [(num(m[1]), m[2], m[3])] if m and num(m[1]) == num(lab) + 1 and m[1] not in parts[1::3] else []
+        t = t[:m.start()] if rest else t
+        items += [(num(lab), q.strip(' :'), t.strip(' :-–—') if t[:1] in ':-–—' else t)] + rest
     return by_label(items, n)
 
 
@@ -262,13 +266,19 @@ def mishnah_berurah(where):
     w = {k.split()[-1]: v for k, v in w.items()}
     recs, src = [], collections.Counter()
     for n in range(1, N + 1):
-        rows, essay = full[n - 1], []
+        rows, essay, page = full[n - 1], [], w.get(NAME[n])
         if n == 36:  # the shapes of the letters, an essay that follows note 15
-            k = next(i for i, x in enumerate(rows) if 'משנת סופרים' in x)
-            rows, essay = rows[:k], [tidy(x) for x in rows[k:]]
+            rows = rows[:next(i for i, x in enumerate(rows) if let(x) == 'משנתסופרים')]
+            page, tail = page.split('==משנת סופרים==\n')
+            for h, t in re.findall(r'(?:^=+ *(.*?) *=+$|^(?=.))(.*?)(?=^=|\Z)', tail.strip(), re.S | re.M):
+                # the asterisks sent the reader of the printed book to the Biur Halacha
+                body = [x for x in wiki(t).replace(' * ', ' ').split('\n') if let(x) and let(x) != let(h)]
+                if h and let(body[0]).startswith(let(h)) and len(body) > 1:
+                    h = body.pop(0)
+                essay += [[h if i == 0 else '', x] for i, x in enumerate(body)]
         pre, notes = mb_sefaria(rows, n)
-        if NAME[n] in w:
-            pre2, found = mb_wiki(w[NAME[n]], n)
+        if page:
+            pre2, found = mb_wiki(page, n)
             for lab in sorted(set(notes) | set(found)):
                 a, b = notes.get(lab, ('', '')), found.get(lab, ('', ''))
                 if len(let(''.join(b))) > .8 * len(let(''.join(a))) - 10:

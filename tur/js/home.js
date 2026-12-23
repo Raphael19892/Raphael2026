@@ -1,6 +1,6 @@
 // The first page: one real difference a day, what to learn next, the season, the week's Ben Ish Chai.
 import {$, IX, POSKIM, S, copy, esc, getJ, hebG, icon, info, place, set} from './core.js';
-import {all, learned, mine, today} from './mine.js';
+import {all, learned, mine, today, watch} from './mine.js';
 import {hebText, hebYear, portion, season} from './luach.js';
 
 export async function home(el) {
@@ -17,8 +17,8 @@ ${sea ? `<section><h2>${esc(sea.what)}</h2><p>היום ${esc(hebText())}. ${sea.
 ${week ? `<section><h2>בן איש חי, פרשת ${esc(week.name)}</h2><p>ההלכות שלימד רבי יוסף חיים בבגדאד בשבת הזאת.</p><ul class="links">${week.units.map(x => `<li><a href="#bic-${x.u}"><b>${x.y === 1 ? 'שנה ראשונה' : 'שנה שנייה'}</b><span>${esc(x.t.join(', ') || `${x.c} הלכות`)}</span></a></li>`).join('')}</ul></section>` : ''}
 <section id="kept"></section></div>
 <footer class="wrap1"><a href="#about">על האתר, המקורות והרישיונות</a></footer>`;
-  const own = () => { if (el.isConnected) { next($('#next', el)); kept($('#kept', el)); } else document.removeEventListener('mine', own); };
-  document.addEventListener('mine', own);
+  const own = () => { next($('#next', el)); kept($('#kept', el)); };
+  watch(own);
   own();
   const cp = $('#share', el);
   if (cp) cp.onclick = () => copy(`${d.q}\n\nהמחבר: ${d.m}\n\nהרמ״א: ${d.r}\n\n${d.now}\n${place(d.n, d.s)}`);

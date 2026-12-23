@@ -77,7 +77,7 @@ if RAW:
         T = pick(J(f)['text']) if not isinstance(J(f)['text'], list) else J(f)['text']
         for n, r in B[k].items():
             a = len(flat(T[n - 1])) if n <= len(T) else 0
-            b = sum(len(let(q + t)) for _, q, t, *_ in r['c']) + sum(len(let(x)) for x in r.get('p', []) + r.get('x', []))
+            b = sum(len(let(q + t)) for _, q, t, *_ in r['c']) + sum(len(let(''.join(x))) for x in r.get('p', []) + r.get('x', []))
             if b < .93 * a - 40:
                 bad[k + ' text lost'].append((n, a, b))
         print(k, 'letters', sum(sum(len(let(q + t)) for _, q, t, *_ in r['c']) for r in B[k].values()))

@@ -112,7 +112,9 @@ for r in recs:
     r['topic']=last=r['topic'] or last or 'אורח חיים'
 os.makedirs(OUT,exist_ok=True)
 D=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
-json.dump([{k:r[k] for k in('n','h','title','topic')} for r in recs],open(OUT+'/index.json','w'),ensure_ascii=False,separators=(',',':'))
+# biur.py gives the simanim their titles; one that is there already stays
+have={x['n']:x['title'] for x in json.load(open(OUT+'/index.json'))} if os.path.exists(OUT+'/index.json') else {}
+json.dump([{**{k:r[k] for k in('n','h','title','topic')},'title':have.get(r['n']) or r['title']} for r in recs],open(OUT+'/index.json','w'),ensure_ascii=False,separators=(',',':'))
 for k in range(70):
     b=[r for r in recs if (r['n']-1)//10==k]
     if b:open(f'{OUT}/{k}.json','w').write('[\n'+',\n'.join(map(D,b))+'\n]')

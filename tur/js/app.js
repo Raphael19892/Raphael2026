@@ -1,5 +1,5 @@
 // The shell: address, top bar, siman picker, settings.
-import {$, $$, BOOKS, IX, S, esc, hebG, heb, info, leave, loadIndex, say, set} from './core.js';
+import {$, $$, BOOKS, IX, S, clean, esc, hebG, heb, info, leave, loadIndex, say, set} from './core.js';
 import {hush} from './listen.js';
 import {connect, mine} from './mine.js';
 
@@ -70,7 +70,7 @@ function picker() {
   d.id = 'pick'; d.setAttribute('aria-label', 'בחירת סימן');
   d.innerHTML = `<div class="nh"><label class="sr" for="pick-q">מספר סימן או מילים מהכותרת</label><input id="pick-q" type="search" autocomplete="off" placeholder="ל״א, 31 או תפילין"><button class="x2" aria-label="סגירה"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="list"></div>`;
   document.body.append(d);
-  const q = $('input', d), list = $('.list', d), clean = s => s.replace(/["'׳״]/g, '');
+  const q = $('input', d), list = $('.list', d);
   const draw = () => {
     // the siman whose number was typed comes first, then those with the words in the title
     const t = clean(q.value.trim()), num = x => String(x.n) === t || heb(x.n) === t, word = RegExp(`(^|[ ־(])[ושהבלמכד]{0,2}${t.replace(/[^א-ת0-9 ]/g, '.')}`);
@@ -100,7 +100,12 @@ ${radio('who', 'b', '<b>שני המנהגים</b> הכול פתוח', S.who === 
   document.body.append(d);
   let was;
   $('#who').onclick = () => { was = S.who; draw(); d.showModal(); };
-  d.onchange = e => { const t = e.target; set({[t.name]: t.type === 'checkbox' ? t.checked : t.name === 'size' ? +t.value : t.value}); look(); };
+  d.onchange = e => {
+    const t = e.target;
+    set(t.name === 'who' ? {who: t.value, book: null, asked: true} : {[t.name]: t.name === 'rashi' ? t.checked : +t.value});
+    look();
+    document.dispatchEvent(new Event('look'));
+  };
   d.onclick = e => { if (e.target === d || e.target.closest('a')) d.close(); };
   d.onclose = () => { shell(now); if (S.who !== was) route(); };
 }

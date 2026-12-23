@@ -29,6 +29,7 @@
   --ash:light-dark(#a3322a,#f79c90);     /* Krakow brick: the Rema, Ashkenazim */
   --wood:light-dark(#0f5a87,#0e4566);    /* painted table boards */
   --mark:light-dark(#ffe28a,#6b5613);
+  --ring:light-dark(#b36200,#ffc65c);    /* around what has the focus */
   --k:1;
   --hem:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12'%3E%3Cpath d='M0.6 0.6l2.8 2.8m0-2.8l-2.8 2.8M16.6 0.6l2.8 2.8m0-2.8l-2.8 2.8M4.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M12.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M20.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M28.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M8.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M24.6 8.6l2.8 2.8m0-2.8l-2.8 2.8' stroke='%23000' stroke-width='1.25' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
   --band:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='36'%3E%3Cpath d='M0.6 0.6l2.8 2.8m0-2.8l-2.8 2.8M32.6 0.6l2.8 2.8m0-2.8l-2.8 2.8M4.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M28.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M36.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M60.6 4.6l2.8 2.8m0-2.8l-2.8 2.8M8.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M16.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M24.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M40.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M48.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M56.6 8.6l2.8 2.8m0-2.8l-2.8 2.8M12.6 12.6l2.8 2.8m0-2.8l-2.8 2.8M20.6 12.6l2.8 2.8m0-2.8l-2.8 2.8M44.6 12.6l2.8 2.8m0-2.8l-2.8 2.8M52.6 12.6l2.8 2.8m0-2.8l-2.8 2.8M0.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M8.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M16.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M24.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M32.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M40.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M48.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M56.6 16.6l2.8 2.8m0-2.8l-2.8 2.8M12.6 20.6l2.8 2.8m0-2.8l-2.8 2.8M20.6 20.6l2.8 2.8m0-2.8l-2.8 2.8M44.6 20.6l2.8 2.8m0-2.8l-2.8 2.8M52.6 20.6l2.8 2.8m0-2.8l-2.8 2.8M8.6 24.6l2.8 2.8m0-2.8l-2.8 2.8M16.6 24.6l2.8 2.8m0-2.8l-2.8 2.8M24.6 24.6l2.8 2.8m0-2.8l-2.8 2.8M40.6 24.6l2.8 2.8m0-2.8l-2.8 2.8M48.6 24.6l2.8 2.8m0-2.8l-2.8 2.8M56.6 24.6l2.8 2.8m0-2.8l-2.8 2.8M4.6 28.6l2.8 2.8m0-2.8l-2.8 2.8M28.6 28.6l2.8 2.8m0-2.8l-2.8 2.8M36.6 28.6l2.8 2.8m0-2.8l-2.8 2.8M60.6 28.6l2.8 2.8m0-2.8l-2.8 2.8M0.6 32.6l2.8 2.8m0-2.8l-2.8 2.8M32.6 32.6l2.8 2.8m0-2.8l-2.8 2.8' stroke='%23000' stroke-width='1.25' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
@@ -36,16 +37,16 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{overflow-anchor:none;scroll-padding-top:72px}
+html{overflow-anchor:none;scroll-padding:72px 0 calc(76px + env(safe-area-inset-bottom))}
 body{margin:0;background:var(--wall);color:var(--ink);font:400 17px/1.55 Assistant,Arial,sans-serif;overflow-x:clip;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 h1,h2,h3,p,ul,ol,dl,dd,figure,blockquote{margin:0;padding:0}ul,ol{list-style:none}
 h1,h2,h3{font-family:"Frank Ruhl Libre",serif;line-height:1.2;text-wrap:balance}
 a{color:var(--sef)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
-:focus-visible{outline:3px solid light-dark(#d98a00,#ffc65c);outline-offset:2px;border-radius:2px}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px;border-radius:2px}
 main:focus{outline:0}
-mark{background:var(--mark);color:inherit;border-radius:2px}
+mark{background:var(--mark);color:var(--ink);border-radius:2px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:4px;background:var(--linen);font-weight:600;color:var(--ink);text-decoration:none}
 .btn.main{background:var(--sef);border-color:var(--sef);color:light-dark(#fff,#08202e)}
 .btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--wall)}
@@ -57,7 +58,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 #bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;min-height:56px;padding:4px 12px;background:var(--wall);border-bottom:1px solid var(--line)}
 #bar .brand{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);text-decoration:none;font:700 21px/1 "Frank Ruhl Libre",serif}
 #bar .brand svg{width:34px;height:30px}
-#open{min-height:44px;padding:4px 14px;border:1px solid var(--line);border-radius:4px;background:var(--linen);font:700 18px/1.2 "Frank Ruhl Libre",serif;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#open{min-height:44px;padding:4px 14px;border:1px solid var(--line);border-radius:4px;background:var(--linen);font:700 18px/1.2 "Frank Ruhl Libre",serif;max-width:100%}
 #open::after{content:"";display:inline-block;width:7px;height:7px;margin-inline-start:10px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg) translate(-2px,-2px)}
 #who{margin-inline-start:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;font-weight:600}
 #who i,.side{display:inline-block;width:14px;height:14px;border-radius:2px;background:linear-gradient(to left,var(--sef) 50%,var(--ash) 50%)}
@@ -91,6 +92,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .r{font-family:"David Libre",serif;font-weight:400;font-size:.95em;color:var(--ash)}
 .x{font-family:"David Libre",serif;font-weight:400;font-size:.86em;color:var(--soft)}
 .m{display:inline-block;padding:6px 1.5px;margin:-6px 0;vertical-align:super;font:600 13px/1 Assistant,sans-serif;color:var(--soft);user-select:none}
+.w{white-space:nowrap}
 .m:hover,.m[aria-expanded=true]{color:var(--wall);background:var(--ink);border-radius:2px}
 .cloth{clear:both;position:relative;margin:10px 0 14px;padding:12px 16px 26px;background:var(--linen);box-shadow:0 2px 5px #14212a26}
 .cloth::after{content:"";position:absolute;inset:auto 8px 7px;height:12px;background:var(--ash);mask:var(--hem) center/auto 12px repeat-x}
@@ -126,11 +128,12 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .note{font:400 calc(1.16rem*var(--k))/1.72 "Frank Ruhl Libre",serif}
 .note p+p{margin-top:.4em}
 .note .lab{display:inline-block;min-width:1.5em;font:700 15px/1 Assistant,sans-serif;color:var(--c,var(--soft))}
-.note.on{background:light-dark(#fff3cd,#3c3413);box-shadow:0 0 0 8px light-dark(#fff3cd,#3c3413)}
+.note.on,.note p.on{background:light-dark(#fff3cd,#3c3413);box-shadow:0 0 0 8px light-dark(#fff3cd,#3c3413)}
 .rashi .note p,.rashi .tr .com{font-family:"Noto Rashi Hebrew",serif}
 .nb h3{margin:18px 0 6px;font-size:18px}
 .nb .soft{font-size:16px}
 @media(min-width:1060px){
+  html{scroll-padding-bottom:20px}
   body{padding-bottom:0}
   #bar{padding:4px 24px;gap:14px}
   #tabs{position:static;border:0;background:none;padding:0}
@@ -150,7 +153,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .biur h2,.lessons h2,#ask h2{font-size:23px;margin:20px 0 8px}
 .biur h2:first-child{margin-top:0}
 .hh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.hh h2{margin:0}.hh [aria-pressed=true]{background:var(--linen);color:var(--ink);border-color:var(--ink)}
-.saying{outline:3px solid light-dark(#d98a00,#ffc65c);outline-offset:4px}
+.saying{outline:3px solid var(--ring);outline-offset:4px}
 .sum{font-size:calc(1.16rem*var(--k));line-height:1.65;text-wrap:pretty}
 .rules{margin-top:12px}
 .rules li{padding:9px 0;border-top:1px solid var(--line);font-size:calc(1.06rem*var(--k));line-height:1.55}

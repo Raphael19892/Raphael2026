@@ -1,24 +1,24 @@
 // Search in all the books. Every word has its own index file (tools/search.py); a result's text is loaded when it is shown.
-import {$, $$, BOOKS, IX, POSKIM, S, esc, getJ, heb, hebG, highlight, info, rec, say, txt} from './core.js';
+import {$, $$, BOOKS, IX, POSKIM, clean, esc, getJ, heb, hebG, highlight, info, rec, txt} from './core.js';
 
 const NAME = {sa: 'שולחן ערוך', rm: 'הגהות הרמ״א', biur: 'הביאור', now: 'פוסקי זמננו', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.name])), tur: 'טור', by: 'בית יוסף', bach: 'בית חדש'};
 const SIDE = {sa: 's', rm: 'a', by: 's', ...Object.fromEntries(Object.entries(BOOKS).map(([k, b]) => [k, b.side]))};
 const PRE = 'ושהבלמכד', DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', FEW = 3, PAGE = 20;
 const IDEAS = ['פיצה', 'נר חנוכה', 'ספק ברכות', 'תפילין בחול המועד', 'קפה נמס', 'קטניות בפסח', 'משיב הרוח'];
 
-const clean = w => w.replace(/["'״׳]/g, '');
 const bare = w => w[0] + w.slice(1).replace(/[וי]/g, '');
+// The file a word is in: the same for all its spellings, with any prefix letters. key() in tools/search.py is the same rule.
 function shard(w) {
-  while (w.length > 2 && PRE.includes(w[0])) w = w.slice(1);
+  const x = w.replace(/[וי]/g, ''), k = x.replace(/^[שהבלמכד]+/, '') || x.slice(-1) || 'ו';
   let h = 0;
-  for (const c of bare(w)) h = (h * 31 + c.charCodeAt(0)) % 1000003;
+  for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 1000003;
   return h % 64;
 }
-// q is found in w when w is q with prefix letters before it; longer words may also differ by vav and yod.
+// q is found in w when w is q with prefix letters before it; in longer words one vav or yod may be missing or added.
 function same(q, w) {
   const b = bare(q);
   for (let t = w; t.length >= q.length - 2 && t.length > 1; t = t.slice(1)) {
-    if (t === q || (Math.max(t.length, q.length) > 4 && Math.abs(t.length - q.length) < 3 && bare(t) === b)) return true;
+    if (t === q || (Math.max(t.length, q.length) > 4 && Math.abs(t.length - q.length) < 2 && bare(t) === b)) return true;
     if (!PRE.includes(t[0])) return false;
   }
   return false;
@@ -46,16 +46,17 @@ function terms(ws) {
   }
   return out;
 }
-// -> {book: [[siman, place], ...]} for the documents that hold every term
+// -> {found: {book: [[siman, place], ...]} for the documents that hold every term, common: [terms that were passed over]}
 async function lookup(T) {
   const W = [...new Set(T.flat(2))], [docs, ...files] = await Promise.all(['data/find/docs.json', ...W.map(w => `data/find/${shard(w)}.json`)].map(getJ));
   const total = Object.values(docs).flat().reduce((a, b) => a + b, 0), seen = new Uint8Array(total);
   // the places of a word in all its forms; null when it is too common to narrow the search
   const places = q => { const F = files[W.indexOf(q)], forms = Object.keys(F).filter(w => same(q, w)); return forms.some(w => F[w] === 0) ? null : forms.map(w => F[w]); };
+  const common = [];
   let need = 0;
   for (const ways of T) {
     const sets = ways.map(words => words.map(places).filter(Boolean));
-    if (sets.some(s => !s.length)) continue;
+    if (sets.some(s => !s.length)) { common.push(ways[0].join(' ')); continue; }
     const here = new Uint8Array(total);
     for (const s of sets) {
       const n = new Uint8Array(total);
@@ -64,22 +65,24 @@ async function lookup(T) {
     here.forEach((b, id) => { seen[id] += b; });
     need++;
   }
-  if (!need) return null;
+  if (!need) return {found: null, common};
   const out = {};
   let id = 0;
   for (const b in docs) docs[b].forEach((c, n) => { for (let k = 0; k < c; k++, id++) if (seen[id] === need) (out[b] ??= []).push([n, k]); });
-  return out;
+  return {found: out, common};
 }
 
 // The text of a result, its place in words and its address.
 async function fetchHit(b, n, k) {
   if (b === 'bi') { const x = (await getJ(`data/bi/${n / 5 | 0}.json`))[n % 5]; return {t: x.s[k].join(' '), at: `פרשת ${x.p}, אות ${hebG(k + 1)}`, to: `bic-${n}-${k + 1}`}; }
   const at = `סימן ${hebG(n)}`;
-  if (b === 'sa' || b === 'rm') { const x = await rec('sa', n); return {t: x.s[k].filter(([kind]) => kind === (b === 'rm' ? 1 : 0)).map(s => s[1]).join(' ').replace(/\{\d+\}/g, ''), at: `${at}, סעיף ${hebG(k + 1)}`, to: `${n}-${k + 1}`}; }
+  if (b === 'sa' || b === 'rm') { const x = await rec('sa', n); return {t: x.s[k].filter(([kind]) => (kind === 1) === (b === 'rm')).map(s => s[1]).join(' ').replace(/\{\d+\}/g, ''), at: `${at}, סעיף ${hebG(k + 1)}`, to: `${n}-${k + 1}`}; }
   if (b === 'biur') { const x = await rec('biur', n); return {t: [x.t, ...(x.r || []).map(r => r[0]), ...(x.d || []).map(d => `${d[0]}: ${d[2]} ${d[3]}`)].join(' '), at, to: `${n}-sa`}; }
   if (b === 'now') { const p = (await rec('biur', n)).p[k]; return {t: `${p[2]}: ${p[3]}`, at: `${at}, סעיף ${hebG(p[0])}, ${POSKIM[p[1]][0]}`, to: `${n}-now-${k + 1}`}; }
   if (['tur', 'by', 'bach'].includes(b)) { const x = await rec('tur', n); return {t: x[b][k].map(r => r[0]).join(''), at, to: `${n}-${b}-${k + 1}`}; }
-  const [s, q, t, no] = (await rec(b, n)).c[k];
+  const r = await rec(b, n), more = k - r.c.length, pre = r.p?.length || 0;
+  if (more >= 0) return {t: more < pre ? r.p[more] : r.x[more - pre].join(' '), at: `${at}, ${more < pre ? 'הקדמה' : 'משנת סופרים'}`, to: `${n}-${more < pre ? 1 : (await rec('sa', n)).s.length}-${b}-${k + 1}`};
+  const [s, q, t, no] = r.c[k];
   return {t: q + ' ' + t, at: s ? `${at}, סעיף ${hebG(s)}, אות ${hebG(no || k + 1)}` : `${at}, אות ${hebG(k + 1)}`, to: `${n}${s ? '-' + s : ''}-${b}-${k + 1}`};
 }
 function snippet(t, hit) {
@@ -100,6 +103,7 @@ export async function find(el) {
   let timer;
   const start = async () => {
     clearTimeout(timer);
+    if (!el.isConnected) return;
     if (box.value.trim() !== q) only = '';
     q = box.value.trim();
     try { sessionStorage.setItem('shulchan-q', q); } catch {}
@@ -123,10 +127,10 @@ async function search(el) {
   const T = terms(ws), all = T.flat(2), hit = w => all.some(x => same(x, w));
   highlight(ws.length ? hit : null);
   const named = [...num, ...(ws.length ? IX.filter(x => { const t = (x.title + ' ' + x.topic).match(/[א-ת][א-ת"'״׳]*/g)?.map(clean) || []; return !num.includes(x) && ws.every(w => t.some(v => same(w, v))); }) : [])];
-  let r = {};
+  let r = {}, common = [];
   if (ws.length) {
     const slow = setTimeout(() => { if (my === run) out.innerHTML = '<p class="soft">מחפש…</p>'; }, 300);
-    try { r = await lookup(T); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
+    try { ({found: r, common} = await lookup(T)); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
     if (my !== run || !el.isConnected) return;
   }
   const books = r ? ['biur', 'now', 'sa', 'rm', 'mb', 'kh', 'bh', 'bi', 'ma', 'tz', 'ah', 'tur', 'by', 'bach'].filter(b => r[b]) : [], sum = books.reduce((a, b) => a + r[b].length, 0);
@@ -136,7 +140,7 @@ async function search(el) {
     out.innerHTML = (named.length ? titles : '') + (r ? (named.length ? '' : `<p>לא נמצא ״${esc(q)}״. נסו מילה אחת, או כתיב אחר.</p>`) : '<p>המילים האלה נמצאות כמעט בכל סימן. הוסיפו מילה.</p>');
     return;
   }
-  out.innerHTML = `<p class="soft count">${sum === 1 ? 'תוצאה אחת' : sum.toLocaleString('he') + ' תוצאות'}${ws.length > 1 ? ', שבהן כל המילים יחד' : ''}</p>
+  out.innerHTML = `<p class="soft count">${sum === 1 ? 'תוצאה אחת' : sum.toLocaleString('he') + ' תוצאות'}${T.length - common.length > 1 && sum > 1 ? ', שבהן כל המילים יחד' : ''}${common.length ? `. ${common.map(w => `״${esc(w)}״`).join(', ')}: נמצא כמעט בכל סימן, ולכן לא נבדק` : ''}</p>
 <div class="chips books-row" role="group" aria-label="באיזה ספר">${[['', 'הכול', sum], ...books.map(b => [b, NAME[b], r[b].length])].map(([b, t, c]) => `<button data-b="${b}" aria-pressed="${b === only}">${SIDE[b] ? `<i class="side" data-side="${SIDE[b]}"></i>` : ''}${t} <span>${c.toLocaleString('he')}</span></button>`).join('')}</div>
 ${named.length && !only ? titles : ''}${(only ? [only] : books).map(b => `<section class="hits" data-b="${b}"><h2>${NAME[b]}</h2><ul></ul></section>`).join('')}`;
   out.onclick = e => {
@@ -153,7 +157,12 @@ ${named.length && !only ? titles : ''}${(only ? [only] : books).map(b => `<secti
       const rows = await Promise.all(part.map(([n, k]) => fetchHit(b, n, k)));
       if (my !== run) return;
       $('ul', sec).insertAdjacentHTML('beforeend', rows.map(x => `<li><a href="#${x.to}"><b>${x.at}</b><span>${snippet(x.t, hit)}</span></a></li>`).join(''));
-    } catch { if (my === run) sec.insertAdjacentHTML('beforeend', '<p>לא נטען. בדקו את החיבור.</p>'); return; }
+    } catch {
+      if (my !== run) return;
+      sec.insertAdjacentHTML('beforeend', '<p class="err">לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>');
+      $('.err .btn', sec).onclick = () => { $('.err', sec).remove(); fill(sec, from); };
+      return;
+    }
     const left = list.length - from - part.length;
     if (left <= 0) return;
     sec.insertAdjacentHTML('beforeend', only ? `<button class="btn">עוד ${Math.min(left, PAGE)} תוצאות</button>` : `<button class="btn all" data-b="${b}">כל ${list.length.toLocaleString('he')} התוצאות מתוך ${NAME[b]}</button>`);

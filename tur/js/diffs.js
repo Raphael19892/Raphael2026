@@ -1,5 +1,5 @@
 // Where the two customs part: a list by topic, the rulings of our own time, a map of the whole book, and a quiz.
-import {$, $$, IX, POSKIM, copyDiff, diff, esc, getJ, hebG, info, ruling} from './core.js';
+import {$, $$, IX, POSKIM, clean, copyDiff, diff, esc, getJ, hebG, info, ruling} from './core.js';
 import {mine} from './mine.js';
 
 const TABS = [['', 'הבדלים'], ['now', 'פוסקי זמננו'], ['map', 'מפה'], ['quiz', 'חידון']];
@@ -23,7 +23,7 @@ const listing = ({file, lead, card, text, none, more, books}) => ({load: async (
     const out = $('.all', el), sel = $('select', el), box = $('input', el);
     let most;
     const draw = () => {
-      const w = words.split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || !by || d[2] === by) && w.every(x => (text(d) + ' ' + info(d[0]).title).includes(x)));
+      const w = clean(words).split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || !by || d[2] === by) && w.every(x => clean(text(d) + ' ' + info(d[0]).title).includes(x)));
       let last = '';
       out.innerHTML = L.slice(0, most).map(d => (info(d[0]).topic !== last ? `<h2>${esc(last = info(d[0]).topic)}</h2>` : '') + card(d)).join('')
         + (L.length > most ? `<button class="btn">${more} (${L.length - most})</button>` : L.length ? '' : `<p>${none} נסו מילה אחרת או נושא אחר.</p>`);

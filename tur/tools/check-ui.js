@@ -11,9 +11,8 @@ const CLAUDE = o => {
   const log = window.calls = {ask: [], said: [], stop: 0, wrote: []}, wait = ms => new Promise(r => setTimeout(r, ms));
   const docs = {}, subs = [];
   Object.entries(o.docs || {}).forEach(([k, v]) => { docs[k] = v; });
-  const snap = (id, type) => ({type, doc: {id, exists: true, data: () => Object.freeze({...docs[id]}), metadata: {hasPendingWrites: false}}});
-  const tell = ch => subs.forEach(f => f({docChanges: () => ch, metadata: {fromCache: false}}));
-  window.remote = (id, v) => { const type = !v ? 'removed' : id in docs ? 'modified' : 'added', c = snap(id, type); if (v) docs[id] = v; else delete docs[id]; tell([v ? snap(id, type) : c]); };
+  const shot = () => ({docs: Object.entries(docs).map(([id, v]) => ({id, exists: true, data: () => Object.freeze({...v}), metadata: {hasPendingWrites: false}})), metadata: {fromCache: false}});
+  window.remote = (id, v) => { if (v) docs[id] = v; else delete docs[id]; subs.forEach(f => f(shot())); };
   let state = 'idle', onState = () => {}, onLine = () => {}, end;
   const to = (s, reason) => { state = s; onState({state: s, reason}); };
   const caps = {
@@ -26,7 +25,7 @@ const CLAUDE = o => {
     user: {id: async () => 'u1'},
     db: {collection: path => ({
       doc: id => ({set: async v => { log.wrote.push([path, id, v]); await wait(10); if (window.full) throw Object.assign(Error('x'), {code: 'quota_exceeded'}); docs[id] = v; }, delete: async () => { log.wrote.push([path, id, null]); delete docs[id]; }}),
-      onSnapshot: f => { subs.push(f); setTimeout(() => f({docChanges: () => Object.keys(docs).map(id => snap(id, 'added')), metadata: {fromCache: false}}), 40); return () => {}; },
+      onSnapshot: f => { subs.push(f); setTimeout(() => f(shot()), o.slow || 40); return () => {}; },
     })},
     tts: {
       active: () => state !== 'idle', onState: f => { onState = f; }, onLine: f => { onLine = f; },
@@ -52,6 +51,14 @@ const ready = (p, hash) => p.waitForFunction(h => document.body.dataset.ready ==
 const go = async (p, hash) => { await p.evaluate(h => { location.hash = h; }, hash); await ready(p, hash); };
 const text = (p, s) => p.$eval(s, e => e.textContent);
 const until = (p, f, a) => p.waitForFunction(f, a).then(() => true, () => false);
+// Letters of notes that a line break has parted from their word.
+const apart = p => p.$$eval('.m', all => all.filter(m => {
+  const w = document.createTreeWalker(m.closest('p'), NodeFilter.SHOW_TEXT);
+  let t; while ((t = w.nextNode()) && (!(m.compareDocumentPosition(t) & 4) || t.parentElement.closest('.m')));
+  if (!t || /^\s/.test(t.data)) return false;
+  const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 1);
+  return Math.abs(r.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom) > 26;
+}).map(m => m.closest('.seif').dataset.s + ' ' + m.textContent));
 const ls = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), k);
 
 const T = {
@@ -103,10 +110,17 @@ const T = {
     await p.evaluate(() => document.querySelector('#s-7').scrollIntoView());
     ok('follows the seif', await until(p, () => /סעיף [ז-ח]׳/.test(document.querySelector('#notes-h').textContent)), await text(p, '#notes-h'));
     ok('stays in view', await top() === 57, await top());
+    for (const [h, s, i] of [['158-3-mb-10', 'ג׳', 10], ['90-6-mb-14', 'ו׳', 14]]) { const q = await open(h, {w: 1280, h: 860}); await q.waitForSelector('.nb .note'); await q.waitForTimeout(300); ok(`#${h} stays at its note`, await text(q, '#notes-h') === 'סעיף ' + s && await q.$eval('.note.on', e => +e.dataset.i) === i, await text(q, '#notes-h')); }
+    const q = await open('128', {w: 1280, h: 860}), seen = []; for (let i = 0; i < 7; i++) { await q.click('[data-go="1"]'); await q.waitForTimeout(80); seen.push(await text(q, '#notes-h')); }
+    ok('one seif at a time', seen.join().replace(/סעיף |׳/g, '') === 'ב,ג,ד,ה,ו,ז,ח', seen);
+    await q.waitForTimeout(1000); await q.mouse.move(900, 400); await q.mouse.wheel(0, 1e6); ok('to the last one', await until(q, () => /סעיף מ״[א-ה]/.test(document.querySelector('#notes-h').textContent)), await text(q, '#notes-h'));
     await p.focus('.books [aria-selected=true]'); await p.keyboard.press('ArrowLeft');
     ok('arrow keys move between books', await until(p, () => document.activeElement.dataset.b === 'bh'));
     await p.setViewportSize({width: 700, height: 900});
     ok('narrowing the window closes it', await until(p, () => !document.querySelector('#notes').open));
+  },
+  async 'letters of the notes'() {
+    await Promise.all([360, 390, 1280].map(async w => { const p = await open('36', {w}); for (const n of [36, 158, 318, 8]) { await go(p, n + '-1'); const a = await apart(p); ok(`siman ${n} at ${w}: letters stay with their words`, !a.length && (await p.$$('.m')).length > 10, a.slice(0, 5)); } }));
   },
   async 'copy with the source'() {
     const p = await open('31', {permissions: ['clipboard-read', 'clipboard-write']}), clip = () => p.evaluate(() => navigator.clipboard.readText());
@@ -135,7 +149,11 @@ const T = {
     await go(p, '12'); await p.click('#open');
     ok('a tick in the picker', await p.$eval('#pick [aria-current]', a => !!a.querySelector('[aria-label=נלמד]')));
     await p.keyboard.press('Escape'); await p.click('#done'); await p.click('#star'); await p.fill('#memo-t', ''); await p.waitForTimeout(500);
-    ok('nothing is left of it', JSON.stringify(await ls(p, 'shulchan-mine')).replace(/"wait":1/, '') === '{"12":{}}', JSON.stringify(await ls(p, 'shulchan-mine')));
+    ok('nothing is left of it', Object.keys((await ls(p, 'shulchan-mine'))[12]).join() === 'wait', JSON.stringify(await ls(p, 'shulchan-mine')));
+    const q = await p.context().newPage(); await q.goto(U + '#6'); await ready(q, '6'); await go(p, '6');
+    await q.click('#done'); ok('another tab follows', await until(p, () => document.querySelector('#done').getAttribute('aria-pressed') === 'true'));
+    await go(p, '5'); await p.click('#star'); const both = await ls(p, 'shulchan-mine');
+    ok('and nothing is lost between them', both[5].star === 1 && !!both[6].done, JSON.stringify(both));
   },
   async 'learning pace'() {
     const day = n => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 - n * 864e5).toISOString().slice(0, 10), M = {};
@@ -143,6 +161,8 @@ const T = {
     const p = await open('about'); await p.evaluate(m => localStorage.setItem('shulchan-mine', JSON.stringify(m)), M); await p.reload(); await ready(p, 'about'); await go(p, 'home');
     const t = await text(p, '#next .soft');
     ok('days in a row and the end', /למדתם 12 סימנים מתוך 697\. 7 ימים ברצף\. בקצב הזה תסיימו ב[א-ת׳״ ]+ תש/.test(t), t);
+    await p.evaluate(m => localStorage.setItem('shulchan-mine', JSON.stringify(m)), {1: {done: day(29)}, 2: {done: day(9)}, 3: {done: day(1)}}); await p.reload(); await ready(p, 'home');
+    ok('a far end', /תסיימו ב[א-ת׳״ ]+ תת״[א-ח]/.test(await text(p, '#next .soft')), await text(p, '#next .soft'));
   },
   async 'private store'() {
     const p = await open('12', {claude: {docs: {s5: {done: '2026-01-01', star: 1}, s12: {note: 'מהטלפון'}}}});
@@ -154,6 +174,14 @@ const T = {
     ok('removed elsewhere', await until(p, () => !JSON.parse(localStorage.getItem('shulchan-mine'))[5]));
     await go(p, 'home'); await p.evaluate(() => remote('s20', {star: 1}));
     ok('the first page follows', await until(p, () => /כ׳/.test(document.querySelector('#kept').textContent)));
+    const d = await open('12', {claude: {docs: {s12: {note: 'מהמחשב', done: '2026-01-01'}}, slow: 700}});
+    await d.click('#star');
+    ok('a note from another device appears', await until(d, () => document.querySelector('#memo-t').value === 'מהמחשב' && document.querySelector('#done').getAttribute('aria-pressed') === 'true' && document.querySelector('#pen').classList.contains('has')));
+    ok('a mark made before it came is joined to it', await until(d, () => calls.wrote.length) && JSON.stringify(await d.evaluate(() => calls.wrote[0][2])) === '{"done":"2026-01-01","star":1,"note":"מהמחשב"}', JSON.stringify(await d.evaluate(() => calls.wrote)));
+    await d.click('#pen'); await d.click('h1'); await d.waitForTimeout(100);
+    ok('opening and closing the note changes nothing', await d.evaluate(() => calls.wrote.length) === 1 && (await ls(d, 'shulchan-mine'))[12].note === 'מהמחשב');
+    const g = await open('about'); await g.evaluate(() => localStorage.setItem('shulchan-mine', '{"5":{"star":1},"7":{"star":1,"wait":["star"]}}')); await g.addInitScript(CLAUDE, {docs: {s9: {star: 1}}}); await g.reload();
+    ok('removed on another device while this one was closed', await until(g, () => { const m = JSON.parse(localStorage.getItem('shulchan-mine')); return !m[5] && m[7] && m[9]; }), JSON.stringify(await ls(g, 'shulchan-mine')));
     const q = await open('12', {claude: true}); await q.evaluate(() => { window.full = 1; }); await q.click('#star');
     ok('a full store is told', await until(q, () => /מלא/.test(document.querySelector('#msg').textContent)) && (await ls(q, 'shulchan-mine'))[12].star === 1);
   },
@@ -172,6 +200,11 @@ const T = {
     ok('too many', await until(p, () => /כמה דקות/.test(document.querySelector('.answer p').textContent)));
     await p.evaluate(() => { window.refuse = 'not_granted'; }); await p.click('.ideas .btn');
     ok('refused: it goes away', await until(p, () => !document.querySelector('#ask').children.length));
+    const long = await open('36', {claude: true}); await long.waitForSelector('#ask form'); await long.fill('#q', 'מה צורת האות אלף?'); await long.click('#ask form .btn'); await until(long, () => calls.ask.length);
+    const [mb, kh] = (await long.evaluate(() => calls.ask[0])).split('כף החיים (פוסק ספרדי):');
+    ok('long notes are shortened, not left out', kh.split('סעיף').length > 5 && kh.length > 9000 && mb.length > 9000 && /משנת סופרים: /.test(mb), [mb.length, kh.length]);
+    await go(long, '1'); await long.waitForSelector('#ask form'); await long.click('.ideas .btn'); await until(long, () => calls.ask.length === 2);
+    ok('and are named by the letters printed on them', /אות יח: בעת/.test(await long.evaluate(() => calls.ask[1])));
     const q = await open('31', {claude: {none: ['sample', 'tts', 'db']}}); await q.waitForTimeout(200);
     ok('hidden where it is not offered', !await q.isVisible('#ask') && !await q.isVisible('#hear'));
   },
@@ -204,8 +237,11 @@ const T = {
     await p.reload(); await ready(p, '31');
     ok('remembered', /ספרדים/.test(await text(p, '#who')) && (await ls(p, 'shulchan')).size === 1.4);
     ok('no overflow with large letters', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await go(p, 'home'); await p.click('[data-who=a]');
-    ok('the question on the first page', /אשכנזים/.test(await text(p, '#who')));
+    const q = await open('31', {keep: {who: 'a', book: 'mb'}}); await q.click('#who'); await q.check('[name=who][value=s]'); await q.click('#set .btn.main'); await until(q, () => [...document.querySelectorAll('.cloth')].every(d => !d.open)); await q.click('[data-more="1"]');
+    ok('the custom brings its commentary', await until(q, () => /^כף החיים/.test(document.querySelector('.books [aria-selected=true]')?.textContent)), await text(q, '.books [aria-selected=true]'));
+    await go(p, 'home'); ok('the first page does not ask again', !await p.isVisible('.who'));
+    const h = await open('home'); await h.click('[data-who=a]');
+    ok('the question on the first page', /אשכנזים/.test(await text(h, '#who')));
   },
   async 'search'() {
     const p = await open('find');
@@ -221,6 +257,20 @@ const T = {
     ok('opens the note with the words marked', await until(p, () => document.querySelector('.note.on mark')), first);
     await p.keyboard.press('Escape'); await go(p, 'find');
     ok('the search is still there', await p.inputValue('#fq') === 'חול המועד' && await until(p, () => document.querySelectorAll('.hits li').length));
+    const count = async q => { await p.fill('#fq', q); await p.keyboard.press('Enter'); await until(p, q => sessionStorage.getItem('shulchan-q') === q && document.querySelector('.count,.res > p:only-child') && !/מחפש/.test(document.querySelector('.res').textContent), q); await p.waitForTimeout(150); return (await p.$('.count')) ? text(p, '.count') : ''; };
+    for (const L of [['בישול', 'בשול'], ['כיסוי', 'כסוי'], ['שיעור', 'שעור'], ['דיבור', 'דבור']]) for (const q of L) { await count(q); await p.click('.chips [data-b=kh]'); ok(`${q} finds ${L}`, await until(p, L => { const m = [...document.querySelectorAll('.hits mark')].map(e => e.textContent); return L.every(w => m.some(x => x.endsWith(w))) || (document.querySelector('.hits .btn')?.click(), false); }, L)); }
+    ok('a word that is everywhere is named', /^תוצאה אחת\. ״שבת״: נמצא כמעט בכל סימן/.test(await count('פיצה שבת')), await count('פיצה שבת'));
+    await count('קמיצה'); await p.click('.chips [data-b=sa]');
+    ok('small glosses are searched', await until(p, () => [...document.querySelectorAll('.hits a')].some(a => a.hash === '#179-6')));
+    await count('חטוטרת'); await p.click('.chips [data-b=mb]'); await p.waitForSelector('.hits[data-b=mb] li a');
+    const essay = await p.$$eval('.hits a', a => a.filter(e => /משנת סופרים/.test(e.textContent)).map(e => e.hash)); ok('and the essay on the letters', essay.length > 0, essay);
+    if (essay.length) { await p.click(`.hits a[href="${essay[0]}"]`); await ready(p, essay[0].slice(1)); ok('which opens at the place', await until(p, () => document.querySelector('.nb .on mark'))); await p.keyboard.press('Escape'); await go(p, 'find'); }
+    await p.fill('#fq', 'תפילין'); await go(p, 'diffs'); await p.waitForTimeout(600); await p.selectOption('.filt select', {index: 1}); ok('leaving while typing marks nothing elsewhere', !await p.$('#view mark')); await go(p, 'find');
+    await count('הבדלה'); await p.click('.chips [data-b=kh]'); await until(p, () => document.querySelectorAll('.hits li').length === 20);
+    p.quiet = true; await p.route('**/data/kh/*', r => r.abort()); await p.click('.hits .btn'); await p.waitForSelector('.err .btn'); await p.unroute('**/data/kh/*'); await p.click('.err .btn');
+    ok('a list that was cut goes on', await until(p, () => document.querySelectorAll('.hits li').length === 40 && !document.querySelector('.err'))); p.quiet = false;
+    const s = await open('find', {keep: {who: 's'}}); await s.fill('#fq', 'תענית חלום'); await s.keyboard.press('Enter'); await s.click('.chips [data-b=rm]'); await s.waitForSelector('.hits[data-b=rm] li a'); await s.click('.hits a'); await s.waitForSelector('.seif.on');
+    ok('Sephardim see what they found in the Rema', await s.$eval('.seif.on mark', e => e.getClientRects().length > 0), await s.evaluate(() => location.hash));
     for (const [q, re] of [['ל״א', /סימן|תפילין בשבת/], ['זזזזז', /לא נמצא/]]) { await p.fill('#fq', q); await p.keyboard.press('Enter'); ok('for ' + q, await until(p, r => new RegExp(r).test(document.querySelector('.res').textContent), re.source)); }
     p.quiet = true; await p.route('**/data/find/*', r => r.abort()); await p.fill('#fq', 'סוכה'); await p.keyboard.press('Enter');
     ok('failure is told', await until(p, () => /לא נטען/.test(document.querySelector('.res').textContent)));
@@ -233,6 +283,7 @@ const T = {
     await p.click('.all > .btn'); ok('more, with the focus on the first new one', await n() === 80 && await p.evaluate(() => [...document.querySelectorAll('.diff .to')].indexOf(document.activeElement)) === 40);
     await p.selectOption('.filt select', {label: 'הלכות חנוכה'}); ok('by topic', await n() > 3 && await n() < 30, await n());
     await p.fill('.filt input', 'כל אחד'); ok('and by word', await n() > 0 && await n() < 6, await n());
+    await p.selectOption('.filt select', ''); await p.fill('.filt input', 'ט"ו'); const straight = await n(); await p.fill('.filt input', 'ט״ו'); ok('any quote mark', straight > 0 && straight === await n(), straight);
     await p.fill('.filt input', 'קקקק'); ok('none', /אין הבדל כזה/.test(await text(p, '.all')));
     await go(p, 'diffs-map');
     ok('697 cells', await p.$$eval('.cells a', a => a.length) === 697);
@@ -258,6 +309,12 @@ const T = {
     await p.click('[data-vol=sa]');
     ok('the other volume', await until(p, () => /כף החיים/.test(document.querySelector('#pages').textContent) && /סימן ח/.test(document.querySelector('.sh').textContent)));
     ok('justified there', await wrong() === 0, await wrong());
+    const t = await open('31-daf', {w: 1060, h: 900, keep: {vol: 'tur'}}), links = () => t.$$eval('.desk .seg a, .desk .nav a', a => a.map(e => e.hash).join(' '));
+    ok('ways and neighbours', await links() === '#31-sa #31-tur #31-daf #30 #41', await links());
+    await t.mouse.move(500, 500); await t.mouse.wheel(0, 1e6);
+    ok('follow the reader to the end', await until(t, () => /^#(39|40)-daf$/.test(location.hash) && document.querySelector('.desk .seg a').hash === location.hash.replace('daf', 'sa') && /סימן (ל״ט|מ׳)/.test(document.querySelector('.desk h1').textContent)) && / #30 #41$/.test(await links()), await links());
+    await t.click('#who'); await t.check('[name=rashi]'); await t.click('#set .btn.main');
+    ok('Rashi letters from the settings', await until(t, () => document.querySelector('#rashi').getAttribute('aria-pressed') === 'true' && [...document.querySelectorAll('.ln[data-w]')].every(e => !e.dataset.w || Math.abs(e.offsetWidth - e.dataset.w) <= 2)));
     const m = await open('113-daf', {w: 360, h: 700, keep: {vol: 'tur'}}), f = () => m.$eval('.wrap', e => 16 * e.offsetHeight / e.dataset.h), b = await f();
     await m.click('#plus'); await m.click('#plus');
     ok('large enough on a phone', await f() > 11 && await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${b.toFixed(1)} -> ${(await f()).toFixed(1)}px`);
@@ -274,6 +331,8 @@ const T = {
     const s = await open('314', {keep: {who: 's'}}); ok('Sephardim: the other way round', /^now-1 ילקוט יוסף/.test((await who(s))[0]));
     await go(s, '314-now-2');
     ok('an address of its own', await s.$eval('#now-2', e => { const y = e.getBoundingClientRect().top; return e.classList.contains('on') && y > 40 && y < innerHeight - 100; }) && !await s.$('#notes[open]'));
+    const w = await open('314-now-2', {w: 1280, h: 860}); await w.waitForSelector('.nb .note');
+    ok('and no note of the commentary is marked by it', !await w.$('.note.on') && !!await w.$('#now-2.on'));
     await go(s, 'diffs-now');
     const n = () => s.$$eval('.all .ruling', a => a.length), chip = k => s.click(`[data-who="${k}"]`);
     ok('the list', await n() === 40 && (await text(s, '.lead')).startsWith(all.length + ' '), await n());
@@ -309,10 +368,23 @@ const T = {
     const q = await browser.newPage(); await q.route('**/fonts/*', r => r.abort()); await q.goto(U + '#31');
     ok('opens without fonts', await q.waitForFunction(() => document.body.dataset.ready === '31', null, {timeout: 9000}).then(() => true, () => false));
   },
+  async 'the calendar'() {
+    for (const [d, re] of [['2029-12-09', /^חנוכה/], ['2029-12-10', /עשרה בטבת/], ['2027-01-01', /ערב שבת/], ['2026-12-05', /^חנוכה/], ['2026-12-12', /^חנוכה/], ['2026-12-13', /עשרה בטבת/]]) {
+      const c = await browser.newContext(), p = await c.newPage(); await p.clock.setFixedTime(new Date(d + 'T12:00:00')); await p.goto(U); await ready(p, 'home');
+      const h = await p.$$eval('#view h2', a => a.map(e => e.textContent)); ok(d, h.some(x => re.test(x)), h);
+    }
+  },
+  async 'keyboard on a phone screen'() {
+    const p = await open('diffs-now', {h: 700});
+    const under = [];
+    for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); const r = await p.evaluate(() => { const b = document.activeElement.getBoundingClientRect(), t = document.querySelector('#tabs').getBoundingClientRect().top; return document.activeElement.closest('#tabs') || b.bottom <= t + 1 && b.top >= 0 ? 0 : Math.round(b.bottom - t); }); if (r) under.push(r); }
+    ok('nothing with the focus is under the bar', !under.length, under);
+  },
   async 'going back and strange addresses'() {
     const p = await open('home'); await go(p, '31'); await go(p, '31-2'); await p.goBack(); await ready(p, '31');
     ok('back', /ל״א/.test(await text(p, 'h1')));
     for (const h of ['700', '0', 'xyz', '31-99', '31-1-zz-4', 'bic-999', '31-1-mb-9999']) { await p.evaluate(h => { location.hash = h; }, h); ok('#' + h, await until(p, h => document.body.dataset.ready === h, h) && await p.$$eval('#view h1', a => a.length) === 1); }
+    for (const h of ['31-99', '314-now-9']) { await go(p, '318-15'); await go(p, h); ok(`#${h} opens at the top`, await p.evaluate(() => scrollY) === 0); }
   },
 };
 (async () => {
