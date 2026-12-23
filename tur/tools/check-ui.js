@@ -383,6 +383,8 @@ const T = {
     await go(s, 'diffs-now');
     const n = () => s.$$eval('.all .ruling', a => a.length), chip = k => s.click(`[data-who="${k}"]`);
     ok('the list', await n() === 40 && (await text(s, '.lead')).startsWith(all.length + ' '), await n());
+    const beside = () => s.$$eval('.all h3', a => a.every(h => { const y = r => (r.top + r.bottom) / 2; return Math.abs(y(h.querySelector('.cp').getBoundingClientRect()) - y(h.querySelector('span').getClientRects()[0])) < 16; }));
+    ok('the copy button stays beside a long title', await beside());
     await chip('ci'); const ci = all.filter(r => r[2] === 'ci').length;
     ok('one book', await n() === ci && await s.$$eval('.all .ruling b', a => a.every(b => b.textContent.startsWith('חזון איש'))), ci);
     await chip(''); await s.fill('.filt input', 'פיצה');
@@ -391,11 +393,13 @@ const T = {
     const got = await s.evaluate(() => navigator.clipboard.readText());
     ok('copied with its source, and as our own words', /^פיצה\nילקוט יוסף, פסיקה ספרדית: /.test(got) && /סימן קס״ח סעיף י״ז\nבניסוח האתר/.test(got) && /https:\/\/www\.yalkut\.info\//.test(got), got);
     await go(s, 'diffs'); ok('the word is kept in the other list', await s.inputValue('.filt input') === 'פיצה');
+    await s.fill('.filt input', ''); ok('and there too', await s.$$eval('.all .diff', a => a.length) === 40 && await beside());
     await go(s, 'find'); await s.fill('#fq', 'במבה'); await s.press('#fq', 'Enter');
     await s.waitForSelector('.hits[data-b=now] li a'); await s.click('.hits[data-b=now] li a'); await ready(s, '203-now-1');
     ok('found by search, and marked', await text(s, '#now-1 mark') === 'במבה', await s.evaluate(() => location.hash));
+    await go(s, '451-now-10'); ok('the tenth of a siman too', await s.$eval('#now-10', e => e.classList.contains('on')));
     const h = await open('home'), links = await h.$$eval('#modern .links a', a => a.map(e => e.hash));
-    ok('four on the first page', links.length === 4 && new Set(links).size === 4 && links.every(x => /^#\d+-now-\d$/.test(x)), links);
+    ok('four on the first page', links.length === 4 && new Set(links).size === 4 && links.every(x => /^#\d+-now-\d+$/.test(x)), links);
     await h.click('#modern .links a'); ok('and they open', await until(h, () => document.querySelector('.ruling.on')));
   },
   async 'a printed page that does not load'() {

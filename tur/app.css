@@ -159,7 +159,8 @@ mark{background:var(--mark);color:var(--ink);border-radius:2px}
 .rules li{padding:9px 0;border-top:1px solid var(--line);font-size:calc(1.06rem*var(--k));line-height:1.55}
 .to{display:inline-block;padding:6px 2px;margin:-6px 0;font-size:16px;font-weight:600;white-space:nowrap}
 .diff{margin-top:12px}
-.diff h3{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;font-size:19px;margin-bottom:4px}
+.diff h3,.ruling h3{position:relative;display:flex;flex-wrap:wrap;align-items:center;align-content:center;column-gap:10px;min-height:44px;padding-inline-end:48px;font-size:19px}
+.diff h3{margin-bottom:4px}.diff .cp,.ruling .cp{position:absolute;inset-inline-end:0;top:0}
 .diff p{padding:10px 14px;font-size:calc(1.06rem*var(--k));line-height:1.55}
 .diff p[data-side=s]{background:var(--wood);color:#fff}
 .diff p[data-side=a]{position:relative;margin:0 14px;padding-bottom:24px;background:var(--linen);box-shadow:0 2px 5px #14212a26}
@@ -167,7 +168,6 @@ mark{background:var(--mark);color:var(--ink);border-radius:2px}
 .diff b{display:block;font-size:15px}
 .diff [data-side=a] b{color:var(--ash)}
 .ruling{margin-top:10px;padding:10px 0 4px;border-top:1px solid var(--line)}
-.ruling h3{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;font-size:19px}
 .ruling p{font-size:calc(1.06rem*var(--k));line-height:1.55;text-wrap:pretty}
 .ruling b{display:flex;align-items:center;gap:8px;font-size:15px}
 .ruling.on{box-shadow:0 0 0 8px light-dark(#fff3cd,#3c3413);background:light-dark(#fff3cd,#3c3413)}
