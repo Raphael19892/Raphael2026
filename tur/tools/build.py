@@ -105,6 +105,14 @@ for r in recs:
             if r['n'] in REPEATED:continue
         keep.append(p)
     r['bach']=keep
+# In siman 12 on Wikisource a stretch of Beit Yosef, which has it in its place too, cuts a sentence of the Bach in two.
+SLIPPED={12:('דבריו גבי סדר עשיית הציצית','לכ"ע דינא הכי ')}
+for r in recs:
+    if r['n'] in SLIPPED:
+        a,z=SLIPPED[r['n']]
+        for u in (u for p in r['bach'] for u in p):
+            i=u[0].find(a);j=u[0].find(z,i)
+            if i>=0 and j>0:print('Beit Yosef inside the Bach:',r['h'],'letters dropped',j+len(z)-i);u[0]=u[0][:i]+u[0][j+len(z):]
 last=''
 for r in recs:
     # the contents page stops before Hanukkah
@@ -131,5 +139,5 @@ for r in recs:
     s=re.sub(r'<ref[^>/]*>.*?</ref>|<!--.*?-->','',s,flags=re.S);s=re.sub(r'(?ms)^=+\s*הערות.*?(?=^==[^=]|\Z)','',s)
     s=re.sub(r'\[\[[^\]|]*\|','',s);s=re.sub(r'\{\{(טור|המרת|שוליים|הערה|עוגן)[^{}]*\}\}','',s)
     a=len(re.findall('[א-ת]',s));b=sum(len(re.findall('[א-ת]',u[0])) for f in('tur','by','bach','ex') for p in r[f] for u in p)
-    if b<a*.985-60 and r['n'] not in REPEATED:low.append((r['h'],a,b))
+    if b<a*.985-60 and r['n'] not in {*REPEATED,*SLIPPED}:low.append((r['h'],a,b))
 print('possible loss',len(low),low[:40])
