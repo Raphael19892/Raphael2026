@@ -10,7 +10,8 @@ In biur/kol/:
 Everything that can be compared with the Shulchan Arukh is compared.
 What the later poskim rule, halacha by halacha, is in biur/psak.txt; see psak() below. The rulings of Yalkut Yosef and the Chazon Ish that it
 draws on are in biur/poskim.txt, the pages of Yalkut Yosef by siman in biur/yalkut.txt, the places in the Chazon Ish in biur/chazon.txt.
-    python3 -I biur.py [--draft] [--doubt]      --doubt lists the rows that share no word with the note they name"""
+    python3 -I biur.py [--draft] [--doubt]      --doubt lists the rows that share no word with the note they name
+    python3 -I biur.py --part=FILE [--doubt]    only checks a file that is written like psak.txt, and changes nothing"""
 import collections, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,7 @@ for k in range(70):
     for r in json.load(open(f'{D}sa/{k}.json')):
         SA[r['n']] = r
 bad = []
+PART = next((a[7:] for a in sys.argv if a.startswith('--part=')), '')
 
 
 def err(n, *a):
@@ -177,7 +179,7 @@ def psak(out, rulings):
             return x[1], x[0], [['sa', re.sub('^המחבר: ', '', x[2])], ['rm', re.sub('^הרמ״א: ', '', x[3])]]
         return x[0], x[2], [[x[1], text(more) if more else x[3], x[4], x[5]]]
 
-    for no, line in enumerate(open(f'{HERE}/../biur/psak.txt'), 1):
+    for no, line in enumerate(open(PART or f'{HERE}/../biur/psak.txt'), 1):
         line = line.strip()
         if not line or line.startswith('# '):
             continue
@@ -324,6 +326,8 @@ def main():
     for n, *row in said_:
         by[n].append(row)
     now, H = [], psak(out, by)
+    if PART:
+        return print({'bad': len(bad)})
     # a letter of Ben Ish Chai that a ruling names is shown among those of its siman; a fourth number says that it came from here
     M = {int(n): [x for x in L if len(x) < 4] for n, L in json.load(open(D + 'bi/map.json')).items()}
     for n, s, (u, l) in ((n, h[0], map(int, r[2].split('-')[1:])) for n in H for h in H[n] for r in h[2] if r[0] == 'bi'):

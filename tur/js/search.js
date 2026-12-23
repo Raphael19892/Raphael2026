@@ -145,11 +145,20 @@ async function search(el) {
   }
   const T = terms(ws), all = T.flat(2), hit = w => all.some(x => same(x, w));
   highlight(ws.length ? hit : null);
-  const named = [...num, ...(ws.length ? IX.filter(x => { const t = (x.title + ' ' + x.topic).match(/[א-ת][א-ת"'״׳]*/g)?.map(clean) || []; return !num.includes(x) && T.every(ways => ways.some(words => words.every(w => t.some(v => same(w, v))))); }) : [])];
+  // how many of the things asked for are in a title
+  const has = title => { const t = (title.match(/[א-ת][א-ת"'״׳]*/g) || []).map(clean); return T.filter(ways => ways.some(words => words.every(w => t.some(v => same(w, v))))).length; };
+  const named = [...num, ...(ws.length ? IX.filter(x => !num.includes(x) && has(x.title + ' ' + x.topic) === T.length) : [])];
   let r = {}, common = [], without = [];
   if (ws.length) {
     const slow = setTimeout(() => { if (my === run) out.innerHTML = '<p class="soft">מחפש…</p>'; }, 300);
-    try { ({found: r, common, without} = await lookup(T)); } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
+    try {
+      ({found: r, common, without} = await lookup(T));
+      if (r?.now) {  // a ruling with the words in its title comes before one that only mentions them
+        const of = {};
+        (await getJ('data/now.json')).forEach(([n, , t]) => (of[n] ??= []).push(has(t)));
+        r.now = r.now.toSorted((a, b) => of[b[0]][b[1]] - of[a[0]][a[1]]);
+      }
+    } catch { if (my === run) { out.innerHTML = '<p>החיפוש לא נטען. בדקו את החיבור. <button class="btn">נסו שוב</button></p>'; $('.btn', out).onclick = () => search(el); } return; } finally { clearTimeout(slow); }
     if (my !== run || !el.isConnected) return;
   }
   const books = r ? ['biur', 'now', 'sa', 'rm', 'mb', 'kh', 'bh', 'bi', 'ma', 'tz', 'ah', 'tur', 'by', 'bach'].filter(b => r[b]) : [], sum = books.reduce((a, b) => a + r[b].length, 0);
