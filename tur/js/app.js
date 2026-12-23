@@ -1,5 +1,5 @@
 // The shell: address, top bar, siman picker, settings.
-import {$, $$, BOOKS, IX, S, clean, esc, hebG, heb, info, leave, loadIndex, say, set} from './core.js';
+import {$, $$, BOOKS, IX, S, clean, esc, hebG, heb, leave, loadIndex, rec, say, set} from './core.js';
 import {hush} from './listen.js';
 import {connect, mine} from './mine.js';
 
@@ -10,7 +10,7 @@ let now = {v: '', n: 0};
 // #31-now-2 (a ruling of our time), #home, #diffs-map, #find, #bic-3-7, #about
 function parse() {
   const h = location.hash.slice(1), m = h.match(/^(\d{1,3})(?:-(\d{1,3}))?(?:-([a-z]+))?(?:-(\d{1,4}))?$/);
-  if (m && info(+m[1])) {
+  if (m && +m[1] > 0 && +m[1] < 698) {
     const [n, at, b, i] = [+m[1], +m[2] || 0, m[3], +m[4] || 0], part = ['tur', 'by', 'bach'].includes(b);
     return {v: 'siman', n, tab: b === 'daf' ? 'daf' : part ? 'tur' : at || b ? 'sa' : S.tab, at, book: part || BOOKS[b] || b === 'now' ? b : '', i};
   }
@@ -121,6 +121,10 @@ addEventListener('focusin', e => { if (e.target.matches(':focus-visible') && e.t
 document.addEventListener('who', () => { shell(now); });
 // The text is measured and scrolled to, so the fonts come first, unless they are slow.
 const fonts = Promise.all(['500 20px "Frank Ruhl Libre"', '400 20px "Frank Ruhl Libre"', '700 20px "Frank Ruhl Libre"', '900 20px "Frank Ruhl Libre"', '400 20px "David Libre"', '400 17px Assistant', '600 17px Assistant'].map(f => document.fonts.load(f, 'א').catch(() => {})));
+// What the address asks for is fetched side by side with the list of simanim, not after it. A failure is told of by route().
+const r = parse();
+VIEWS[r.tab || r.v]().catch(() => {});
+if (r.n) (r.tab === 'sa' ? ['sa', 'biur'] : r.tab === 'tur' || S.vol === 'tur' ? ['tur'] : ['sa', 'mb', 'kh']).forEach(b => rec(b, r.n).catch(() => {}));
 try {
   await Promise.all([loadIndex(), Promise.race([fonts, new Promise(r => setTimeout(r, 1500))])]);
   picker(); settings();

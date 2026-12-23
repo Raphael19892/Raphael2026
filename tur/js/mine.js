@@ -13,6 +13,9 @@ read();
 addEventListener('storage', e => { if (e.key === KEY || !e.key) { read(); tell(); } });
 export const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 
+// Where it is kept, in words for the reader.
+export const where = () => live ? 'באחסון הפרטי שלכם ב־Claude, לכל המכשירים שלכם' : kept ? 'רק בדפדפן הזה, עד שתנקו את הנתונים שלו' : 'רק עד סגירת הדף, כי הדפדפן אינו שומר נתונים';
+
 export const mine = n => M[n] || {};
 export const all = () => Object.entries(M).map(([n, x]) => ({n: +n, ...x}));
 export const learned = () => all().filter(x => x.done);
@@ -54,7 +57,7 @@ function push(n, tries = 0) {
       setTimeout(() => { if (fresh[n] === w) delete fresh[n]; }, 3000);
     } catch (e) {
       if (e.code === 'quota_exceeded') toast('האחסון המשותף מלא. ההתקדמות נשמרת רק במכשיר הזה.');
-      else if (['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e.code)) live = false;
+      else if (['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e.code)) { live = false; tell(); }
       else if (tries < 3) setTimeout(() => push(n, tries + 1), 2000 * (tries + 1) + 1000 * Math.random());
     }
   });
@@ -79,12 +82,13 @@ export async function connect() {
       put(n, x, w);
     }
     if (JSON.stringify(M) !== was) { save(); tell(); }
-    if (!live) { live = true; Object.keys(M).forEach(n => { if (M[n].wait) push(n); }); }
-  }, () => { live = false; });
+    if (!live) { live = true; tell(); Object.keys(M).forEach(n => { if (M[n].wait) push(n); }); }
+  }, () => { live = false; tell(); });
 }
 
 export const own = n => `<div class="own"><button id="star" aria-pressed="${!!mine(n).star}" aria-label="סימנייה" title="סימנייה">${icon('mark')}</button><button id="pen" aria-expanded="false" aria-controls="memo" aria-label="הערה שלי" title="הערה שלי"${mine(n).note ? ' class="has"' : ''}>${icon('note')}</button></div>`;
-export const memo = n => `<div id="memo"${mine(n).note ? '' : ' hidden'}><label for="memo-t">ההערה שלי לסימן ${hebG(n)}</label><textarea id="memo-t" rows="3">${esc(mine(n).note || '')}</textarea></div>`;
+export const memo = n => `<div id="memo"${mine(n).note ? '' : ' hidden'}><label for="memo-t">ההערה שלי לסימן ${hebG(n)}</label><textarea id="memo-t" rows="3" aria-describedby="memo-w">${esc(mine(n).note || '')}</textarea><p class="soft" id="memo-w">${told()}</p></div>`;
+const told = () => `ההערה נשמרת ${where()}.`;
 const doneText = n => icon('done') + (mine(n).done ? 'למדתי את הסימן' : 'לסמן שלמדתי את הסימן');
 export const doneButton = n => `<button class="btn" id="done" aria-pressed="${!!mine(n).done}">${doneText(n)}</button>`;
 export function wire(el, n) {
@@ -97,6 +101,7 @@ export function wire(el, n) {
     star.setAttribute('aria-pressed', !!x.star);
     if (!typed && t.value.trim() !== (x.note || '')) t.value = x.note || '';
     pen.classList.toggle('has', !!t.value.trim());
+    $('#memo-w', memo).textContent = told();
   });
   done.onclick = () => { const v = !mine(n).done; change(n, {done: v ? today() : 0}); if (v) toast(`למדתם ${learned().length} מתוך 697 סימנים`); };
   star.onclick = () => { const v = !mine(n).star; change(n, {star: v ? 1 : 0}); toast(v ? 'נשמר בסימניות, בדף הבית' : 'הסימנייה הוסרה'); };

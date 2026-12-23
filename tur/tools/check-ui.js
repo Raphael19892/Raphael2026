@@ -163,6 +163,8 @@ const T = {
     ok('marked', await p.getAttribute('#done', 'aria-pressed') === 'true' && /סימן אחד|1/.test(await text(p, '#msg')));
     await p.reload(); await ready(p, '12');
     ok('kept after a reload', await p.getAttribute('#star', 'aria-pressed') === 'true' && await p.inputValue('#memo-t') === 'לשאול את <הרב>' && await p.isVisible('#memo-t'));
+    ok('told where the note is kept', /נשמרת רק בדפדפן הזה/.test(await text(p, '#memo-w')));
+    await go(p, 'about'); ok('and on the page about the site', /נשמרים רק בדפדפן הזה/.test(await text(p, '#view')));
     await go(p, 'home');
     ok('on the first page', /למדתם סימן אחד מתוך 697/.test(await text(p, '#next')) && /לשאול את <הרב>/.test(await text(p, '#kept')));
     await go(p, '12'); await p.click('#open');
@@ -190,6 +192,7 @@ const T = {
   async 'private store'() {
     const p = await open('12', {claude: {docs: {s5: {done: '2026-01-01', star: 1}, s12: {note: 'מהטלפון'}}}});
     ok('what another device saved', await until(p, () => /"5":\{"done":"2026-01-01"/.test(localStorage.getItem('shulchan-mine'))));
+    ok('told that it is kept in the private store', await until(p, () => /באחסון הפרטי שלכם/.test(document.querySelector('#memo-w').textContent)));
     await p.click('#done');
     ok('written to my own place', await until(p, () => calls.wrote.length) && await p.evaluate(() => { const [path, id, v] = calls.wrote[0]; return path === 'data/users/u1' && id === 's12' && v.done && v.note === 'מהטלפון' && !('wait' in v); }), JSON.stringify(await p.evaluate(() => calls.wrote)));
     ok('confirmed', await until(p, () => !/wait/.test(localStorage.getItem('shulchan-mine'))));
@@ -214,6 +217,14 @@ const T = {
     ok('an older picture of the store does not undo a mark', await r.getAttribute('#star', 'aria-pressed') === 'true' && (await ls(r, 'shulchan-mine'))[12].star === 1);
     await r.evaluate(() => { window.fail = 'unavailable'; }); await r.click('#done'); await r.waitForTimeout(300); await r.evaluate(() => { window.fail = ''; });
     ok('a write that failed is tried again', await until(r, () => !!far('s12').done && !/wait/.test(localStorage.getItem('shulchan-mine'))), JSON.stringify(await r.evaluate(() => far('s12'))));
+  },
+  async 'a store that may not be written'() {
+    const p = await open('12', {claude: true});
+    await until(p, () => /באחסון הפרטי/.test(document.querySelector('#memo-w').textContent));
+    await p.evaluate(() => { window.fail = 'invalid_argument'; }); await p.click('#star');
+    ok('kept here, and says so', await until(p, () => /רק בדפדפן הזה/.test(document.querySelector('#memo-w').textContent)) && (await ls(p, 'shulchan-mine'))[12].star === 1);
+    await p.evaluate(() => { calls.wrote.length = 0; window.fail = ''; }); await p.click('#done'); await p.waitForTimeout(400);
+    ok('and the store is left alone', !(await p.evaluate(() => calls.wrote.length)) && await p.getAttribute('#done', 'aria-pressed') === 'true');
   },
   async 'asking about a siman'() {
     const p = await open('31', {claude: true});
@@ -404,6 +415,11 @@ const T = {
     ok('a commentary too', await until(p, () => /כף החיים לא נטען/.test(document.querySelector('.nb').textContent)));
     await p.unroute('**/data/kh/1.json'); await p.click('.nb .btn');
     ok('and again', await until(p, () => document.querySelectorAll('.nb .note').length));
+    const e = await browser.newPage(), asked = []; let come; const list = new Promise(r => { come = r; });
+    e.on('request', r => asked.push(r.url().replace(U, ''))); await e.route('**/data/index.json', async r => { await list; await r.continue(); });
+    await e.goto(U + '#31-2'); await e.waitForTimeout(700);
+    ok('the siman is fetched while the list is still on its way', ['js/siman.js', 'data/sa/3.json', 'data/biur/0.json'].every(x => asked.includes(x)), asked.length);
+    come(); ok('and opens, with the list fetched once', await e.waitForFunction(() => document.body.dataset.ready === '31-2').then(() => true, () => false) && asked.filter(x => x === 'data/index.json').length === 1);
     const q = await browser.newPage(); await q.route('**/fonts/*', r => r.abort()); await q.goto(U + '#31');
     ok('opens without fonts', await q.waitForFunction(() => document.body.dataset.ready === '31', null, {timeout: 9000}).then(() => true, () => false));
   },
