@@ -100,11 +100,11 @@ export const diff = ([n, s, t, x, y], where) => {
 <p data-side="s"${say}><b>ספרדים</b> <span>${txt(x)}</span></p><p data-side="a"${say}><b>אשכנזים</b> <span>${txt(y)}</span></p></div>`;
 };
 // A ruling of our own time, in the words of this site, with the page it was checked on. i: its place in the siman, for the address #31-now-2.
-export const POSKIM = {yy: ['ילקוט יוסף', 's'], ci: ['חזון איש', 'a']};
+export const POSKIM = {yy: ['ילקוט יוסף', 's', 'פסיקה ספרדית'], ci: ['חזון איש', 'a', 'פסיקה אשכנזית']};
 export const ruling = ([n, s, who, t, x, url, whose], i) => {
   const say = i ? ' data-say' : '';
   return `<div class="ruling"${i ? ` id="now-${i}"` : ''}><h3${i ? ` data-say="${esc(t)}"` : ''}><span>${txt(t)}</span> <a class="to" href="#${n}-${s}">${i ? '' : `סימן ${hebG(n)}, `}סעיף ${hebG(s)}</a><button class="cp" aria-label="העתקת הפסק: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button></h3>
-<p${say}><b><i class="side" data-side="${POSKIM[who][1]}"></i>${POSKIM[who][0]}</b> <span>${txt(x)}</span></p><a class="from" href="${esc(url)}">${who === 'yy' ? 'לדף הזה באתר ילקוט יוסף' : `המקור שלנו: ${esc(whose)}`}</a></div>`;
+<p${say}><b><i class="side" data-side="${POSKIM[who][1]}"></i>${POSKIM[who][0]}, ${POSKIM[who][2]}</b> <span>${txt(x)}</span></p><a class="from" href="${esc(url)}">${who === 'yy' ? 'לדף הזה באתר ילקוט יוסף' : `המקור שלנו: ${esc(whose)}`}</a></div>`;
 };
 // Copies a difference or a ruling, with its place in the Shulchan Arukh and the page it rests on.
 export function copyDiff(b) {
