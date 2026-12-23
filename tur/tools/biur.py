@@ -133,7 +133,7 @@ def psak(out, rulings):
     *·3 title                a halacha made of rule 3 of the siman in biur/kol
     *÷1                      a halacha made of difference 1 of the siman, under its own title; *יי1 and *חא2 the same with a ruling
     שע text                  the Shulchan Arukh; רמ the Rema
-    ·4                       rule 4 of the siman as the words of the Shulchan Arukh, or of the Rema when it says so
+    ·4                       rule 4 of the siman as the words of the Shulchan Arukh, or of the Rema when it says so; ·4ר is always the Rema's
     כה38 text                Kaf HaChaim, note 38 of the siman; so also מב Mishnah Berurah, בה Biur Halacha, עה Arukh HaShulchan
     בא55-3 text              Ben Ish Chai, portion 55 letter 3
     יי1                      ruling 1 of the siman in poskim.txt as it is; "יי1 text": the same page, in other words. So also חא
@@ -158,8 +158,8 @@ def psak(out, rulings):
 
     def rows(line):
         """The rows that a rule, a difference or a ruling of the siman gives, with its seif and its title"""
-        m = re.fullmatch(r'(·|÷|יי|חא)(\d+)(?: (.+))?', line)
-        kind, i, more = m[1], int(m[2]), m[3]
+        m = re.fullmatch(r'(·|÷|יי|חא)(\d+)(ר?)(?: (.+))?', line)
+        kind, i, more = m[1], int(m[2]), m[4]
         have = out[n].get('r' if kind == '·' else 'd', []) if kind in '·÷' else rulings.get(n, [])
         if not 1 <= i <= len(have) or kind in WHO and have[i - 1][1] != WHO[kind][1]:
             err(n, 'there is no', line[:60])
@@ -167,7 +167,11 @@ def psak(out, rulings):
         x = have[i - 1]
         if kind == '·':
             rema = re.match('(ל?דברי הרמ״א|הרמ״א( מוסיף| כותב| מביא)?)( ש|[:,] )', x[0])
-            return x[1], '', [['rm', x[0][rema.end():]] if rema else ['sa', x[0]]]
+            if not rema and not m[3] and '--doubt' in sys.argv:
+                own, his = (len(stems(x[0]) & stems(' '.join(t for s in x[1:] for k, t in SA[n]['s'][s - 1] if (k == 1) == w))) for w in (False, True))
+                if his > own:
+                    print('? by the Rema?', n, line, '|', x[0][:90], f'| {own}:{his}')
+            return x[1], '', [['rm', x[0][rema.end():] if rema else x[0]] if rema or m[3] else ['sa', x[0]]]
         used[n].add(('d' if kind == '÷' else 'p') + m[2])
         if kind == '÷':
             return x[1], x[0], [['sa', re.sub('^המחבר: ', '', x[2])], ['rm', re.sub('^הרמ״א: ', '', x[3])]]
@@ -188,7 +192,7 @@ def psak(out, rulings):
                 err(n, 'halacha:', line[:80])
             h = [s, t, [], '', '']
             got[n].append(h)
-        elif m := re.fullmatch(r'\*([·÷יח][יא]?\d+)(?: (.+))?', line):
+        elif m := re.fullmatch(r'\*([·÷יח][יא]?\d+ר?)(?: (.+))?', line):
             s, t, R = rows(m[1])
             t = nice(m[2]) if m[2] else t
             if not t or len(t) > 48 or t.endswith('.'):
@@ -199,7 +203,7 @@ def psak(out, rulings):
             h[3 if line == '<=' else 4] = '='
         elif m := re.fullmatch(r'([<>]) (.+)', line):
             h[3 if m[1] == '<' else 4] = text(m[2])
-        elif re.fullmatch(r'[·÷]\d+|(יי|חא)\d+( .+)?', line):
+        elif re.fullmatch(r'[·÷]\d+ר?|(יי|חא)\d+( .+)?', line):
             h[2] += rows(line)[2]
         elif m := re.fullmatch(r'(אמ|חא) ([^|]+) \| (\S+) \| (.+)', line):
             url = page(m[3])
