@@ -103,6 +103,7 @@ export const diff = ([n, s, t, x, y], where) => {
 };
 // A ruling of our own time, in the words of this site, with the page it rests on. i: its place in the siman, for the address #31-now-2.
 export const YALKUT = 'https://www.yalkut.info/';
+export const CHAZON = 'https://hebrewbooks.org/14336';
 export const POSKIM = {yy: ['ילקוט יוסף', 's', 'פסיקה ספרדית'], ci: ['חזון איש', 'a', 'פסיקה אשכנזית']};
 // fold: a title that opens, where a siman has many of them.
 export const ruling = ([n, s, who, t, x, url, whose], i, fold) => {

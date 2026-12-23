@@ -19,7 +19,7 @@ async function sources(n, r, b, q) {
     return list.map(c => [score(c), c]).sort((a, c) => c[0] - a[0] || a[1].i - c[1].i).filter(([, c]) => len + c.l.length < max && (len += c.l.length)).map(([, c]) => c).sort((a, c) => a.i - c.i).map(c => c.l).join('\n');
   };
   const [mb, kh] = await Promise.all([pick('mb', 22000), pick('kh', 22000)]);
-  return `שולחן ערוך אורח חיים סימן ${heb(n)}, ${info(n).title}\n${cut(text, 40000)}\n\nמשנה ברורה (פוסק אשכנזי):\n${mb}\n\nכף החיים (פוסק ספרדי):\n${kh}${b?.p ? `\n\nפוסקי זמננו, בתמצית של האתר (ילקוט יוסף ספרדי, חזון איש אשכנזי):\n${b.p.map(([s, who, t, x]) => `סעיף ${heb(s)}, ${POSKIM[who][0]}, ${t}: ${x}`).join('\n')}` : ''}`;
+  return `שולחן ערוך אורח חיים סימן ${heb(n)}, ${info(n).title}\n${cut(text, 40000)}\n\nמשנה ברורה (פוסק אשכנזי):\n${mb}\n\nכף החיים (פוסק ספרדי):\n${kh}${b?.p ? `\n\nפוסקי זמננו, בתמצית של האתר (ילקוט יוסף ספרדי, חזון איש אשכנזי):\n${b.p.map(([s, who, t, x]) => `סעיף ${heb(s)}, ${POSKIM[who][0]}, ${t}: ${x}`).join('\n')}` : ''}${b?.c ? `\n\nהיכן חזון איש דן בסימן, לפי המפתח של ספרו (נושאים בלבד, בלי הפסק שלו):\n${b.c.map(([s, t]) => `סימן ${heb(s)} בספר חזון איש: ${t}`).join('\n')}` : ''}`;
 }
 
 export async function ask(el, n, r, b) {

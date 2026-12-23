@@ -177,6 +177,8 @@ mark{background:var(--mark);color:var(--ink);border-radius:2px}
 .from,.out a{display:inline-flex;align-items:center;min-height:44px;font-size:16px}
 .out{margin-top:8px;border-top:1px solid var(--line)}.out a{font-weight:600}
 .out summary{display:flex;align-items:center;min-height:48px;font-weight:600;cursor:pointer}.out li a{font-weight:400}
+.at p,.at li{padding:8px 0;font-size:16px;line-height:1.55;text-wrap:pretty}.at p{padding-bottom:0}
+.none{margin-top:12px}
 .fine{margin-top:16px;color:var(--soft);font-size:15px}
 details.biur summary{min-height:44px;display:flex;align-items:center;font:700 21px "Frank Ruhl Libre",serif;cursor:pointer}
 details.biur h3{margin:16px 0 2px;font-size:19px}

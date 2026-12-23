@@ -8,7 +8,8 @@ In biur/kol/:
     ? question (seif) | the Mechaber's words | the Rema's words | practice today      words quoted exactly
 
 Everything that can be compared with the Shulchan Arukh is compared.
-Rulings of our own time are in biur/poskim.txt, the pages of Yalkut Yosef by siman in biur/yalkut.txt.   python3 -I biur.py [--draft]"""
+Rulings of our own time are in biur/poskim.txt, the pages of Yalkut Yosef by siman in biur/yalkut.txt, the places in the Chazon Ish in biur/chazon.txt.
+    python3 -I biur.py [--draft]"""
 import collections, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +84,19 @@ def poskim():
     return rows, page
 
 
+def chazon():
+    """Where the Chazon Ish deals with each siman, by the index of his book: [his siman, its topic in our words]."""
+    at = {}
+    for line in lines('chazon'):
+        p = line.split(' | ')
+        if len(p) != 3 or not p[1].isdigit() or not 1 <= int(p[1]) <= 156 or len(p[2]) > 90 or re.search(r'  |[a-zA-Z—|]| [.,:?]|\.', p[2]):
+            err(0, 'chazon:', line[:90])
+            continue
+        for n in p[0].split(','):
+            at.setdefault(int(n.strip('+')), []).append([int(p[1]), nice(p[2])])
+    return {n: sorted(x, key=lambda y: y[0]) for n, x in at.items()}
+
+
 def main():
     out, diffs, daily, seen = {}, [], [], collections.Counter()
     for f in sorted(glob.glob(HERE + '/../biur/kol/*.txt')):
@@ -143,8 +157,10 @@ def main():
     now, page = poskim()
     for n, *row in now:
         out[n].setdefault('p', []).append(row)
-    for n, x in page.items():
-        out[n]['y'] = x
+    at = chazon()
+    for k, x in (('y', page), ('c', at)):
+        for n in x:
+            out[n][k] = x[n]
     missing = [n for n in IX if n not in out]
     if missing and '--draft' not in sys.argv:
         err(0, 'missing', missing)
@@ -155,7 +171,7 @@ def main():
     for name, x in (('diffs', diffs), ('daily', daily), ('now', now), ('index', list(IX.values()))):
         open(f'{D}{name}.json', 'w').write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in x) + '\n]\n')
     print({'simanim': len(out), 'missing': len(missing), 'rules': sum(len(r.get('r', [])) for r in out.values()), 'differences': len(diffs), 'questions': len(daily),
-           'rulings': len(now), 'pages': len(page),
+           'rulings': len(now), 'pages': len(page), 'chazon': len(at),
            'letters': sum(len(json.dumps(r, ensure_ascii=False)) for r in out.values()), 'bad': len(bad)})
     sys.exit(bool(bad))
 

@@ -1,5 +1,5 @@
 // A siman of the Shulchan Arukh: explanation, the Mechaber's text, the Rema's cloth over it, and the commentaries beside it.
-import {$, $$, BOOKS, S, YALKUT, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, ruling, set, txt, wide} from './core.js';
+import {$, $$, BOOKS, CHAZON, S, YALKUT, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, ruling, set, txt, wide} from './core.js';
 import {doneButton, memo, own, wire} from './mine.js';
 import {ask} from './ask.js';
 import {listen} from './listen.js';
@@ -39,15 +39,25 @@ function biur(b, n) {
   return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${txt(b.t)}</p>
 ${b.r?.length ? `<ul class="rules">${b.r.map(([t, ...at]) => `<li data-say="${esc(t)}">${txt(t)}${at.map(s => link(n, s)).join('')}</li>`).join('')}</ul>` : ''}
 ${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
-${b.p ? `<h2>פוסקי זמננו</h2>${rulings(b.p, n)}` : ''}${b.y ? pages(b.y, n) : ''}
-<p class="fine">${b.p ? 'פוסקי זמננו מובאים בניסוח שלנו, לפי הדף שבקישור. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+<h2>פוסקי זמננו</h2>${b.p ? rulings(b.p, n) : ''}${(S.who === 'a' ? [places(b.c, n), pages(b.y, n)] : [pages(b.y, n), places(b.c, n)]).join('')}${none(b)}
+<p class="fine">${b.p ? 'פוסקי זמננו מובאים בניסוח שלנו, לפי המקור שבקישור. ' : ''}${b.c ? 'המקומות בספר חזון איש רשומים לפי המפתח שבראשו. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
 }
 // The siman on the site of Yalkut Yosef: its topic, its page, or a list of its pages.
 function pages(Y, n) {
+  if (!Y) return '';
   const to = ([u], t) => `<a href="${YALKUT}${esc(u)}/">${esc(t)}</a>`, [[u, t]] = Y;
   if (Y.length === 1) return `<p class="out">${to(Y[0], t ? `ילקוט יוסף: ${t}` : `${u.split('/').at(-1).replace(/-/g, ' ')} באתר ילקוט יוסף`)}</p>`;
   return `<details class="out"${Y.length < 5 ? ' open' : ''}><summary>סימן ${hebG(n)} באתר ילקוט יוסף: ${Y.length} דפים</summary><ul>${Y.map(y => `<li>${to(y, y[1])}</li>`).join('')}</ul></details>`;
 }
+// Where the Chazon Ish deals with the siman: his own simanim and the topic of each, by the index of his book.
+function places(C, n) {
+  if (!C) return '';
+  const at = ([s, t]) => `<b>סימן ${hebG(s)}:</b> ${esc(t)}`, book = `<a href="${CHAZON}">לספר הסרוק באתר היברובוקס</a>`;
+  if (C.length === 1) return `<div class="out at"><p>חזון איש, ${at(C[0])}</p>${book}</div>`;
+  return `<details class="out at"${C.length < 5 ? ' open' : ''}><summary>סימן ${hebG(n)} בספר חזון איש: ${C.length} מקומות</summary><ul>${C.map(c => `<li>${at(c)}</li>`).join('')}</ul>${book}</details>`;
+}
+// Said openly where one of the two books has nothing on the siman that we know of.
+const none = b => b.y && b.c ? '' : `<p class="soft none">${b.c ? 'באתר ילקוט יוסף לא מצאנו דף על הסימן הזה.' : b.y ? 'במפתח של ספר חזון איש לא מצאנו את הסימן הזה.' : 'לא מצאנו את הסימן הזה באתר ילקוט יוסף, וגם לא במפתח של ספר חזון איש.'}</p>`;
 // By seif; on the same seif the reader's own side comes first. The number of a ruling is its place in the file.
 function rulings(P, n) {
   const mine = {s: 'yy', a: 'ci'}[S.who], many = P.length > 6;
