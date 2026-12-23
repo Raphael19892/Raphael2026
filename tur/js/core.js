@@ -104,10 +104,14 @@ export const diff = ([n, s, t, x, y], where) => {
 // A ruling of our own time, in the words of this site, with the page it rests on. i: its place in the siman, for the address #31-now-2.
 export const YALKUT = 'https://www.yalkut.info/';
 export const POSKIM = {yy: ['ילקוט יוסף', 's', 'פסיקה ספרדית'], ci: ['חזון איש', 'a', 'פסיקה אשכנזית']};
-export const ruling = ([n, s, who, t, x, url, whose], i) => {
-  const say = i ? ' data-say' : '';
-  return `<div class="ruling"${i ? ` id="now-${i}"` : ''}><h3${i ? ` data-say="${esc(t)}"` : ''}><span>${txt(t)}</span> <a class="to" href="#${n}-${s}">${i ? '' : `סימן ${hebG(n)}, `}סעיף ${hebG(s)}</a><button class="cp" aria-label="העתקת הפסק: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button></h3>
-<p${say}><b><i class="side" data-side="${POSKIM[who][1]}"></i>${POSKIM[who][0]}, ${POSKIM[who][2]}</b> <span>${txt(x)}</span></p><a class="from" href="${esc(url)}">${who === 'yy' ? 'לדף הזה באתר ילקוט יוסף' : `המקור שלנו: ${esc(whose)}`}</a></div>`;
+// fold: a title that opens, where a siman has many of them.
+export const ruling = ([n, s, who, t, x, url, whose], i, fold) => {
+  const h = `<h3${i ? ` data-say="${esc(t)}"` : ''}><span>${txt(t)}</span>`, to = `<a class="to" href="#${n}-${s}">${i ? '' : `סימן ${hebG(n)}, `}סעיף ${hebG(s)}</a>`;
+  const cp = `<button class="cp" aria-label="העתקת הפסק: ${esc(t)}" title="העתקה עם המקור">${icon('share')}</button>`;
+  const p = `<p${i ? ' data-say' : ''}><b><i class="side" data-side="${POSKIM[who][1]}"></i>${POSKIM[who][0]}, ${POSKIM[who][2]}</b> <span>${txt(x)}</span></p><a class="from" href="${esc(url)}">${who === 'yy' ? 'לדף הזה באתר ילקוט יוסף' : `המקור שלנו: ${esc(whose)}`}</a>`;
+  return fold ? `<details class="ruling fold" id="now-${i}"><summary>${h}</h3><small>סעיף ${hebG(s)}</small></summary><div>${p}${to}${cp}</div></details>`
+    : `<div class="ruling"${i ? ` id="now-${i}"` : ''}>${h} ${to}${cp}</h3>
+${p}</div>`;
 };
 // Copies a difference or a ruling, with its place in the Shulchan Arukh and the page it rests on.
 export function copyDiff(b) {

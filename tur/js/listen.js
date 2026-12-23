@@ -36,7 +36,7 @@ export async function listen(el) {
   b.hidden = false;
   b.onclick = async () => {
     if (voice.active()) { hush(); return; }
-    lines = $$('[data-say]', el);
+    lines = $$('[data-say]', el).filter(e => !e.closest('.fold:not([open])'));
     const text = e => SAY.reduce((s, [a, c]) => s.replace(a, c), e.dataset.say || e.textContent);
     try {
       await voice.speak(lines.map((e, i) => ({text: text(e), id: String(i), gapBeforeMs: 250})), {language: 'he'});

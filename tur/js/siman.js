@@ -50,8 +50,8 @@ function pages(Y, n) {
 }
 // By seif; on the same seif the reader's own side comes first. The number of a ruling is its place in the file.
 function rulings(P, n) {
-  const mine = {s: 'yy', a: 'ci'}[S.who];
-  return P.map((p, i) => [p, i + 1]).sort(([p], [q]) => p[0] - q[0] || (q[1] === mine) - (p[1] === mine)).map(([p, i]) => ruling([n, ...p], i)).join('');
+  const mine = {s: 'yy', a: 'ci'}[S.who], many = P.length > 6;
+  return P.map((p, i) => [p, i + 1]).sort(([p], [q]) => p[0] - q[0] || (q[1] === mine) - (p[1] === mine)).map(([p, i]) => ruling([n, ...p], i, many)).join('');
 }
 // A seif as text to paste elsewhere: the Mechaber, the Rema's glosses, the source.
 function plain(segs, n, s) {
@@ -82,7 +82,7 @@ ${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul
   cloth(el, at);
   const now = book === 'now', t = $(now ? '#now-' + i : '#s-' + at, el);
   panel = notes(el, n, r, at, now ? '' : book, now ? 0 : i);
-  if (t) { t.classList.add('on'); t.scrollIntoView({block: 'start'}); } else scrollTo(0, 0);
+  if (t) { if (now) t.open = true; t.classList.add('on'); t.scrollIntoView({block: 'start'}); } else scrollTo(0, 0);
   panel.hold();
 }
 

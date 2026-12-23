@@ -260,6 +260,8 @@ const T = {
     ok('stops', await until(p, () => !document.querySelector('.saying') && document.querySelector('#hear').textContent === 'להקשיב') && await p.evaluate(() => calls.stop) === 1);
     await p.click('#hear'); await until(p, () => document.querySelector('.saying')); await go(p, '32');
     ok('stops on leaving', await p.evaluate(() => calls.stop) === 2);
+    await go(p, '451'); await p.waitForSelector('#hear:not([hidden])'); await p.click('#now-2 summary'); const before = await p.evaluate(() => calls.said.length); await p.click('#hear');
+    ok('of many answers, only the open ones', await until(p, n => calls.said.length > n, before) && await p.evaluate(() => { const t = calls.said.at(-1)[0].map(l => l.text); return t.includes('הכשרת מיקרוגל לפסח') && !t.includes('הכשרת תנור אפייה לפסח'); }));
   },
   async 'choosing a siman'() {
     const p = await open('31'), names = () => p.$$eval('#pick li b', a => a.map(e => e.textContent));
@@ -397,7 +399,14 @@ const T = {
     await go(s, 'find'); await s.fill('#fq', 'במבה'); await s.press('#fq', 'Enter');
     await s.waitForSelector('.hits[data-b=now] li a'); await s.click('.hits[data-b=now] li a'); await ready(s, '203-now-1');
     ok('found by search, and marked', await text(s, '#now-1 mark') === 'במבה', await s.evaluate(() => location.hash));
-    await go(s, '451-now-10'); ok('the tenth of a siman too', await s.$eval('#now-10', e => e.classList.contains('on')));
+    await go(s, '451-now-10'); ok('the tenth of a siman too, opened', await s.$eval('#now-10', e => e.classList.contains('on') && e.open && e.querySelector('p').offsetHeight > 0));
+    const shutNow = () => s.$$eval('.ruling', a => a.filter(e => e.matches('details:not([open])')).length), many = all.filter(r => r[0] === 451).length;
+    ok('where there are many, the others are titles', many > 6 && await shutNow() === many - 1 && await s.$$eval('.fold>summary', a => a.every(e => e.offsetHeight >= 44)), await shutNow());
+    await s.click('#now-2 summary');
+    ok('that open', await shutNow() === many - 2 && await s.$eval('#now-2 .from', a => a.offsetHeight >= 44 && a.href.startsWith('https://www.yalkut.info/')) && await s.$eval('#now-2 .to', a => /^#451-/.test(a.hash)));
+    await s.click('#now-2 .cp'); await s.waitForTimeout(100);
+    ok('and are copied like the rest', /^הכשרת מיקרוגל לפסח\nילקוט יוסף, פסיקה ספרדית: /.test(await s.evaluate(() => navigator.clipboard.readText())));
+    await go(s, '338'); ok('a few are open to see', !await s.$('.fold') && !!await s.$('#now-2 p'));
     const h = await open('home'), links = await h.$$eval('#modern .links a', a => a.map(e => e.hash));
     ok('four on the first page', links.length === 4 && new Set(links).size === 4 && links.every(x => /^#\d+-now-\d+$/.test(x)), links);
     await h.click('#modern .links a'); ok('and they open', await until(h, () => document.querySelector('.ruling.on')));
