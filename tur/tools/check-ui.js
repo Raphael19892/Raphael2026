@@ -367,9 +367,13 @@ const T = {
     const order = await who(p), all = await p.evaluate(async () => (await fetch('data/now.json')).json());
     ok('on the page of the siman, the reader\'s side first', order.join() === 'now-2 חזון איש, פסיקה אשכנזית,now-1 ילקוט יוסף, פסיקה ספרדית', order);
     ok('each with its page', (await p.$$eval('.ruling .from', a => a.map(e => e.href))).every(h => /^https:\/\/www\.(yalkut\.info|etzion\.org\.il)\//.test(h)));
-    ok('a way to the whole siman in Yalkut Yosef', /סימן שי״ד באתר ילקוט יוסף/.test(await text(p, '.out')) && /yalkut\.info\/2014/.test(await p.$eval('.out a', e => e.href)));
+    const out = q => q.$$eval('.out a', a => a.map(e => decodeURI(e.href)));
+    ok('one page of Yalkut Yosef on the siman', await text(p, '.out') === 'ילקוט יוסף: איסור בנין וסתירה בשבת' && (await out(p)).join() === 'https://www.yalkut.info/2014/04/09/סימן-שיד-איסור-בנין-וסתירה-בשבת/', await out(p));
     ok('read aloud with the rest', await p.$$eval('.ruling [data-say]', a => a.length) === 4);
-    await go(p, '313'); ok('or to its subject', /הלכות שבת באתר ילקוט יוסף/.test(await text(p, '.out')));
+    await go(p, '313'); ok('or to its subject', await text(p, '.out') === 'הלכות שבת באתר ילקוט יוסף' && (await out(p)).join() === 'https://www.yalkut.info/category/הלכות-שבת/', await out(p));
+    await go(p, '158'); ok('a few pages are open to see', await p.$eval('.out', e => e.open) && /סימן קנ״ח באתר ילקוט יוסף: 2 דפים/.test(await text(p, '.out summary')) && (await out(p)).length === 2);
+    await go(p, '318'); const shut = !await p.$eval('.out', e => e.open); await p.click('.out summary');
+    ok('many are folded until asked for', shut && await p.$eval('.out li a', e => e.offsetHeight >= 44) && (await out(p)).length > 9 && new Set(await out(p)).size === (await out(p)).length, (await out(p)).length);
     await go(p, '380'); ok('nothing where there is nothing', !await p.$('.out,.ruling'));
     const s = await open('314', {keep: {who: 's'}}); ok('Sephardim: the other way round', /^now-1 ילקוט יוסף/.test((await who(s))[0]));
     await go(s, '314-now-2');

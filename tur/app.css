@@ -59,7 +59,7 @@ mark{background:var(--mark);color:var(--ink);border-radius:2px}
 #bar .brand{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);text-decoration:none;font:700 21px/1 "Frank Ruhl Libre",serif}
 #bar .brand svg{width:34px;height:30px}
 #open{min-height:44px;padding:4px 14px;border:1px solid var(--line);border-radius:4px;background:var(--linen);font:700 18px/1.2 "Frank Ruhl Libre",serif;max-width:100%}
-#open::after{content:"";display:inline-block;width:7px;height:7px;margin-inline-start:10px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg) translate(-2px,-2px)}
+#open::after,:is(.out,.open,.biur)>summary::after{content:"";flex:none;display:inline-block;width:7px;height:7px;margin-inline-start:10px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg) translate(-2px,-2px)}
 #who{margin-inline-start:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;font-weight:600}
 #who i,.side{display:inline-block;width:14px;height:14px;border-radius:2px;background:linear-gradient(to left,var(--sef) 50%,var(--ash) 50%)}
 [data-side=s]{--c:var(--sef)}[data-side=a]{--c:var(--ash)}
@@ -173,9 +173,11 @@ mark{background:var(--mark);color:var(--ink);border-radius:2px}
 .ruling.on{box-shadow:0 0 0 8px light-dark(#fff3cd,#3c3413);background:light-dark(#fff3cd,#3c3413)}
 .from,.out a{display:inline-flex;align-items:center;min-height:44px;font-size:16px}
 .out{margin-top:8px;border-top:1px solid var(--line)}.out a{font-weight:600}
+.out summary{display:flex;align-items:center;min-height:48px;font-weight:600;cursor:pointer}.out li a{font-weight:400}
 .fine{margin-top:16px;color:var(--soft);font-size:15px}
 details.biur summary{min-height:44px;display:flex;align-items:center;font:700 21px "Frank Ruhl Libre",serif;cursor:pointer}
 details.biur h3{margin:16px 0 2px;font-size:19px}
+:is(.out,.open,.biur)[open]>summary::after{transform:rotate(-135deg) translate(-3px,-2px)}
 .lessons{margin-top:26px}
 .lessons a{display:block;padding:12px 0;border-top:1px solid var(--line);text-decoration:none;font-weight:600}
 .lessons a span{display:block;color:var(--soft);font-weight:400;font-size:15px}

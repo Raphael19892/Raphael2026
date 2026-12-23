@@ -1,5 +1,5 @@
 // A siman of the Shulchan Arukh: explanation, the Mechaber's text, the Rema's cloth over it, and the commentaries beside it.
-import {$, $$, BOOKS, S, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, ruling, set, txt, wide} from './core.js';
+import {$, $$, BOOKS, S, YALKUT, calm, copy, copyDiff, diff, esc, getJ, heb, hebG, icon, info, order, paras, place, rec, ruling, set, txt, wide} from './core.js';
 import {doneButton, memo, own, wire} from './mine.js';
 import {ask} from './ask.js';
 import {listen} from './listen.js';
@@ -39,8 +39,14 @@ function biur(b, n) {
   return `<section class="biur" aria-labelledby="biur-h"><div class="hh"><h2 id="biur-h">ביאור הסימן</h2><button class="btn" id="hear" aria-pressed="false" hidden>${icon('ear')}<span>להקשיב</span></button></div><p class="sum" data-say>${txt(b.t)}</p>
 ${b.r?.length ? `<ul class="rules">${b.r.map(([t, ...at]) => `<li data-say="${esc(t)}">${txt(t)}${at.map(s => link(n, s)).join('')}</li>`).join('')}</ul>` : ''}
 ${b.d?.length ? `<h2>ספרדים ואשכנזים</h2>${b.d.map(([t, s, x, y]) => diff([n, s, t, x, y])).join('')}` : ''}
-${b.p ? `<h2>פוסקי זמננו</h2>${rulings(b.p, n)}` : ''}${b.y ? `<p class="out"><a href="${esc(b.y[0])}">${b.y[1] ? `סימן ${hebG(n)}` : esc(b.y[0].split('/').at(-2).replace(/-/g, ' '))} באתר ילקוט יוסף</a></p>` : ''}
+${b.p ? `<h2>פוסקי זמננו</h2>${rulings(b.p, n)}` : ''}${b.y ? pages(b.y, n) : ''}
 <p class="fine">${b.p ? 'פוסקי זמננו מובאים בניסוח שלנו, לפי הדף שבקישור. ' : ''}הביאור נכתב בידי בינה מלאכותית (Claude) מתוך לשון השולחן ערוך והרמ״א. הוא עזר ללימוד ואינו פסק הלכה; למעשה שואלים רב.</p></section>`;
+}
+// The siman on the site of Yalkut Yosef: its topic, its page, or a list of its pages.
+function pages(Y, n) {
+  const to = ([u], t) => `<a href="${YALKUT}${esc(u)}/">${esc(t)}</a>`, [[u, t]] = Y;
+  if (Y.length === 1) return `<p class="out">${to(Y[0], t ? `ילקוט יוסף: ${t}` : `${u.split('/').at(-1).replace(/-/g, ' ')} באתר ילקוט יוסף`)}</p>`;
+  return `<details class="out"${Y.length < 5 ? ' open' : ''}><summary>סימן ${hebG(n)} באתר ילקוט יוסף: ${Y.length} דפים</summary><ul>${Y.map(y => `<li>${to(y, y[1])}</li>`).join('')}</ul></details>`;
 }
 // By seif; on the same seif the reader's own side comes first. The number of a ruling is its place in the file.
 function rulings(P, n) {

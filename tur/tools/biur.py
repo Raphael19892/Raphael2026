@@ -56,7 +56,7 @@ def lines(name):
 
 
 def poskim():
-    """Rulings of our own time: [siman, seif, book, title, text, page, whose page], and the page of Yalkut Yosef for each siman, its own or its topic's."""
+    """Rulings of our own time: [siman, seif, book, title, text, page, whose page], and the pages of Yalkut Yosef for each siman, its own or its topic's: [address on the site, name of the page]."""
     site, rows, page = 'https://www.yalkut.info/', [], {}
     for line in lines('poskim'):
         at, who, url, *more = line.split(' | ')
@@ -72,10 +72,14 @@ def poskim():
                 err(n, 'text:', len(t), t[:80])
         rows.append([n, s, {'יי': 'yy', 'חא': 'ci'}[who], title, text, url, whose])
     for line in lines('yalkut'):
-        at, path = line.split(' ')
-        a, _, b = at.partition('-')
-        for n in range(int(a), int(b or a) + 1):
-            page[n] = [f'{site}{path}/', int(not b)]
+        at, path, *name = line.split(' | ')
+        for part in at.split(','):
+            a, _, b = part.partition('-')
+            for n in range(int(a), int(b or a) + 1):
+                if name:  # a page of its own; until one comes, the siman has the page of its topic
+                    page[n] = [x for x in page.get(n, []) if x[1]] + [[path, nice(name[0])]]
+                elif n not in page:
+                    page[n] = [[path, '']]
     return rows, page
 
 

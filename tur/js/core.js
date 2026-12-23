@@ -102,6 +102,7 @@ export const diff = ([n, s, t, x, y], where) => {
 <p data-side="s"${say}><b>ספרדים</b> <span>${txt(x)}</span></p><p data-side="a"${say}><b>אשכנזים</b> <span>${txt(y)}</span></p></div>`;
 };
 // A ruling of our own time, in the words of this site, with the page it rests on. i: its place in the siman, for the address #31-now-2.
+export const YALKUT = 'https://www.yalkut.info/';
 export const POSKIM = {yy: ['ילקוט יוסף', 's', 'פסיקה ספרדית'], ci: ['חזון איש', 'a', 'פסיקה אשכנזית']};
 export const ruling = ([n, s, who, t, x, url, whose], i) => {
   const say = i ? ' data-say' : '';
