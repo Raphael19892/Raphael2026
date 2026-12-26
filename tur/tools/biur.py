@@ -156,7 +156,7 @@ def psak(out, rulings):
         return t
 
     def page(at):
-        return f'https://ph.yhb.org.il/{at}/' if re.fullmatch(r'(plus/)?\d\d-\d\d-\d\d', at) else at
+        return f'https://ph.yhb.org.il/{at}/' if re.fullmatch(r'(plus/)?\d\d-\d\d-\d\d(-\d\d)?', at) else at
 
     def rows(line):
         """The rows that a rule, a difference or a ruling of the siman gives, with its seif and its title"""
