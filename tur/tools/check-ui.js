@@ -311,7 +311,7 @@ const T = {
     ok('one for many', await at('תרופה ביום טוב', now('תרופות ביום טוב'))); ok('many for one', await at('מעוברות ביום כיפור', now('מעוברת ביום הכיפורים')));
     ok('the words of today', await at('יולדת כיפור', now('יולדת ביום הכיפורים')) && await at('פלאפון בבית הכנסת', now('טלפון בבית הכנסת')) && await at('אישה לולב', now('נשים וברכה על הלולב')));
     ok('and an answer that has another form of the word', await at('גוי מדליק אור', now('גוי שהדליק אור')) && await at('זבל', now('פח אשפה ליד מי שמברך')) && await at('צעצוע', now('לגו, בובות וצעצועים בשבת')));
-    const part = await count('ברכה על פיצה'); ok('when no place has all the words, the nearest', /בלי ״ברכה״/.test(part) && await until(p, () => /פיצה/.test(document.querySelector('.hits mark')?.textContent)), part);
+    const part = await count('קידוש על פיצה'); ok('when no place has all the words, the nearest', /בלי ״קידוש״/.test(part) && await until(p, () => /פיצה/.test(document.querySelector('.hits mark')?.textContent)), part);
     await count('קמיצה'); await p.click('.chips [data-b=sa]');
     ok('small glosses are searched', await until(p, () => [...document.querySelectorAll('.hits a')].some(a => a.hash === '#179-6')));
     await count('חטוטרת'); await p.click('.chips [data-b=mb]'); await p.waitForSelector('.hits[data-b=mb] li a');
@@ -324,7 +324,7 @@ const T = {
     const s = await open('find', {keep: {who: 's'}}); await s.fill('#fq', 'תענית חלום'); await s.keyboard.press('Enter'); await s.click('.chips [data-b=rm]'); await s.waitForSelector('.hits[data-b=rm] li a'); await s.click('.hits a'); await s.waitForSelector('.seif.on');
     ok('Sephardim see what they found in the Rema', await s.$eval('.seif.on mark', e => e.getClientRects().length > 0), await s.evaluate(() => location.hash));
     for (const [q, re] of [['ל״א', /סימן|תפילין בשבת/], ['זזזזז', /לא נמצא/]]) { await p.fill('#fq', q); await p.keyboard.press('Enter'); ok('for ' + q, await until(p, r => new RegExp(r).test(document.querySelector('.res').textContent), re.source)); }
-    p.quiet = true; await p.route('**/data/find/*', r => r.abort()); await p.fill('#fq', 'סוכה'); await p.keyboard.press('Enter');
+    p.quiet = true; await p.route('**/data/find/*', r => r.abort()); await p.reload(); await p.waitForSelector('#fq'); await p.fill('#fq', 'סוכה'); await p.keyboard.press('Enter');
     ok('failure is told', await until(p, () => /לא נטען/.test(document.querySelector('.res').textContent)));
     await p.unroute('**/data/find/*'); await p.click('.res .btn');
     ok('and tried again', await until(p, () => document.querySelectorAll('.hits li').length > 3));

@@ -25,7 +25,7 @@ const listing = ({file, lead, card, text, none, more, books, prep}) => ({load: a
     const out = $('.all', el), sel = $('#topic', el), sides = $('#apart', el), box = $('input', el);
     let most;
     const draw = () => {
-      const w = clean(words).split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || (!by || has(d, by)) && (!apart || d[4]?.includes(apart))) && w.every(x => clean(text(d) + ' ' + info(d[0]).title).includes(x)));
+      const w = clean(words).split(/\s+/).filter(Boolean), L = D.filter(d => (!topic || info(d[0]).topic === topic) && (!books || (!by || has(d, by)) && (!apart || d[4]?.includes(apart))) && w.every(x => at(x).test(clean(text(d) + ' ' + info(d[0]).title))));
       let last = '';
       out.innerHTML = L.slice(0, most).map(d => (info(d[0]).topic !== last ? `<h2>${esc(last = info(d[0]).topic)}</h2>` : '') + card(d)).join('')
         + (L.length > most ? `<button class="btn">${more} (${L.length - most})</button>` : L.length ? '' : `<p>${none} נסו מילה אחרת או נושא אחר.</p>`);
@@ -44,6 +44,8 @@ const listing = ({file, lead, card, text, none, more, books, prep}) => ({load: a
 }});
 const list = listing({file: 'data/diffs.json', card: d => diff(d, true), text: d => d.slice(2).join(' '), more: 'עוד הבדלים', none: 'אין הבדל כזה ברשימה.',
   lead: D => `${D.length} מקומות שבהם הרמ״א נוהג אחרת מן המחבר. בכל אחד מהם יש קישור למקור.`});
+// a word is looked for at the start of a word, after its prefix letters: פיצה is not in קפיצה
+const at = x => new RegExp('(^|[^א-ת])[והבכלמש]{0,3}' + x.replace(/[^א-ת0-9a-z]/gi, '\\$&'), 'i');
 const has = (d, k) => d[3].split(' ').includes(k);
 // Every halacha of every siman: a title with the names of the poskim. What they rule is loaded when it is opened.
 const now = listing({file: 'data/now.json', books: true, more: 'עוד הלכות', none: 'אין הלכה כזאת ברשימה.', text: d => `${d[2]} ${names(d[3].split(' '))}`,
