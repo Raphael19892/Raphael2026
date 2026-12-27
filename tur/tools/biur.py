@@ -252,8 +252,21 @@ def psak(out, rulings):
         for i, (s, who, t, x, url, whose) in enumerate(rulings.get(n, []), 1):
             if f'p{i}' not in used[n]:
                 got[n].append([s, t, [[who, x, url, whose]], '', ''])
+    split = 0
     for n, H in got.items():
         for h in H:
+            for r in [r for r in h[2] if r[0] in ('sa', 'rm') and len(r) == 2]:  # 'the Shulchan Arukh says. Kaf HaChaim: he says' is two rows, unless he has a row of his own there
+                first, *more = re.split(r'(?<=[.?!]) (?=(?:כף החיים|ה?משנה ברורה|ערוך השולחן|בן איש חי|הרמ״א)(?:: | (?:בשם|מביא|כותב|מוסיף) ))', r[1])
+                r[1] = first
+                for t in more:
+                    k = {'כ': 'kh', 'ע': 'ah', 'ב': 'bi'}.get(t[0]) or ('rm' if t.startswith('הרמ״א') else 'mb')
+                    if any(x[0] == k for x in h[2]) or re.match(r'[^:]+: (ו|או |אבל |כך |גם |רק |אחרי |לפני |כי |אם הם |אפילו |חוץ |ברצועה )|[^:]+: \S+( \S+)?$', t):  # nor words that lean on the sentence before them
+                        r[1] += ' ' + t
+                    else:
+                        h[2].append([k, re.sub('^(כף החיים|ה?משנה ברורה|ערוך השולחן|בן איש חי|הרמ״א):? ', '', t)])
+                        split += 1
+                        if '--split' in sys.argv:
+                            print('split', n, h[1], '|', first[:60], '|', k, t)
             h[2].sort(key=lambda r: RANK[r[0]])
             side = [sum(1 for r in h[2] if next(w[2] for w in WHO.values() if w[1] == r[0]) == x) for x in 'sa']
             if not h[2] or h[3] and side[0] < 2 or h[4] and side[1] < 2:
@@ -265,7 +278,7 @@ def psak(out, rulings):
                     del r[3:]
         H.sort(key=lambda h: h[0])
     print({'halachot': sum(map(len, got.values())), 'written by hand': hand, 'simanim by hand': sum(1 for n in got if any(len(h[2]) > 2 or h[3] or h[4] for h in got[n])),
-           'rows': dict(collections.Counter(r[0] for H in got.values() for h in H for r in h[2])), 'differences among one side': sum(bool(h[3]) + bool(h[4]) for H in got.values() for h in H), **({'to look at': doubt} if doubt else {})})
+           'rows': dict(collections.Counter(r[0] for H in got.values() for h in H for r in h[2])), 'split': split, 'differences among one side': sum(bool(h[3]) + bool(h[4]) for H in got.values() for h in H), **({'to look at': doubt} if doubt else {})})
     return got
 
 
