@@ -158,6 +158,11 @@ def psak(out, rulings):
     def page(at):
         return f'https://ph.yhb.org.il/{at}/' if re.fullmatch(r'(plus/)?\d\d-\d\d-\d\d(-\d\d)?', at) else at
 
+    def own_words(k, t):
+        """A side of a rule or a difference that opens with a later posek stands under that posek, not under the Shulchan Arukh"""
+        m = re.match('(כף החיים|ה?משנה ברורה|ערוך השולחן|בן איש חי)(?:[:,] | (?=[^ו]))', t)
+        return [{'כ': 'kh', 'ה': 'mb', 'מ': 'mb', 'ע': 'ah', 'ב': 'bi'}[t[0]], t[m.end():]] if m else [k, t]
+
     def rows(line):
         """The rows that a rule, a difference or a ruling of the siman gives, with its seif and its title"""
         m = re.fullmatch(r'(·|÷|יי|חא)(\d+)(ר?)(?: (.+))?', line)
@@ -173,10 +178,10 @@ def psak(out, rulings):
                 own, his = (len(stems(x[0]) & stems(' '.join(t for s in x[1:] for k, t in SA[n]['s'][s - 1] if (k == 1) == w))) for w in (False, True))
                 if his > own:
                     print('? by the Rema?', n, line, '|', x[0][:90], f'| {own}:{his}')
-            return x[1], '', [['rm', x[0][rema.end():] if rema else x[0]] if rema or m[3] else ['sa', x[0]]]
+            return x[1], '', [own_words('rm', x[0][rema.end():]) if rema else own_words('rm' if m[3] else 'sa', x[0])]
         used[n].add(('d' if kind == '÷' else 'p') + m[2])
         if kind == '÷':
-            return x[1], x[0], [['sa', re.sub('^המחבר: ', '', x[2])], ['rm', re.sub('^הרמ״א: ', '', x[3])]]
+            return x[1], x[0], [own_words('sa', re.sub('^המחבר: ', '', x[2])), own_words('rm', re.sub('^הרמ״א: ', '', x[3]))]
         return x[0], x[2], [[x[1], text(more) if more else x[3], x[4], x[5]]]
 
     for no, line in enumerate(open(PART or f'{HERE}/../biur/psak.txt'), 1):
@@ -243,7 +248,7 @@ def psak(out, rulings):
     for n in out:
         for i, (t, s, x, y) in enumerate(out[n].get('d', []), 1):
             if f'd{i}' not in used[n]:
-                got[n].append([s, t, [['sa', re.sub('^המחבר: ', '', x)], ['rm', re.sub('^הרמ״א: ', '', y)]], '', ''])
+                got[n].append([s, t, [own_words('sa', re.sub('^המחבר: ', '', x)), own_words('rm', re.sub('^הרמ״א: ', '', y))], '', ''])
         for i, (s, who, t, x, url, whose) in enumerate(rulings.get(n, []), 1):
             if f'p{i}' not in used[n]:
                 got[n].append([s, t, [[who, x, url, whose]], '', ''])
