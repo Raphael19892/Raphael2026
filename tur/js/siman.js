@@ -4,6 +4,7 @@ import {doneButton, memo, own, wire} from './mine.js';
 import {ask} from './ask.js';
 import {listen} from './listen.js';
 
+const SERIES = 'https://www.youtube.com/playlist?list=PLAmY7g8o25q7TyHQpKS_GbE6b9Ea9mnL_';
 // Everything above the text, the same in the three ways of reading a siman.
 export function head(n, tab, seifim, tools = '') {
   const x = info(n), tabs = [['sa', 'שולחן ערוך'], ['tur', 'טור ובית יוסף'], ['daf', 'צורת הדף']];
@@ -96,7 +97,7 @@ export async function siman(el, n, {at = 0, book = '', i = 0} = {}) {
   el.innerHTML = `<article class="wrap1">${head(n, 'sa', r.s.length, own(n))}${memo(n)}
 ${biur(b, n)}${hasRema ? `<div class="over"><button class="btn" id="lift" aria-pressed="false">להרים את המפה</button></div>` : ''}<div class="seifim" id="text">${r.s.map((s, i) => seif(s, i + 1, n, r.k)).join('')}</div>
 <section id="ask"></section>
-${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul>${L.map(([i, t, w]) => `<li><a href="https://www.youtube.com/watch?v=${encodeURIComponent(i)}">${esc(t)}<span>${esc(w)}</span></a></li>`).join('')}</ul></section>` : ''}
+${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul>${L.map(([i, t, w]) => `<li><a href="https://www.youtube.com/watch?v=${encodeURIComponent(i)}">${esc(t)}<span>${esc(w)}</span></a></li>`).join('')}</ul>${L.some(x => x[2] === 'הרב אוריה יגל') ? `<p class="acts"><a class="btn" href="${SERIES}">כל סדרת השיעורים של הרב אוריה יגל</a></p>` : ''}</section>` : ''}
 <div class="end">${doneButton(n)}</div>${foot(n)}</article>
 <dialog id="notes" aria-labelledby="notes-h"><div class="nh"><button data-go="-1" aria-label="הסעיף הקודם">${icon('prev')}</button><h2 id="notes-h" tabindex="-1"></h2><button data-go="1" aria-label="הסעיף הבא">${icon('next')}</button><button class="x2" aria-label="סגירה">${icon('x')}</button></div><div class="books" role="tablist" aria-label="המפרשים"></div><div class="nb" role="tabpanel" tabindex="0"></div></dialog>`;
   wire(el, n);

@@ -181,6 +181,14 @@ const T = {
     await go(p, '5'); await p.click('#star'); const both = await ls(p, 'shulchan-mine');
     ok('and nothing is lost between them', both[5].star === 1 && !!both[6].done, JSON.stringify(both));
   },
+  async 'lessons on the siman'() {
+    for (const [n, k] of [[60, 5], [113, 4], [476, 1]]) {
+      const p = await open(String(n)), t = await p.$$eval('.lessons li a', a => a.map(e => e.href));
+      ok('lessons of ' + n, t.length === k && t.every(h => /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(h)));
+      ok('and the whole series, ' + n, /list=PLAmY7g8o25q7/.test(await p.$eval('.lessons .acts a', a => a.href))); await p.context().close();
+    }
+    const p = await open('9'); ok('another teacher, no series', await p.$$eval('.lessons li', a => a.length) === 1 && !await p.$('.lessons .acts'));
+  },
   async 'the guide'() {
     const p = await open('home', {keep: {who: 'b'}}), lift = () => p.$eval('.guide .cloth', d => d.open);
     await p.click('#next a[href="#guide"]'); await ready(p, 'guide');
