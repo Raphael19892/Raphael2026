@@ -66,7 +66,7 @@ const ls = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}')
 
 const T = {
   async 'every screen opens and fits'() {
-    const V = ['home', 'diffs', 'diffs-now', 'diffs-who', 'diffs-map', 'diffs-quiz', 'find', 'bic', 'bic-3-7', 'about', '1', '31-tur', '31-daf', '31-2-mb-7', '31-by-4', '314-now-2', '695', '551', '697-daf'];
+    const V = ['home', 'diffs', 'diffs-now', 'diffs-who', 'diffs-map', 'diffs-quiz', 'find', 'bic', 'bic-3-7', 'guide', 'about', '1', '31-tur', '31-daf', '31-2-mb-7', '31-by-4', '314-now-2', '695', '551', '697-daf'];
     await Promise.all([360, 700, 1060, 1440].map(async w => {
       const p = await open('home', {w, h: 860});
       for (const v of V) {
@@ -180,6 +180,18 @@ const T = {
     await q.click('#done'); ok('another tab follows', await until(p, () => document.querySelector('#done').getAttribute('aria-pressed') === 'true'));
     await go(p, '5'); await p.click('#star'); const both = await ls(p, 'shulchan-mine');
     ok('and nothing is lost between them', both[5].star === 1 && !!both[6].done, JSON.stringify(both));
+  },
+  async 'the guide'() {
+    const p = await open('home', {keep: {who: 'b'}}), lift = () => p.$eval('.guide .cloth', d => d.open);
+    await p.click('#next a[href="#guide"]'); await ready(p, 'guide');
+    ok('from the first page', await text(p, 'h1') === 'מדריך לאתר');
+    const was = await lift(); await p.click('#lift'); ok('the cloth lifts on the spot', was && !await lift());
+    await p.click('.try summary'); ok('and the poskim open side against side', await p.$$eval('.try .bd', a => a.length) === 2 && /חול המועד/.test(await text(p, '.try h3')));
+    await p.click('#mine'); await p.check('[name=who][value=s]'); await p.click('#set .btn.main');
+    ok('the custom is chosen from it', await until(p, () => /ספרדים/.test(document.querySelector('#who').textContent) && document.querySelector('.guide .cloth')?.open === false));
+    const to = await p.$$eval('.guide :is(.links,.acts) a[href^="#"]', a => [...new Set(a.map(e => e.getAttribute('href').slice(1)))]);
+    for (const h of to) { const q = await open('guide'); await q.click(`.guide a[href="#${h}"]`); await until(q, () => !document.querySelector('.guide')); ok('leads somewhere: ' + h, !!await q.$('#view h1') && await text(q, '#msg') === ''); await q.context().close(); }
+    await go(p, 'guide'); await p.click('.guide a[href^="#find-"]'); ok('an example searches at once', await until(p, () => document.querySelectorAll('.hits li').length > 3) && await p.inputValue('#fq') === 'מיקרוגל');
   },
   async 'learning pace'() {
     const day = n => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 - n * 864e5).toISOString().slice(0, 10), M = {};

@@ -16,7 +16,7 @@ ${modern.length ? `<section id="modern"><h2>שאלות של היום</h2><p>מה
 ${sea ? `<section><h2>${esc(sea.what)}</h2><p>היום ${esc(hebText())}. ${sea.a === sea.b ? `סימן ${hebG(sea.a)}` : `סימנים ${hebG(sea.a)} עד ${hebG(sea.b)}`} הם מעניין הזמן.</p><ul class="links">${IX.slice(sea.a - 1, Math.min(sea.b, sea.a + 3)).map(row).join('')}</ul>${sea.b > sea.a + 3 ? `<details class="open"><summary>עוד ${sea.b - sea.a - 3} סימנים</summary><ul class="links">${IX.slice(sea.a + 3, sea.b).map(row).join('')}</ul></details>` : ''}</section>` : ''}
 ${week ? `<section><h2>בן איש חי, פרשת ${esc(week.name)}</h2><p>ההלכות שלימד רבי יוסף חיים בבגדאד בשבת הזאת.</p><ul class="links">${week.units.map(x => `<li><a href="#bic-${x.u}"><b>${x.y === 1 ? 'שנה ראשונה' : 'שנה שנייה'}</b><span>${esc(x.t.join(', ') || `${x.c} הלכות`)}</span></a></li>`).join('')}</ul></section>` : ''}
 <section id="kept"></section></div>
-<footer class="wrap1"><a href="#about">על האתר, המקורות והרישיונות</a></footer>`;
+<footer class="wrap1"><a href="#guide">מדריך לאתר</a><a href="#about">על האתר, המקורות והרישיונות</a></footer>`;
   const own = () => { next($('#next', el)); kept($('#kept', el)); };
   watch(own);
   own();
@@ -56,7 +56,7 @@ function hero(d) {
 function next(el) {
   const done = learned(), n = S.last || 1, after = done.length ? IX.find(x => x.n >= Math.max(...done.map(d => d.n)) && !mine(x.n).done) : null;
   el.innerHTML = `<h2>${done.length || S.last ? 'להמשיך ללמוד' : 'להתחיל ללמוד'}</h2><ul class="links">${row(info(n))}${after && after.n !== n ? row(after) : ''}</ul>
-<p class="prog"><i style="inline-size:${done.length / 6.97}%"></i></p><p class="soft">${done.length ? pace(done) : 'בסוף כל סימן אפשר לסמן שלמדתם אותו, והספירה תופיע כאן.'}</p>`;
+<p class="prog"><i style="inline-size:${done.length / 6.97}%"></i></p><p class="soft">${done.length ? pace(done) : 'בסוף כל סימן אפשר לסמן שלמדתם אותו, והספירה תופיע כאן.'}</p><div class="acts"><a class="btn" href="#guide">מדריך קצר לאתר</a></div>`;
 }
 // How many simanim are learned, days in a row, and where this pace leads.
 function pace(done) {

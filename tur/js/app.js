@@ -7,7 +7,7 @@ const view = $('#view'), WHO = {s: 'ספרדים', a: 'אשכנזים', b: 'שנ
 let now = {v: '', n: 0};
 
 // #31, #31-2 (seif), #31-2-mb-7 (note 7 of a commentary, seen from seif 2), #31-sa | -tur | -daf, #31-by-4 (paragraph),
-// #31-now-2 (a ruling of our time), #home, #diffs-map, #find, #bic-3-7, #about
+// #31-now-2 (a ruling of our time), #home, #diffs-map, #find, #bic-3-7, #guide, #about
 function parse() {
   const h = location.hash.slice(1), m = h.match(/^(\d{1,3})(?:-(\d{1,3}))?(?:-([a-z]+))?(?:-(\d{1,4}))?$/);
   if (m && +m[1] > 0 && +m[1] < 698) {
@@ -15,11 +15,11 @@ function parse() {
     return {v: 'siman', n, tab: b === 'daf' ? 'daf' : part ? 'tur' : at || b ? 'sa' : S.tab, at, book: part || BOOKS[b] || b === 'now' ? b : '', i};
   }
   const [v, ...a] = h.split('-');
-  return ['diffs', 'find', 'bic', 'about'].includes(v) ? {v, a} : {v: 'home'};
+  return ['diffs', 'find', 'bic', 'guide', 'about'].includes(v) ? {v, a} : {v: 'home'};
 }
 const VIEWS = {
   home: () => import('./home.js').then(m => m.home), diffs: () => import('./diffs.js').then(m => m.diffs),
-  find: () => import('./search.js').then(m => m.find), bic: () => import('./bic.js').then(m => m.bic), about: () => import('./about.js').then(m => m.about),
+  find: () => import('./search.js').then(m => m.find), bic: () => import('./bic.js').then(m => m.bic), guide: () => import('./guide.js').then(m => m.guide), about: () => import('./about.js').then(m => m.about),
   sa: () => import('./siman.js').then(m => m.siman), tur: () => import('./tur.js').then(m => m.tur), daf: () => import('./daf.js').then(m => m.daf),
 };
 let job = 0;
@@ -56,7 +56,7 @@ function follow(n, again) {
   const el = $('#view > div'); el.dataset.job = n;
 }
 function shell(r) {
-  $$('#tabs a').forEach(a => { a.dataset.v === (r.v === 'bic' ? 'home' : r.v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  $$('#tabs a').forEach(a => { a.dataset.v === (['bic', 'guide', 'about'].includes(r.v) ? 'home' : r.v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('#tabs [data-v=siman]').href = '#' + (r.n || S.last || 1);
   const o = $('#open'); o.hidden = r.v !== 'siman';
   if (r.n) { o.textContent = 'סימן ' + hebG(r.n); o.setAttribute('aria-label', `סימן ${hebG(r.n)}, לבחירת סימן אחר`); }
@@ -95,7 +95,7 @@ ${radio('who', 'a', '<b>אשכנזים</b> הגהות הרמ״א פרוסות ע
 ${radio('who', 'b', '<b>שני המנהגים</b> הכול פתוח', S.who === 'b')}</fieldset>
 <h2>גודל האותיות</h2><fieldset class="row"><legend class="sr">גודל האותיות</legend>${[['.88', 'קטן'], ['1', 'רגיל'], ['1.18', 'גדול'], ['1.4', 'גדול מאוד']].map(([v, t]) => radio('size', v, t, +v === S.size)).join('')}</fieldset>
 <label class="opt"><input type="checkbox" name="rashi"${S.rashi ? ' checked' : ''}><span>המפרשים בכתב רש״י</span></label>
-<div class="acts"><button class="btn main">סגירה</button><a class="btn" href="#about">על האתר והמקורות</a></div></form>`;
+<div class="acts"><button class="btn main">סגירה</button><a class="btn" href="#guide">מדריך לאתר</a></div></form>`;
   };
   document.body.append(d);
   let was;

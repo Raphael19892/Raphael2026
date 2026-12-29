@@ -115,7 +115,9 @@ function snippet(t, hit) {
 
 let q = '', only = '', run = 0;
 try { q = sessionStorage.getItem('shulchan-q') || ''; } catch {}
-export async function find(el) {
+// #find-מיקרוגל looks for the word at once.
+export async function find(el, a = []) {
+  if (a.length) { try { q = decodeURIComponent(a.join('-')); only = ''; sessionStorage.setItem('shulchan-q', q); } catch {} }
   el.innerHTML = `<div class="wrap1 plain"><h1>חיפוש</h1><form role="search"><label class="sr" for="fq">מה לחפש</label><input id="fq" type="search" autocomplete="off" enterkeyhint="search" placeholder="מילה, כמה מילים או מספר סימן"><button class="btn main">לחפש</button></form>
 <div class="res" aria-live="polite"></div></div>`;
   const f = $('form', el), box = $('#fq', el);

@@ -310,7 +310,10 @@ details.open .note{padding-bottom:18px}
 .cols section>p{text-wrap:pretty}.cols .links{margin-top:10px}.cols .acts{margin-top:14px}
 .who .btn{flex:1;min-height:52px}
 .prog{height:14px;margin-top:14px;background:light-dark(#c9dae3,#2a4352)}.prog i{display:block;height:100%;background:var(--sef)}.prog+p{margin-top:6px}
-.home>footer{padding-top:0}
+.home>footer{padding-top:0;display:flex;flex-wrap:wrap;gap:4px 24px}.home>footer a{display:inline-flex;align-items:center;min-height:44px}
+.guide .over{margin:14px 0 -14px}.guide .tools{display:none}.guide .acts{margin-top:14px}.guide .try{margin-top:6px}
+.guide ol{margin:10px 0 0;padding-inline-start:1.5em;list-style:decimal}.guide :is(ol,ul)+p{margin-top:12px}.guide li+li{margin-top:0}.guide ol li{padding:5px 0;line-height:1.55}
+.guide .links{margin-top:10px}.guide .links a b{min-width:5.2em}.signs li>div{align-items:center;flex-wrap:nowrap}.links.signs div b{width:4.6em}.sign{display:grid;color:var(--sef)}
 @media(min-width:900px){
   .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);grid-template-rows:auto 1fr;padding-inline:max(24px,calc(50vw - 36rem));column-gap:44px}
   .board{padding:56px 0 24px;margin:0}.now{grid-column:1;padding:8px 0 48px;margin:0}

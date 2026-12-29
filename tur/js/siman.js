@@ -18,7 +18,7 @@ export const foot = (a, z = a) => `<nav class="nav" aria-label="סימנים ס�
 const marks = s => txt(s).replace(/(?:\{\d+\})+(?:<mark>[^<]*<\/mark>|[^\s{<])*/g, w => `<span class="w">${w.replace(/\{(\d+)\}/g, (_, i) => `<button class="m" data-i="${i}" aria-label="משנה ברורה ${heb(+i)}">${heb(+i)}</button>`)}</span>`);
 const letters = s => s.replace(/[^א-ת]/g, '').length;
 
-function seif(segs, s, n, k) {
+export function seif(segs, s, n, k) {
   let out = '', run = '';
   const flush = () => { if (run) out += `<p class="sa">${run}</p>`; run = ''; };
   for (const [kind, t] of segs) {
@@ -118,7 +118,7 @@ ${L.length ? `<section class="lessons"><h2>שיעורים ביוטיוב</h2><ul
 
 // Lifting the cloth leaves the Mechaber's table bare. Sephardim start with it folded at each gloss,
 // unless the words they searched for lie in the glosses of the seif they came to.
-function cloth(el, at) {
+export function cloth(el, at) {
   const all = $$('.cloth', el), text = $('#text', el), b = $('#lift', el);
   if (!b) return;
   const lay = on => {
